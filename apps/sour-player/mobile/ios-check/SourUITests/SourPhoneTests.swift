@@ -161,9 +161,21 @@ final class SourPhoneTests: XCTestCase {
         }
     }
 
-    // scrolls the page until the element can be tapped
+    // the top of the floating mini player and tab bar (Sail: they float over the page, so a tap on a row
+    // under them lands on them: on the mini player it opens Now Playing)
+    func barsTop() -> CGFloat {
+        var top = app.windows.firstMatch.frame.maxY
+        if tabs.exists { top = min(top, tabs.frame.minY) }
+        let card = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS[c] 'Open Now Playing' OR label CONTAINS[c] 'fullscreen player'"))
+            .firstMatch
+        if card.exists, card.frame.height > 0 { top = min(top, card.frame.minY) }
+        return top
+    }
+
+    // scrolls the page until the element can be tapped and isn't under the floating bars
     func reveal(_ el: XCUIElement) {
-        for _ in 0..<8 where el.exists && !el.isHittable {
+        for _ in 0..<10 where el.exists && (!el.isHittable || el.frame.maxY > barsTop() - 4) {
             app.swipeUp(velocity: .slow)
             sleep(1)
         }
@@ -383,7 +395,8 @@ final class SourPhoneTests: XCTestCase {
     func testIphone() throws {
         prefix = "a"
         app.launch()
-        check(welcomeReady(40), "the welcome screen shows")
+        // (the very first start after installing can take most of a minute on GitHub's Macs)
+        check(welcomeReady(90), "the welcome screen shows")
         shot("welcome")
 
         // something that isn't Hermes Music (like an Umbrel's dashboard, without the :3340)
