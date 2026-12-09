@@ -58,7 +58,12 @@ page headers stay free. Closing it hides it for that version. Nothing shows when
 Offline songs are kept in the page's CacheStorage (`src/renderer/features/sour/mobile/offline.ts`). WebKit only
 keeps http(s) addresses there, so from `capacitor://localhost` the copies are filed under
 `https://sour-offline.invalid/app/__offline/<id>` (never asked for over the network). At every start a song
-listed as saved whose copy is gone (iOS cleared the storage) comes off the list and downloads again.
+listed as saved whose copy is gone (iOS cleared the storage) comes off the list and downloads again. Until the
+copies are looked up (`loadWebOffline`, started by the player itself), a saved song gets no address: the song
+left in the player waits for its copy instead of keeping the music server's address (`playerCopy`). When the
+music server can't be reached (away from home without Tailscale), the "can't reach" screen has **Play your
+downloads**: Downloads opens without the server and stays open (Android too; `worksWithoutServer` in
+`src/renderer/hooks/use-server-authenticated.ts`); any other page goes back to the "can't reach" screen.
 
 ### Moving up from an app before 0.17
 
@@ -108,10 +113,14 @@ Tailscale-style IP and name) and a mock music server (`ios-check/mock-subsonic.c
   newer-build line (low on the screen, clear of the headers), a second start (straight in, signed in),
   Change address to the IP; an album downloaded for offline (More > Download), still saved after a new
   start (not downloaded again), then with the music server cutting off every request Downloads' Play all
-  plays the saved songs from their copies (CacheStorage under `capacitor://`); a start with the music server stopped (only noted:
-  what shows, and whether Downloads can be reached); then with Hermes Music stopped: the app still starts
+  plays the saved songs from their copies (CacheStorage under `capacitor://`); a start with the music server
+  cut off: the "can't reach" screen's Play your downloads opens Downloads, which stays open, Home goes back
+  to the "can't reach" screen, the saved album plays from its copies (no song asked of the server), and with
+  the server back a new start goes straight in (a first tap there that does nothing is written down as a
+  NOTE and tapped again); then with Hermes Music stopped: the app still starts
   signed in, the music server still works, Change address > Keep. The mock music server cuts requests off
-  while `$SHOTS/music-server-down` exists and logs every song asked for in `$SHOTS/streams.log`.
+  while `$SHOTS/music-server-down` exists and logs every song asked for in `$SHOTS/streams.log`. A test that
+  stops with an error (not only a failed check) also fails the run, with a FAIL line in `notes.txt`.
 - `upgrade`: the app friends have now (built from Alobinae/feishin's `v0.16.2` tag with that release's web
   build) signs in and plays Song 2; Hermes Music then serves this web build at `/app/` (still signed in, the
   newer-build line shows); then this app is installed over it (no welcome screen, still signed in, the

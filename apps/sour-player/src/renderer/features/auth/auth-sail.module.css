@@ -101,17 +101,17 @@
 
 .whoName {
     overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 14px;
     font-weight: 600;
-    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .whoWhere {
     overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 12px;
     color: var(--as-muted);
-    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
@@ -135,9 +135,9 @@
     font: inherit;
     font-size: 15px;
     color: var(--as-fg);
+    outline: none;
     background: none;
     border: 0;
-    outline: none;
 }
 
 .input::placeholder {
@@ -273,6 +273,9 @@
     height: 100%;
     min-height: 60vh;
     padding: 32px 24px;
+
+    /* a card taller than the page (a phone) scrolls instead of being cut off */
+    overflow-y: auto;
 }
 
 .reachCard {
@@ -282,6 +285,9 @@
     align-items: center;
     width: min(460px, 100%);
     padding: 32px 28px;
+
+    /* centred, but from the top when it's taller than the page (so its top can be scrolled to) */
+    margin: auto;
     text-align: center;
     background: var(--as-surface);
     border: 1px solid var(--as-line);
@@ -311,6 +317,18 @@
     margin: 0;
     font-size: 12px;
     color: var(--as-muted);
+}
+
+/* the can't-reach screen on a phone with saved songs: the way to them */
+.downloads {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+    padding: 16px;
+    background: var(--as-surface-2);
+    border-radius: var(--as-r-m);
 }
 
 @keyframes fade {

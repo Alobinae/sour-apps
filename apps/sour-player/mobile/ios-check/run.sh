@@ -3,11 +3,12 @@
 # to be built for the simulator first (ios-check.yml does it): this one into $RUNNER_TEMP/dd; for "upgrade"
 # also the app friends have now (0.16.2) into $RUNNER_TEMP/dd-old, with its web build in $RUNNER_TEMP/oldweb.
 #   run.sh new       a fresh install of this app, an album saved for offline that plays with the music
-#                    server cut off, a start with the music server stopped (only noted), then Hermes
-#                    Music gone
+#                    server cut off, a start with the music server cut off (the can't-reach screen opens
+#                    Downloads, where the album plays), then Hermes Music gone
 #   run.sh upgrade   the app friends have now; then Hermes Music serves this web build at /app/ (what
 #                    Hermes 3.18 does); then this app installed over it, like SideStore does
-# Either fails the run when a check of this code fails (the old app's own steps are only noted).
+# Either fails the run when a check of this code fails, or when a test stops with an error (a FAIL line in
+# notes.txt says which); the old app's own steps are only noted.
 set -x
 VARIANT="${1:-new}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -84,6 +85,8 @@ for _ in 1 2 3; do
 done
 (cd "$HERE" && xcodegen generate) || { echo "no test project: XcodeGen didn't run"; exit 1; }
 
+# run_test <test> [noted]: a test that stops with an error (an XCUITest error, not only a failed check) is a
+# FAIL too, unless it's only noted
 run_test() {
     TEST_RUNNER_SHOTS="$SHOTS" TEST_RUNNER_VARIANT="$VARIANT" xcodebuild test -project "$HERE/SourCheck.xcodeproj" \
         -scheme SourCheck -destination "id=$UDID" -only-testing:"SourCheckUITests/SourPhoneTests/$1" \
@@ -91,11 +94,14 @@ run_test() {
     local code=$?
     grep -E "SOURCHECK|error:|Test Case|\*\* TEST" "$SHOTS/$1.log" | tail -80
     echo "$1 finished with $code"
+    if [ "$code" -ne 0 ] && [ "$2" != noted ]; then
+        echo "[$VARIANT] FAIL $1 ended with an error (xcodebuild $code; $1.log has it)" >> "$SHOTS/notes.txt"
+    fi
 }
 
 if [ "$VARIANT" = upgrade ]; then
     xcrun simctl install "$UDID" "$OLDAPP"
-    run_test testOldApp
+    run_test testOldApp noted
     # Hermes Music updates: its /app/ page is this web build now, in the old app
     kill "$HERMES"
     sleep 1
@@ -104,7 +110,7 @@ if [ "$VARIANT" = upgrade ]; then
     # this app over the old one: same app, its data stays
     xcrun simctl install "$UDID" "$APP"
     run_test testUpgrade
-    MUST="OK  .*after the update: still signed in"
+    MUST=("OK  .*after the update: still signed in")
 else
     xcrun simctl install "$UDID" "$APP"
     run_test testIphone
@@ -113,26 +119,29 @@ else
     # CacheStorage, under capacitor://localhost
     run_test testSaveAlbum
     run_test testSavedAlbumOffline
-    # the app started with the music server stopped (only noted)
-    kill "$MOCK"
-    sleep 1
+    # the app started with the music server cut off (the test puts $SHOTS/music-server-down; the mock still
+    # notes each song asked for): the can't-reach screen opens Downloads, and the saved album plays from there
     run_test testStartWithoutMusicServer
-    start_mock
-    sleep 2
+    rm -f "$SHOTS/music-server-down"
     cat "$SHOTS/streams.log" | sort | uniq -c
     # Hermes Music goes away: the app has to start anyway
     kill "$HERMES"
     run_test testOffline
-    MUST="OK  .*the app starts anyway"
-    MUST2="OK  .*a saved song plays with the music server gone"
+    MUST=("OK  .*the app starts anyway"
+        "OK  .*a saved song plays with the music server gone"
+        "OK  .*Play your downloads opens Downloads without the music server"
+        "OK  .*the saved album plays after a start without the music server")
 fi
 
 xcrun simctl spawn "$UDID" log show --last 40m --style compact --predicate 'process == "App"' > "$SHOTS/app-log.txt" 2>&1 || true
 cat "$SHOTS/notes.txt"
-if grep -q FAIL "$SHOTS/notes.txt" || ! grep -q "$MUST" "$SHOTS/notes.txt"; then
+if grep -q FAIL "$SHOTS/notes.txt"; then
     exit 1
 fi
-if [ -n "$MUST2" ] && ! grep -q "$MUST2" "$SHOTS/notes.txt"; then
-    exit 1
-fi
+for line in "${MUST[@]}"; do
+    if ! grep -q "$line" "$SHOTS/notes.txt"; then
+        echo "missing from notes.txt: $line"
+        exit 1
+    fi
+done
 exit 0

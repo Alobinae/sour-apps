@@ -7,7 +7,11 @@ import {
     withSongVersion,
 } from '/@/renderer/features/sour/components/song-version';
 import { isNativeApp } from '/@/renderer/features/sour/mobile/android';
-import { offlineUrl } from '/@/renderer/features/sour/mobile/offline';
+import {
+    loadWebOffline,
+    playerCopy,
+    useWebOfflineLoaded,
+} from '/@/renderer/features/sour/mobile/offline';
 import { phoneTranscode } from '/@/renderer/features/sour/mobile/phone-store';
 import { isPodcast, podcastStreamUrl } from '/@/renderer/features/sour/podcasts/podcast-id';
 import {
@@ -26,8 +30,15 @@ export function useSongUrl(
 ): string | undefined {
     // Android: data saver on mobile data, and saved offline copies (see features/sour/mobile)
     const transcode = isNativeApp() ? phoneTranscode(transcodeSetting) : transcodeSetting;
-    // a saved copy, or a podcast episode (through Hermes Music)
-    const offline = offlineUrl(song) ?? podcastStreamUrl(song);
+    // a saved copy, or a podcast episode (through Hermes Music). (0.17) A saved song whose copy isn't looked up
+    // yet (just after a start) waits for it, instead of getting the music server's address and keeping it.
+    const looked = useWebOfflineLoaded((s) => s.loaded);
+    const copy = playerCopy(song, looked);
+    const waiting = copy === null;
+    useEffect(() => {
+        if (waiting) loadWebOffline().catch(() => undefined);
+    }, [waiting]);
+    const offline = copy ?? podcastStreamUrl(song);
     const prior = useRef(['', '']);
     const version = useSongVersions((s) => (song ? s.v[song.id] : undefined));
     const shouldReusePrior = Boolean(
@@ -35,7 +46,7 @@ export function useSongUrl(
     );
 
     const { data: queryStreamUrl } = useQuery({
-        enabled: Boolean(song?._serverId) && !shouldReusePrior && !isPodcast(song),
+        enabled: Boolean(song?._serverId) && !shouldReusePrior && !isPodcast(song) && !waiting,
         queryFn: () =>
             api.controller.getStreamUrl({
                 apiClientProps: { serverId: song!._serverId },
@@ -100,7 +111,7 @@ export function useSongUrl(
     const picked = versionStream(song);
     const online = typeof navigator === 'undefined' || navigator.onLine !== false;
     const chosen = offline && !(picked.url && online) ? null : picked;
-    let url = (chosen?.url ?? offline) || own;
+    let url = waiting ? undefined : (chosen?.url ?? offline) || own;
     let loaded = chosen?.url ? chosen.version : 'original';
     if (!current) {
         frozen.current = null;
@@ -129,7 +140,9 @@ export const getSongUrl = async (
     forRenderer?: boolean,
     startTime?: number,
 ) => {
-    const offline = offlineUrl(song) ?? podcastStreamUrl(song);
+    // (0.17) a saved song whose copy isn't looked up yet (just after a start): its copy, once it is
+    if (playerCopy(song, useWebOfflineLoaded.getState().loaded) === null) await loadWebOffline();
+    const offline = playerCopy(song, true) ?? podcastStreamUrl(song);
     if (offline) return offline;
     // Sour Player 0.15: a version of the song (see versions.ts)
     const chosen = versionStream(song);
