@@ -85,3 +85,500 @@
     object-fit: cover;
     border-radius: 8px;
 }
+
+/* ---------- (0.17) Sail: Watch and "Wrong video?" as cover cards, pill filters and search ---------- */
+.sail-watch,
+.sail-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    color: var(--sail-fg);
+}
+
+.sail-picker {
+    gap: 20px;
+}
+
+/* the row of pills: search, then which videos */
+.sail-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.sail-search {
+    display: inline-flex;
+    flex: 0 1 auto;
+    gap: 8px;
+    align-items: center;
+    width: clamp(220px, 24vw, 380px);
+    min-width: 0;
+    height: 40px;
+    padding: 0 8px 0 14px;
+    color: var(--sail-muted);
+    cursor: text;
+    background: var(--sail-surface-2);
+    border: 1px solid transparent;
+    border-radius: var(--sail-r-pill);
+    transition:
+        border-color 160ms var(--sail-ease),
+        box-shadow 160ms var(--sail-ease);
+}
+
+.sail-search:focus-within {
+    border-color: var(--sail-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sail-accent) 22%, transparent);
+}
+
+.sail-search input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    font: inherit;
+    font-size: 14px;
+    color: var(--sail-fg);
+    outline: 0;
+    background: transparent;
+    border: 0;
+}
+
+.sail-search input::placeholder {
+    color: var(--sail-muted);
+}
+
+.sail-clear {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    color: var(--sail-muted);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+}
+
+.sail-clear:hover {
+    color: var(--sail-fg);
+    background: var(--sail-surface-2);
+}
+
+.sail-segmented {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+    align-items: center;
+    height: 40px;
+    padding: 3px;
+    background: var(--sail-surface);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-pill);
+}
+
+.sail-segment {
+    height: 32px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--sail-muted);
+    white-space: nowrap;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: var(--sail-r-pill);
+    transition:
+        background-color 160ms var(--sail-ease),
+        color 160ms var(--sail-ease);
+}
+
+.sail-segment:hover {
+    color: var(--sail-fg);
+}
+
+.sail-segment-on,
+.sail-segment-on:hover {
+    color: var(--sail-on-accent);
+    background: var(--sail-accent);
+}
+
+/* the grid: cards that grow with the window, so a big monitor gets bigger pictures, not a strip */
+.sail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(clamp(200px, 15vw, 320px), 1fr));
+    gap: 24px 20px;
+}
+
+.sail-pick-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 20px 16px;
+}
+
+/* a cover card: the picture first, the song and artist under it; it lifts on hover */
+.sail-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 0;
+    font: inherit;
+    color: var(--sail-fg);
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    transition: transform 200ms var(--sail-ease);
+}
+
+.sail-tile:hover {
+    transform: translateY(-4px);
+}
+
+.sail-tile:focus-visible {
+    outline: none;
+}
+
+.sail-thumb {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 8px;
+    overflow: hidden;
+    background: var(--sail-surface-2);
+    border-radius: var(--sail-r-m);
+    box-shadow: 0 8px 22px rgb(0 0 0 / 22%);
+    transition: box-shadow 200ms var(--sail-ease);
+}
+
+.sail-tile:hover .sail-thumb {
+    box-shadow: 0 18px 30px -14px rgb(0 0 0 / 65%);
+}
+
+.sail-tile:focus-visible .sail-thumb,
+.sail-tile-on .sail-thumb {
+    outline: 2px solid var(--sail-accent);
+    outline-offset: 3px;
+}
+
+.sail-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* the round accent play button in the picture's bottom-right corner, shown on hover */
+.sail-play {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    color: var(--sail-on-accent);
+    background: var(--sail-accent);
+    border-radius: 50%;
+    box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
+    opacity: 0;
+    transform: translateY(6px);
+    transition:
+        opacity 180ms var(--sail-ease),
+        transform 180ms var(--sail-ease);
+}
+
+.sail-tile:hover .sail-play,
+.sail-tile:focus-visible .sail-play {
+    opacity: 1;
+    transform: none;
+}
+
+.sail-title,
+.sail-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sail-title {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.sail-title-two-lines {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    -webkit-box-orient: vertical;
+}
+
+.sail-sub {
+    font-size: 12px;
+    color: var(--sail-muted);
+}
+
+.sail-now {
+    font-weight: 700;
+    color: var(--sail-accent);
+}
+
+/* loading: grey cards */
+.sail-ghost {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    animation: sail-wait 1.2s ease-in-out infinite alternate;
+}
+
+.sail-ghost-thumb {
+    aspect-ratio: 16 / 9;
+    background: var(--sail-surface-2);
+    border-radius: var(--sail-r-m);
+}
+
+.sail-ghost-line {
+    width: 70%;
+    height: 12px;
+    background: var(--sail-surface);
+    border-radius: var(--sail-r-pill);
+}
+
+.sail-ghost-line:last-child {
+    width: 45%;
+}
+
+@keyframes sail-wait {
+    from {
+        opacity: 0.55;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+.sail-note {
+    font-size: 13px;
+    color: var(--sail-muted);
+}
+
+/* nothing to show: a quiet card */
+.sail-empty {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+    padding: 48px 24px;
+    font-size: 14px;
+    color: var(--sail-muted);
+    text-align: center;
+    background: var(--sail-surface);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-l);
+}
+
+.sail-empty-icon {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 6px;
+    color: var(--sail-fg);
+    background: var(--sail-surface-2);
+    border-radius: 50%;
+}
+
+.sail-empty-title {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--sail-fg);
+}
+
+/* buttons: pills (primary = accent) */
+.sail-pill,
+.sail-primary {
+    display: inline-flex;
+    flex: none;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    padding: 0 16px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--sail-fg);
+    white-space: nowrap;
+    cursor: pointer;
+    background: var(--sail-surface-2);
+    border: 0;
+    border-radius: var(--sail-r-pill);
+    transition:
+        background-color 160ms var(--sail-ease),
+        filter 160ms var(--sail-ease);
+}
+
+.sail-empty .sail-pill {
+    margin-top: 10px;
+}
+
+.sail-pill:hover {
+    background: color-mix(in srgb, var(--sail-fg) 16%, transparent);
+}
+
+.sail-primary {
+    height: 40px;
+    padding: 0 20px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--sail-on-accent);
+    background: var(--sail-accent);
+}
+
+.sail-primary:hover {
+    filter: brightness(1.08);
+}
+
+.sail-pill:focus-visible,
+.sail-primary:focus-visible,
+.sail-segment:focus-visible,
+.sail-clear:focus-visible {
+    outline: 2px solid var(--sail-accent);
+    outline-offset: 2px;
+}
+
+.sail-primary:disabled {
+    cursor: default;
+    opacity: 0.45;
+    filter: none;
+}
+
+/* "Or paste a YouTube link" */
+.sail-link {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sail-label {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.sail-link-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.sail-input {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    padding: 0 16px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--sail-fg);
+    outline: none;
+    background: var(--sail-surface);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-pill);
+    transition:
+        border-color 160ms var(--sail-ease),
+        box-shadow 160ms var(--sail-ease);
+}
+
+.sail-input::placeholder {
+    color: var(--sail-muted);
+}
+
+.sail-input:focus {
+    border-color: var(--sail-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sail-accent) 22%, transparent);
+}
+
+/* reduced motion or simple mode: fades only, nothing moves */
+:global(html.sour-calm) .sail-tile {
+    transition: none;
+}
+
+:global(html.sour-calm) .sail-tile:hover,
+:global(html.sour-calm) .sail-play {
+    transform: none;
+}
+
+:global(html.sour-calm) .sail-play {
+    transition: opacity 180ms linear;
+}
+
+:global(html.sour-calm) .sail-ghost {
+    animation: none;
+}
+
+/* touch screens have no hover: the play buttons stay on the pictures */
+@media (hover: none) {
+    .sail-play {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* phones: two cards a row, the search across the width, targets a finger can hit, nothing lifts */
+:global(html.sour-phone) .sail-watch {
+    gap: 18px;
+}
+
+:global(html.sour-phone) .sail-search {
+    flex: 1 1 100%;
+    width: auto;
+    height: 44px;
+}
+
+:global(html.sour-phone) .sail-segmented {
+    max-width: 100%;
+    height: 44px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+:global(html.sour-phone) .sail-segment {
+    flex: none;
+    height: 36px;
+}
+
+:global(html.sour-phone) .sail-grid,
+:global(html.sour-phone) .sail-pick-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 18px 12px;
+}
+
+:global(html.sour-phone) .sail-tile:hover {
+    transform: none;
+}
+
+:global(html.sour-phone) .sail-play {
+    right: 6px;
+    bottom: 6px;
+    width: 34px;
+    height: 34px;
+    opacity: 1;
+    transform: none;
+}
+
+:global(html.sour-phone) .sail-empty {
+    padding: 36px 18px;
+}
+
+:global(html.sour-phone) .sail-input,
+:global(html.sour-phone) .sail-primary {
+    height: 44px;
+}

@@ -1,16 +1,20 @@
 import { closeAllModals, openModal } from '@mantine/modals';
 import { useQuery } from '@tanstack/react-query';
+import clsx from 'clsx';
 import { useState } from 'react';
 
 import styles from './video-wall.module.css';
 
 import { api } from '/@/renderer/api';
+import { SailEmpty, SailGhosts } from '/@/renderer/features/hermes-video/components/video-sail';
 import { openMusicVideo } from '/@/renderer/features/hermes-video/components/video-state';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
+import { useIsSail } from '/@/renderer/features/home/sail/use-sail';
 import { useAuthStore } from '/@/renderer/store';
 import { addToQueueByData } from '/@/renderer/store/player.store';
 import { Button } from '/@/shared/components/button/button';
 import { Group } from '/@/shared/components/group/group';
+import { Icon } from '/@/shared/components/icon/icon';
 import { Stack } from '/@/shared/components/stack/stack';
 import { TextInput } from '/@/shared/components/text-input/text-input';
 import { Text } from '/@/shared/components/text/text';
@@ -160,7 +164,129 @@ const Watch = () => {
     );
 };
 
-export const openVideoWall = () => openModal({ children: <Watch />, size: '90vw', title: 'Watch' });
+// ---------- (0.17) Watch in the Sail look: pill filters and search over a grid of cover cards ----------
+
+// a video as a Sail cover card: the 16:9 picture, the song and artist under it, a round play button on hover
+const SailVideoCard = ({ v }: { v: VideoEntry }) => (
+    <button
+        className={styles.sailTile}
+        onClick={() => playVideoEntry(v)}
+        title={`Play ${v.song} - ${v.artist}`}
+        type="button"
+    >
+        <span className={styles.sailThumb}>
+            <img alt="" loading="lazy" src={`https://i.ytimg.com/vi/${v.videoId}/mqdefault.jpg`} />
+            <span aria-hidden className={styles.sailPlay}>
+                <Icon icon="mediaPlay" size="lg" />
+            </span>
+        </span>
+        <span className={styles.sailTitle}>{v.song}</span>
+        <span className={styles.sailSub}>{v.artist}</span>
+    </button>
+);
+
+type WallFilter = 'all' | 'live' | 'new';
+
+const SailWatch = () => {
+    const url = useHermesUrl();
+    const list = useVideoList();
+    const [q, setQ] = useState('');
+    const [filter, setFilter] = useState<WallFilter>('all');
+    const all = list.data ?? [];
+    const newest = [...all]
+        .sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))
+        .slice(0, 12);
+    const live = all.filter((v) => v.live);
+    // (a list without live versions any more falls back to all of them)
+    const on = filter === 'live' && !live.length ? 'all' : filter;
+    const base = on === 'new' ? newest : on === 'live' ? live : all;
+    const needle = q.trim().toLowerCase();
+    const shown = needle
+        ? base.filter((v) => `${v.artist} ${v.song}`.toLowerCase().includes(needle))
+        : base;
+
+    if (!url)
+        return (
+            <SailEmpty title="Hermes Music isn't connected">
+                Music videos come from Hermes Music. Add its address in Settings &gt; General &gt;
+                Music videos first.
+            </SailEmpty>
+        );
+    if (list.error && !all.length)
+        return (
+            <SailEmpty icon="warn" title="Couldn't load the videos">
+                {(list.error as Error).message}
+                <button className={styles.sailPill} onClick={() => list.refetch()} type="button">
+                    Try again
+                </button>
+            </SailEmpty>
+        );
+    if (list.isFetched && !all.length)
+        return (
+            <SailEmpty title="No videos yet">
+                An admin can find them in Sour Library &gt; Videos.
+            </SailEmpty>
+        );
+
+    const pill = (id: WallFilter, label: string) => (
+        <button
+            aria-pressed={on === id}
+            className={clsx(styles.sailSegment, on === id && styles.sailSegmentOn)}
+            onClick={() => setFilter(id)}
+            type="button"
+        >
+            {label}
+        </button>
+    );
+    return (
+        <div className={styles.sailWatch}>
+            <div className={styles.sailBar}>
+                <label className={styles.sailSearch}>
+                    <Icon icon="search" size={16} />
+                    <input
+                        aria-label="Search the videos"
+                        onChange={(e) => setQ(e.currentTarget.value)}
+                        placeholder={all.length ? `Search ${all.length} videos` : 'Search'}
+                        value={q}
+                    />
+                    {q && (
+                        <button
+                            aria-label="Clear the search"
+                            className={styles.sailClear}
+                            onClick={() => setQ('')}
+                            type="button"
+                        >
+                            <Icon icon="x" size={14} />
+                        </button>
+                    )}
+                </label>
+                <div aria-label="Show" className={styles.sailSegmented} role="group">
+                    {pill('all', 'All videos')}
+                    {pill('new', 'New')}
+                    {!!live.length && pill('live', 'With a live version')}
+                </div>
+            </div>
+            {list.isLoading ? (
+                <SailGhosts count={8} />
+            ) : shown.length ? (
+                <div className={styles.sailGrid}>
+                    {shown.map((v) => (
+                        <SailVideoCard key={v.videoId} v={v} />
+                    ))}
+                </div>
+            ) : (
+                <SailEmpty icon="search" title="Nothing matches">
+                    No video here for &quot;{q.trim()}&quot;.
+                </SailEmpty>
+            )}
+        </div>
+    );
+};
+
+const WatchWall = () => (useIsSail() ? <SailWatch /> : <Watch />);
+
+export const openVideoWall = () =>
+    openModal({ children: <WatchWall />, size: '90vw', title: 'Watch' });
 
 // Home: the newest videos
 export const VideoShelf = () => {
