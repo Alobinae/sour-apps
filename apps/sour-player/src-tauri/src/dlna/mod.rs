@@ -1148,8 +1148,20 @@ fn wait_next_uri_idle(session: u64) {
     }
 }
 
-/// Waits (up to 20 seconds) until no next-song change is being answered, then counts a Play in flight under
-/// the same lock. None: the connection is gone.
+/// Right before a load job's Play goes out (the job is already counted in flight): waits for a next-song change
+/// still being answered, then notes the time, so the next change counts its second from when this Play really
+/// went out
+fn before_play(session: u64) {
+    wait_next_uri_idle(session);
+    let mut s = st();
+    if s.session == session {
+        s.last_play_command_at = now_ms();
+    }
+}
+
+/// Waits (up to 20 seconds) until no next-song change is being answered, then counts a Play in flight and
+/// notes its time under the same lock (the next change counts its second from here, not from when the button
+/// was pressed). None: the connection is gone.
 fn begin_play(session: u64) -> Option<InFlight> {
     let started = Instant::now();
     loop {
@@ -1159,6 +1171,7 @@ fn begin_play(session: u64) -> Option<InFlight> {
                 return None;
             }
             if s.next_uri_in_flight == 0 || started.elapsed() >= Duration::from_secs(20) {
+                s.last_play_command_at = now_ms();
                 return Some(InFlight::raise(&mut s));
             }
         }
@@ -1384,6 +1397,11 @@ fn run_play_url(app: &AppHandle, job: PlayJob) {
     if job.same_uri {
         log::info!("[DLNA] {title} is already loaded, playing it from the start");
         if job.auto_play {
+            // like any Play: not while a next-song change is being answered, and timed from here
+            before_play(job.session);
+            if !same_session(job.session) {
+                return;
+            }
             let _ = soap::seek(device, 0.0);
             if let Err(e) = soap::play(device) {
                 log::info!("[DLNA] Play failed: {e}");
@@ -1422,8 +1440,7 @@ fn run_play_url(app: &AppHandle, job: PlayJob) {
         None => job.seek_to,
     };
     if job.auto_play {
-        wait_next_uri_idle(job.session);
-        st().last_play_command_at = now_ms();
+        before_play(job.session);
         if let Err(e) = soap::play(device) {
             log::info!("[DLNA] Play failed: {e}");
         }
@@ -1437,8 +1454,7 @@ fn run_play_url(app: &AppHandle, job: PlayJob) {
     } else {
         log::info!("[DLNA] Loaded {title} (paused)");
         if mute_trick {
-            wait_next_uri_idle(job.session);
-            st().last_play_command_at = now_ms();
+            before_play(job.session);
             let _ = soap::play(device);
             wait_for_playing(device, Duration::from_secs(4));
             thread::sleep(Duration::from_millis(1200));
@@ -1561,6 +1577,8 @@ pub fn dlna_play() {
         let now = now_ms();
         s.paused_intentionally = false;
         s.track_loaded_at = now;
+        // noted now so the poll doesn't pass on the state from before the press; begin_play notes it again
+        // when the Play really goes out (what next-song changes wait a second after)
         s.last_play_command_at = now;
         s.last_pause_command_at = 0;
         s.last_known_transport_state = "PLAYING".into();
@@ -2089,15 +2107,73 @@ mod tests {
         assert!(matches!(next_step(&mut s, session + 1, Duration::ZERO), NextStep::Stop));
     }
 
+    /// the tests that use the app's own state (st()) take turns
+    static APP_STATE: Mutex<()> = Mutex::new(());
+
+    fn app_state_turn() -> MutexGuard<'static, ()> {
+        APP_STATE.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// a new connection in the app's own state
+    fn connect_app_state() -> u64 {
+        let mut s = st();
+        let session = s.session + 1;
+        *s = connected_state(session);
+        session
+    }
+
+    /// a next-song change being answered for `answer_takes`; gives when it was answered
+    fn next_change_answered_after(answer_takes: Duration) -> thread::JoinHandle<u64> {
+        st().next_uri_in_flight = 1;
+        thread::spawn(move || {
+            thread::sleep(answer_takes);
+            let mut s = st();
+            s.next_uri_in_flight = 0;
+            now_ms()
+        })
+    }
+
+    #[test]
+    fn a_play_is_timed_from_when_it_goes_out() {
+        let _turn = app_state_turn();
+        let session = connect_app_state();
+
+        // Play pressed (dlna_play notes the press) while a next-song change takes over a second to be answered
+        let answered = next_change_answered_after(Duration::from_millis(1200));
+        st().last_play_command_at = now_ms();
+        let in_flight = begin_play(session).expect("the same connection");
+        let answered_at = answered.join().unwrap();
+        assert_eq!(st().plays_in_flight, 1);
+        assert!(st().last_play_command_at >= answered_at, "timed from the press, not from the Play");
+        // the Play is answered: a next-song change waiting since before still gives it its second
+        drop(in_flight);
+        assert_eq!(st().plays_in_flight, 0);
+        st().next_sender = true;
+        st().wanted_next = Some(next_song("http://localhost:4533/rest/stream?id=9", "Nine"));
+        let step = next_step(&mut st(), session, Duration::from_millis(1300));
+        assert!(matches!(step, NextStep::Wait(_)), "a next-song change went out right after a Play");
+
+        // a load job's Play (also the same song started again) waits the same way and is timed when it goes
+        let answered = next_change_answered_after(Duration::from_millis(300));
+        st().last_play_command_at = 0;
+        before_play(session);
+        let answered_at = answered.join().unwrap();
+        assert_eq!(st().next_uri_in_flight, 0);
+        assert!(st().last_play_command_at >= answered_at);
+
+        // another connection by then: no Play counted or noted for it
+        st().last_play_command_at = 0;
+        assert!(begin_play(session + 1).is_none());
+        before_play(session + 1);
+        assert_eq!(st().last_play_command_at, 0);
+        assert_eq!(st().plays_in_flight, 0);
+        st().reset_connection();
+    }
+
     #[test]
     fn a_load_is_in_flight_from_the_moment_it_is_asked_for() {
-        // (the only test that uses the app's own state)
-        let session = {
-            let mut s = st();
-            let session = s.session + 1;
-            *s = connected_state(session);
-            session
-        };
+        let _turn = app_state_turn();
+        let session = connect_app_state();
         let job = start_play_url(PlayUrlArgs {
             url: "http://localhost:4533/rest/stream?id=7".into(),
             ..PlayUrlArgs::default()
