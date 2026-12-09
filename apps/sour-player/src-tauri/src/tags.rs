@@ -5,8 +5,9 @@
 //! "musicbrainzReleaseId", ...) and any other tag goes by its name in capitals, the way TagLib names it.
 //!
 //! Only the files the page names are written, only when something is to change, and never in place: the new
-//! file is written next to the old one and then takes its place, so a crash or a full disk mid-way leaves the
-//! song as it was.
+//! file is written next to the old one (under a short name of its own, so long song names still fit) and then
+//! takes its place, so a crash or a full disk mid-way leaves the song as it was. A song named twice in one
+//! batch is written once.
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use lofty::ape::{ApeItem, ApeTag};
@@ -26,6 +27,7 @@ use lofty::tag::{ItemKey, ItemValue, Tag, TagExt, TagItem, TagType};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::fmt::Display;
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufReader, Cursor, ErrorKind, Read, Seek, Write};
@@ -119,6 +121,8 @@ const WRITE_WORKERS: usize = 2;
 
 /// bumped by every new read and by "cancel": a read whose number is no longer current stops
 static READ_GENERATION: AtomicU64 = AtomicU64::new(0);
+/// numbers the temp files, so no two writes (in this batch or another) ever share one
+static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
 /// The page's key for a tag name (taglib-wasm's camelCase key when it has one)
 pub fn page_key(name: &str) -> String {
@@ -376,6 +380,7 @@ fn vorbis_facts<R: Read + Seek>(reader: &mut R, file_type: FileType) -> Option<V
 }
 
 /// why a file could not be read or written (code is Node's name for the error, as the page expects)
+#[derive(Clone)]
 struct Failure {
     code: Option<&'static str>,
     error: String,
@@ -386,6 +391,7 @@ impl Failure {
         let code = match e.kind() {
             ErrorKind::NotFound => Some("ENOENT"),
             ErrorKind::PermissionDenied => Some("EACCES"),
+            ErrorKind::ReadOnlyFilesystem => Some("EROFS"),
             _ => None,
         };
         Failure {
@@ -824,43 +830,75 @@ fn real_path(path: &str) -> PathBuf {
     fs::canonicalize(path).unwrap_or_else(|_| PathBuf::from(path))
 }
 
+/// A new, empty file of this app's own in `dir`: a short name (the song's own name may already be close to the
+/// longest a name can be) that no other write has, made with create_new so nothing there is ever overwritten
+fn new_temp_file(dir: &Path) -> std::io::Result<(PathBuf, File)> {
+    let mut attempt = 0;
+    loop {
+        let n = NEXT_TEMP.fetch_add(1, Ordering::SeqCst);
+        let temp = dir.join(format!(".sour-tag-{}-{n}.tmp", std::process::id()));
+        match OpenOptions::new().write(true).create_new(true).open(&temp) {
+            Ok(file) => return Ok((temp, file)),
+            // left by a crashed run of an older copy with the same process number: not ours to remove
+            Err(e) if e.kind() == ErrorKind::AlreadyExists && attempt < 16 => attempt += 1,
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+fn folder_of(path: &Path) -> &Path {
+    path.parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+}
+
+/// Unix: the new file gets the old one's owner and group where this user may give them (only root may give a
+/// file away; a group of this user's own is allowed), so a media server's group keeps reading the song
+#[cfg(unix)]
+fn keep_owner(temp: &Path, meta: &fs::Metadata) {
+    use std::os::unix::fs::MetadataExt;
+    if std::os::unix::fs::chown(temp, Some(meta.uid()), Some(meta.gid())).is_err() {
+        // EPERM for the owner: keep at least the group
+        let _ = std::os::unix::fs::chown(temp, None, Some(meta.gid()));
+    }
+}
+
+#[cfg(not(unix))]
+fn keep_owner(_temp: &Path, _meta: &fs::Metadata) {}
+
 /// Puts `bytes` in place of the file: written to a new file next to it first, then swapped in
 fn replace_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let dir = path
-        .parent()
-        .filter(|d| !d.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let temp = dir.join(format!(".{name}.sour-tag-{}.tmp", std::process::id()));
-    let _ = fs::remove_file(&temp);
-    let result = (|| -> std::io::Result<()> {
-        let mut file = OpenOptions::new().write(true).create_new(true).open(&temp)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        drop(file);
-        if let Ok(meta) = fs::metadata(path) {
-            let _ = fs::set_permissions(&temp, meta.permissions());
-        }
-        // another program reading the song (a scanner, an indexer) can hold it for a moment
-        let mut attempt = 0;
-        loop {
-            match fs::rename(&temp, path) {
-                Ok(()) => return Ok(()),
-                Err(_) if attempt < 4 => {
-                    attempt += 1;
-                    thread::sleep(Duration::from_millis(200));
-                }
-                Err(e) => return Err(e),
-            }
-        }
-    })();
+    let (temp, file) = new_temp_file(folder_of(path))?;
+    let result = fill_and_swap(file, &temp, path, bytes);
     if result.is_err() {
+        // the temp file is this write's own
         let _ = fs::remove_file(&temp);
     }
     result
+}
+
+fn fill_and_swap(mut file: File, temp: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    // closed before the swap (Windows cannot rename a file that is open)
+    drop(file);
+    if let Ok(meta) = fs::metadata(path) {
+        // the owner first: changing it can clear the permission bits that are set next
+        keep_owner(temp, &meta);
+        let _ = fs::set_permissions(temp, meta.permissions());
+    }
+    // another program reading the song (a scanner, an indexer) can hold it for a moment
+    let mut attempt = 0;
+    loop {
+        match fs::rename(temp, path) {
+            Ok(()) => return Ok(()),
+            Err(_) if attempt < 4 => {
+                attempt += 1;
+                thread::sleep(Duration::from_millis(200));
+            }
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 fn write_one(path: &str, edits: &Edits, artwork: Option<&Artwork>) -> Result<(), Failure> {
@@ -918,12 +956,17 @@ fn write_one(path: &str, edits: &Edits, artwork: Option<&Artwork>) -> Result<(),
 
     let mut out = Cursor::new(original.clone());
     save_tag(primary, &rest, vendor.as_deref(), &mut out).map_err(Failure::other)?;
-    // an old ID3v1 tag at the end of an MP3 gets the same changes, so players that read it agree
-    if primary_type != TagType::Id3v1 {
-        if let Some(v1) = tagged.tag(TagType::Id3v1) {
-            let mut v1 = v1.clone();
-            apply_edits(&mut v1, edits);
-            save_tag(v1, &Vec::new(), None, &mut out).map_err(Failure::other)?;
+    // the file's other plain-text tags get the same changes, so programs that read them agree (as TagLib did):
+    // an old ID3v1 tag at the end of an MP3, a WAV's RIFF INFO list, an AIFF's text chunks. What they have no
+    // field for (custom tags, pictures) stays in the main tag only.
+    for other in [TagType::Id3v1, TagType::RiffInfo, TagType::AiffText] {
+        if other == primary_type {
+            continue;
+        }
+        if let Some(tag) = tagged.tag(other) {
+            let mut tag = tag.clone();
+            apply_edits(&mut tag, edits);
+            save_tag(tag, &Vec::new(), None, &mut out).map_err(Failure::other)?;
         }
     }
     let bytes = out.into_inner();
@@ -952,6 +995,22 @@ fn check_writable(path: &str) -> Result<(), Failure> {
         .map_err(Failure::io)
 }
 
+/// A folder a new copy of a song can be made in (writing never changes a song in place): tried with a file of
+/// this app's own, removed again at once
+fn check_folder_writable(dir: &Path) -> Result<(), Failure> {
+    let (temp, file) = new_temp_file(dir).map_err(Failure::io)?;
+    drop(file);
+    let _ = fs::remove_file(&temp);
+    Ok(())
+}
+
+/// the same failure for every path that named the song
+fn fail_all(failed: &mut Vec<Value>, names: &[String], failure: &Failure) {
+    for path in names {
+        failed.push(failure.to_json(path));
+    }
+}
+
 /// What writeSongTagsBatch answers (WriteSongTagsBatchResult)
 fn write_batch(
     paths: &[String],
@@ -973,12 +1032,35 @@ fn write_batch(
     };
     let edits = edit_list(edits, removed);
 
-    let mut failed: Vec<Value> = Vec::new();
-    let mut writable: Vec<String> = Vec::new();
+    // one write per file: a song named twice (a playlist or queue can hold it twice, or two paths lead to it)
+    // gets the first naming's result for every naming, and is never written by two workers at once
+    let mut songs: Vec<(PathBuf, Vec<String>)> = Vec::new();
+    let mut song_of: HashMap<PathBuf, usize> = HashMap::new();
     for path in paths {
-        match check_writable(path) {
-            Ok(()) => writable.push(path.clone()),
-            Err(failure) => failed.push(failure.to_json(path)),
+        let real = real_path(path);
+        match song_of.get(&real) {
+            Some(&i) => songs[i].1.push(path.clone()),
+            None => {
+                song_of.insert(real.clone(), songs.len());
+                songs.push((real, vec![path.clone()]));
+            }
+        }
+    }
+
+    let mut failed: Vec<Value> = Vec::new();
+    // each folder is tried once
+    let mut folders: HashMap<PathBuf, Result<(), Failure>> = HashMap::new();
+    let mut writable: Vec<(String, Vec<String>)> = Vec::new();
+    for (real, names) in songs {
+        let checked = check_writable(&names[0]).and_then(|()| {
+            folders
+                .entry(folder_of(&real).to_path_buf())
+                .or_insert_with_key(|dir| check_folder_writable(dir))
+                .clone()
+        });
+        match checked {
+            Ok(()) => writable.push((names[0].clone(), names)),
+            Err(failure) => fail_all(&mut failed, &names, &failure),
         }
     }
     let finish = |failed: Vec<Value>| {
@@ -1008,13 +1090,13 @@ fn write_batch(
         writable.len(),
         WRITE_WORKERS,
         &|| true,
-        &|i| write_one(&writable[i], &edits, artwork.as_ref()),
+        &|i| write_one(&writable[i].0, &edits, artwork.as_ref()),
         progress,
     );
-    for (path, result) in writable.iter().zip(results) {
+    for ((path, names), result) in writable.iter().zip(results) {
         if let Some(Err(failure)) = result {
             log::warn!("[Tags] Could not save {path}: {}", failure.error);
-            failed.push(failure.to_json(path));
+            fail_all(&mut failed, names, &failure);
         }
     }
     finish(failed)
@@ -1142,8 +1224,7 @@ mod tests {
         out
     }
 
-    /// bytes standing in for the audio after a FLAC's tags (a real song always has some; lofty 0.25.5 cuts a
-    /// file wrongly when its tags shrink right at the end of it, which write_one's check catches)
+    /// bytes standing in for the audio after a FLAC's tags (a real song always has some)
     fn flac_frames() -> Vec<u8> {
         let mut out = vec![0xFF, 0xF8, 0x69, 0x08];
         out.extend_from_slice(&[0; 60]);
@@ -1202,6 +1283,64 @@ mod tests {
         out.extend_from_slice(&(data.len() as u32).to_le_bytes());
         out.extend_from_slice(&data);
         out
+    }
+
+    /// a WAV tagged the old way only: a RIFF INFO list (title and artist), after the audio
+    fn wav_with_info() -> Vec<u8> {
+        let mut out = wav();
+        let mut list = b"INFO".to_vec();
+        for (id, text) in [(b"INAM", &b"Old\0"[..]), (b"IART", &b"Someone\0"[..])] {
+            list.extend_from_slice(id);
+            list.extend_from_slice(&(text.len() as u32).to_le_bytes());
+            list.extend_from_slice(text);
+        }
+        out.extend_from_slice(b"LIST");
+        out.extend_from_slice(&(list.len() as u32).to_le_bytes());
+        out.extend_from_slice(&list);
+        let riff_size = (out.len() - 8) as u32;
+        out[4..8].copy_from_slice(&riff_size.to_le_bytes());
+        out
+    }
+
+    /// an AIFF with a NAME text chunk (8 kHz mono 16 bit, a moment of silence)
+    fn aiff_with_name() -> Vec<u8> {
+        fn chunk(chunks: &mut Vec<u8>, id: &[u8; 4], body: &[u8]) {
+            chunks.extend_from_slice(id);
+            chunks.extend_from_slice(&(body.len() as u32).to_be_bytes());
+            chunks.extend_from_slice(body);
+        }
+        let mut chunks = Vec::new();
+        let mut comm = Vec::new();
+        comm.extend_from_slice(&1u16.to_be_bytes());
+        comm.extend_from_slice(&8u32.to_be_bytes());
+        comm.extend_from_slice(&16u16.to_be_bytes());
+        // 8000 as an 80-bit float
+        comm.extend_from_slice(&[0x40, 0x0B, 0xFA, 0, 0, 0, 0, 0, 0, 0]);
+        chunk(&mut chunks, b"COMM", &comm);
+        chunk(&mut chunks, b"NAME", b"Old title!");
+        chunk(&mut chunks, b"SSND", &[0; 24]);
+        let mut out = b"FORM".to_vec();
+        out.extend_from_slice(&(4 + chunks.len() as u32).to_be_bytes());
+        out.extend_from_slice(b"AIFF");
+        out.extend_from_slice(&chunks);
+        out
+    }
+
+    /// the file's tags of one kind, as lofty reads them
+    fn tag_of(path: &str, tag_type: TagType) -> Option<Tag> {
+        Probe::open(path)
+            .unwrap()
+            .options(parse_options())
+            .guess_file_type()
+            .unwrap()
+            .read()
+            .unwrap()
+            .tag(tag_type)
+            .cloned()
+    }
+
+    fn text_of(tag: &Option<Tag>, key: ItemKey) -> Option<String> {
+        tag.as_ref().and_then(|t| t.get_string(key)).map(str::to_string)
     }
 
     /// a "picture" with a PNG signature (enough for the tag formats, which do not decode it)
@@ -1416,5 +1555,150 @@ mod tests {
         assert_eq!(answer["success"], json!(false), "{answer}");
         assert_eq!(fs::read(&not_audio).unwrap(), b"just some text, not a song");
         assert_eq!(dir.names(), ["notes.flac"]);
+    }
+
+    #[test]
+    fn writes_a_song_named_twice_once() {
+        let dir = TestDir::new();
+        let path = dir.file("twice.flac", &flac());
+        // the same song by another path
+        let other = dir.0.join(".").join("twice.flac").to_string_lossy().into_owned();
+        let answer = write_batch(
+            &[path.clone(), path.clone(), other],
+            &edits(json!({ "title": "Once", "artist": ["Ann", "Bo"] })),
+            &[],
+            set_png(),
+            &|_, _| {},
+        );
+        assert_eq!(answer, json!({ "success": true }), "{answer}");
+        let tags = read(&path)["fileTags"][&path].clone();
+        assert_eq!(tags["title"], json!("Once"), "{tags}");
+        assert_eq!(tags["artist"], json!(["Ann", "Bo"]));
+        assert_eq!(dir.names(), ["twice.flac"], "no temp file left behind");
+
+        // a song that cannot be written fails under every name it was given
+        let missing = dir.0.join("gone.flac").to_string_lossy().into_owned();
+        let answer = write_batch(
+            &[missing.clone(), missing.clone()],
+            &edits(json!({ "title": "x" })),
+            &[],
+            None,
+            &|_, _| {},
+        );
+        assert_eq!(answer["failedFiles"].as_array().map(Vec::len), Some(2), "{answer}");
+        assert_eq!(answer["failedFiles"][1]["code"], json!("ENOENT"));
+    }
+
+    #[test]
+    fn never_touches_a_file_it_did_not_make() {
+        let dir = TestDir::new();
+        let path = dir.file("song.flac", &flac());
+        // what an older build named its temp file: now someone else's
+        let old_temp = format!(".song.flac.sour-tag-{}.tmp", std::process::id());
+        dir.file(&old_temp, b"not ours");
+        let answer = write(&path, json!({ "title": "Mine" }), &[], None);
+        assert_eq!(answer, json!({ "success": true }), "{answer}");
+        assert_eq!(fs::read(dir.0.join(&old_temp)).unwrap(), b"not ours");
+        let mut expected = vec![old_temp, "song.flac".to_string()];
+        expected.sort();
+        assert_eq!(dir.names(), expected);
+    }
+
+    #[test]
+    fn saves_songs_with_long_names() {
+        let dir = TestDir::new();
+        // 245 bytes: a temp name built from it would pass the 255 most systems allow
+        let name = format!("{}.flac", "a".repeat(240));
+        let path = dir.file(&name, &flac());
+        let answer = write(&path, json!({ "title": "Long" }), &[], None);
+        assert_eq!(answer, json!({ "success": true }), "{answer}");
+        assert_eq!(read(&path)["fileTags"][&path]["title"], json!("Long"));
+        assert_eq!(dir.names(), [name]);
+    }
+
+    #[test]
+    fn tags_can_shrink_at_the_very_end_of_a_file() {
+        // no audio after the tags: lofty before 0.26 cut such a file short when its tags got smaller
+        let dir = TestDir::new();
+        let path = dir.file("bare.flac", &flac_head(true));
+        let long = "x".repeat(3000);
+        let answer = write(&path, json!({ "title": long, "comment": long }), &[], set_png());
+        assert_eq!(answer, json!({ "success": true }), "{answer}");
+        let answer = write(&path, json!({ "title": "Short" }), &["comment"], Some(ArtworkArg::Clear));
+        assert_eq!(answer, json!({ "success": true }), "{answer}");
+        let read_back = read(&path);
+        assert_eq!(read_back["fileTags"][&path]["title"], json!("Short"), "{read_back}");
+        assert!(read_back["fileTags"][&path].get("comment").is_none(), "{read_back}");
+        assert_eq!(read_back["artworkKind"], json!("none"));
+        let mut file = BufReader::new(File::open(&path).unwrap());
+        let native = FlacFile::read_from(&mut file, parse_options()).unwrap();
+        assert_eq!(native.vorbis_comments().and_then(|c| c.get("TITLE")), Some("Short"));
+    }
+
+    #[test]
+    fn updates_a_wavs_riff_info_too() {
+        let dir = TestDir::new();
+        let path = dir.file("old.wav", &wav_with_info());
+        let tags = read(&path)["fileTags"][&path].clone();
+        assert_eq!(tags["title"], json!("Old"), "{tags}");
+
+        let answer = write(&path, json!({ "title": "New", "MYTAG": "custom" }), &[], None);
+        assert_eq!(answer, json!({ "success": true }), "{answer}");
+        let info = tag_of(&path, TagType::RiffInfo);
+        assert_eq!(text_of(&info, ItemKey::TrackTitle).as_deref(), Some("New"));
+        assert_eq!(text_of(&info, ItemKey::TrackArtist).as_deref(), Some("Someone"));
+        let id3 = tag_of(&path, TagType::Id3v2);
+        assert_eq!(text_of(&id3, ItemKey::TrackTitle).as_deref(), Some("New"));
+        let tags = read(&path)["fileTags"][&path].clone();
+        assert_eq!(tags["title"], json!("New"), "{tags}");
+        assert_eq!(tags["artist"], json!("Someone"));
+        assert_eq!(tags["MYTAG"], json!("custom"));
+        assert_eq!(dir.names(), ["old.wav"]);
+    }
+
+    #[test]
+    fn updates_an_aiffs_text_chunks_too() {
+        let dir = TestDir::new();
+        let path = dir.file("old.aiff", &aiff_with_name());
+        assert_eq!(read(&path)["fileTags"][&path]["title"], json!("Old title!"));
+
+        let answer = write(&path, json!({ "title": "New title" }), &[], None);
+        assert_eq!(answer, json!({ "success": true }), "{answer}");
+        let text = tag_of(&path, TagType::AiffText);
+        assert_eq!(text_of(&text, ItemKey::TrackTitle).as_deref(), Some("New title"));
+        let id3 = tag_of(&path, TagType::Id3v2);
+        assert_eq!(text_of(&id3, ItemKey::TrackTitle).as_deref(), Some("New title"));
+        assert_eq!(read(&path)["fileTags"][&path]["title"], json!("New title"));
+        assert_eq!(dir.names(), ["old.aiff"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn keeps_the_mode_and_group_and_checks_the_folder() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let dir = TestDir::new();
+        let path = dir.file("shared.flac", &flac());
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
+        let before = fs::metadata(&path).unwrap();
+        let answer = write(&path, json!({ "title": "Kept" }), &[], None);
+        assert_eq!(answer, json!({ "success": true }), "{answer}");
+        let after = fs::metadata(&path).unwrap();
+        assert_eq!(after.mode() & 0o7777, 0o640);
+        assert_eq!((after.uid(), after.gid()), (before.uid(), before.gid()));
+
+        // a writable song in a folder that is not: a clear "no access" before anything is tried
+        fs::set_permissions(&dir.0, fs::Permissions::from_mode(0o555)).unwrap();
+        let root = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(dir.0.join("probe"))
+            .is_ok();
+        if !root {
+            let content = fs::read(&path).unwrap();
+            let answer = write(&path, json!({ "title": "Nope" }), &[], None);
+            assert_eq!(answer["failedFiles"][0]["code"], json!("EACCES"), "{answer}");
+            assert_eq!(fs::read(&path).unwrap(), content);
+        }
+        fs::set_permissions(&dir.0, fs::Permissions::from_mode(0o755)).unwrap();
     }
 }

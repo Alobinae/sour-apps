@@ -48,6 +48,13 @@ impl Controls {
         }
     }
 
+    /// MPRIS is always on (the media session setting is for Windows, as in the Electron app)
+    pub fn allow(&self, _now: &Now, _on: bool) {}
+
+    pub fn shown(&self) -> Option<bool> {
+        None
+    }
+
     pub fn state(&self) -> String {
         lock(&self.state).clone()
     }
@@ -122,7 +129,14 @@ async fn serve(
         let emitter = player.signal_emitter();
         let iface = player.get().await;
         let sent = match what {
-            Changed::Song | Changed::Lyrics => iface.metadata_changed(emitter).await,
+            Changed::Song => {
+                let metadata = iface.metadata_changed(emitter).await;
+                // CanSeek goes with the song (none, or a radio station: no seeking); shells that only update
+                // from PropertiesChanged would otherwise keep the start-up "no" for every song
+                let seek = iface.can_seek_changed(emitter).await;
+                metadata.and(seek)
+            }
+            Changed::Lyrics => iface.metadata_changed(emitter).await,
             Changed::Status => iface.playback_status_changed(emitter).await,
             Changed::Volume => iface.volume_changed(emitter).await,
             Changed::Repeat => iface.loop_status_changed(emitter).await,
