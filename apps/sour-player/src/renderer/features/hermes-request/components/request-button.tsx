@@ -1,5 +1,6 @@
 import { closeModal, openModal } from '@mantine/modals';
 import { useQueryClient } from '@tanstack/react-query';
+import clsx from 'clsx';
 import { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -15,6 +16,8 @@ import {
 import { postJson } from '/@/renderer/features/hermes-request/components/use-requests';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import { useIsSail } from '/@/renderer/features/home/sail/use-sail';
+import { uiOf } from '/@/renderer/features/sour/skins/look-kind';
+import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { AppRoute } from '/@/renderer/router/routes';
 import { usePlayerSong } from '/@/renderer/store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
@@ -27,12 +30,14 @@ import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
 import { type Song } from '/@/shared/types/domain-types';
 
-// Request music. 0.17: it's a page (request-route.tsx; the phones' Request tab); on computers the player
-// bar, Ctrl+Alt+R and the command palette open a quick window with the same box. The music video tools
-// stay here for now (shown folded on the Request page), until the Stage has its own place for them.
+// Request music. 0.17 (Sail): it's a page (request-route.tsx; the phones' Request tab); on computers the
+// player bar, Ctrl+Alt+R and the command palette open a quick window with the same box. The older looks keep
+// the request window from before 0.17 (request-panel.tsx). The music video tools stay here for now (shown
+// folded on the Request page), until the Stage has its own place for them.
 
-// /video from Hermes Music: find (or replace) the music video for the song that's playing.
-export const MusicVideoTools = () => {
+// /video from Hermes Music: find (or replace) the music video for the song that's playing. `older`: the
+// framed row of the older looks' request window.
+export const MusicVideoTools = ({ older }: { older?: boolean }) => {
     const url = useHermesUrl();
     const song = usePlayerSong();
     const queryClient = useQueryClient();
@@ -76,7 +81,7 @@ export const MusicVideoTools = () => {
     const addLink = () => openVideoLink(url, `${song.artistName} - ${song.name}`);
 
     // (0.17) Sail: pill buttons
-    if (sail)
+    if (sail && !older)
         return (
             <div className={styles.tools}>
                 <div className={styles.text}>
@@ -102,8 +107,9 @@ export const MusicVideoTools = () => {
             </div>
         );
 
+    const radius = older ? undefined : 'xl';
     return (
-        <div className={styles.tools}>
+        <div className={clsx(styles.tools, older && styles.older)}>
             <div className={styles.text}>
                 <Text fw={700} size="sm">
                     Music video
@@ -112,13 +118,13 @@ export const MusicVideoTools = () => {
                     {`${song.name} - ${song.artistName}`}
                 </Text>
             </div>
-            <Button disabled={busy} onClick={find} radius="xl" size="xs" variant="default">
+            <Button disabled={busy} onClick={find} radius={radius} size="xs" variant="default">
                 Find video
             </Button>
-            <Button disabled={busy} onClick={wrong} radius="xl" size="xs" variant="subtle">
+            <Button disabled={busy} onClick={wrong} radius={radius} size="xs" variant="subtle">
                 Wrong video
             </Button>
-            <Button disabled={busy} onClick={addLink} radius="xl" size="xs" variant="subtle">
+            <Button disabled={busy} onClick={addLink} radius={radius} size="xs" variant="subtle">
                 Add link
             </Button>
         </div>
@@ -283,13 +289,20 @@ const RequestSheet = ({ versionOf }: { versionOf?: Song }) => {
 };
 
 // (0.15) { versionOf: song } opens it on "Version" with the song attached. Also used as a click handler
-// directly (its argument is then the click), so anything else opens it as usual. 0.17: phones go to the
-// Request page; computers get the quick window (or, on the Request page already, its box).
+// directly (its argument is then the click), so anything else opens it as usual. 0.17 (Sail): phones go to
+// the Request page; computers get the quick window (or, on the Request page already, its box). The older
+// looks open their request window from before 0.17, on computers and phones.
 export const openRequestWindow = (options?: unknown) => {
     const versionOf =
         options && typeof options === 'object' && 'versionOf' in options
             ? (options as { versionOf?: Song }).versionOf
             : undefined;
+    if (uiOf(useSourStore.getState().look) !== 'sail') {
+        void import('/@/renderer/features/hermes-request/components/request-panel').then((m) =>
+            m.openRequestPanel(versionOf),
+        );
+        return;
+    }
     if (isPhoneUi()) {
         useRequestIntent.setState({ at: Date.now(), versionOf });
         window.location.hash = `#${AppRoute.REQUEST}`;
