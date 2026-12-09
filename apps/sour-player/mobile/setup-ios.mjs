@@ -1,6 +1,7 @@
 // Run after `npx cap add ios` (on a Mac): adds Sour Player's iPhone code (lock screen controls,
-// notifications, offline songs...), background audio, local network access for your music server,
-// the app name and icon to the generated Xcode project.
+// notifications, offline songs, the login vault...), background audio, plain http to your music server and
+// Hermes Music, the app name and icon to the generated Xcode project. The web build itself (../out/web) goes
+// into the app with `npx cap sync ios`: the app runs it from capacitor://localhost (see README.md).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -14,14 +15,10 @@ const edit = (file, change) => {
     fs.writeFileSync(file, after);
 };
 
-// `node setup-ios.mjs --after-sync`: the copied capacitor.config.json lets the app move to your Hermes
-// Music address (and back to the welcome screen) instead of opening it in Safari
+// `node setup-ios.mjs --after-sync`: nothing to do any more. Before 0.17 it let the app move on to the Hermes
+// Music address; now the app keeps its own Sour Player and links to other pages open in Safari.
 if (process.argv.includes('--after-sync')) {
-    const cfg = path.join(app, 'capacitor.config.json');
-    const json = JSON.parse(fs.readFileSync(cfg, 'utf8'));
-    json.server = { ...(json.server || {}), allowNavigation: ['*'] };
-    fs.writeFileSync(cfg, JSON.stringify(json, null, 2));
-    console.log('iPhone app may navigate to the Hermes Music address');
+    console.log('Nothing to change after the sync (0.17: the app carries its own Sour Player)');
     process.exit(0);
 }
 

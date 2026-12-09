@@ -40,8 +40,7 @@ import '/@/renderer/features/sour/mobile/ios-look';
 import { PlayerProvider } from '/@/renderer/features/player/context/player-context';
 import { loadLookStyles } from '/@/renderer/features/sour/skins/look-styles';
 import { useSourStore, useUi } from '/@/renderer/features/sour/store/sour.store';
-import { isIosApp } from '/@/renderer/features/sour/mobile/android';
-import { IosWelcome } from '/@/renderer/features/sour/mobile/ios-welcome';
+import { IosExtras, IosWelcome, useIosWelcome } from '/@/renderer/features/sour/mobile/ios-welcome';
 import { AudioPlayers } from '/@/renderer/features/player/components/audio-players';
 import { ReleaseNotesModal } from '/@/renderer/release-notes-modal';
 
@@ -109,9 +108,10 @@ const AppShell = memo(function AppShell() {
         [phone, sail],
     );
 
-    // the iPhone app's own page (before it moves to your Hermes Music, or when it can't reach it):
-    // only the welcome screen. The app behind it popped its sign-in keyboard up over it.
-    if (isIosApp() && window.location.protocol === 'capacitor:') return <IosWelcome />;
+    // the iPhone app (0.17: it carries its own Sour Player) before it knows your Hermes Music: only the
+    // welcome screen. The app behind it popped its sign-in keyboard up over it.
+    const iosWelcome = useIosWelcome();
+    if (iosWelcome === 'first') return <IosWelcome mode="first" />;
 
     return (
         <>
@@ -132,6 +132,7 @@ const AppShell = memo(function AppShell() {
             <Suspense fallback={null}>
                 <UpdateAvailableDialog />
             </Suspense>
+            <IosExtras />
         </>
     );
 });
