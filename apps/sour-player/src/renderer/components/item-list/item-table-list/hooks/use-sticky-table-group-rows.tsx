@@ -12,29 +12,40 @@ export interface GroupRowInfo {
 export const useStickyTableGroupRows = ({
     containerRef,
     enabled,
+    enableHeader,
     getRowHeight,
     groups,
     headerHeight,
     mainGridRef,
+    sailTop,
     shouldShowStickyHeader,
     stickyHeaderTop,
 }: {
     containerRef: React.RefObject<HTMLDivElement | null>;
     enabled: boolean;
+    enableHeader: boolean;
     getRowHeight: (index: number) => number;
     groups?: Array<{ itemCount: number }>;
     headerHeight: number;
     mainGridRef: React.RefObject<HTMLDivElement | null>;
+    // (0.17) Sail on a computer: right under the mast (useSailStickyTop, the same number as the sticky
+    // header's); null otherwise
+    sailTop: null | number;
     shouldShowStickyHeader?: boolean;
     stickyHeaderTop?: number;
 }) => {
     const { windowBarStyle } = useWindowSettings();
     const [stickyGroupIndex, setStickyGroupIndex] = useState<null | number>(null);
+    const sail = sailTop !== null;
 
-    const topMargin =
-        windowBarStyle === Platform.WINDOWS || windowBarStyle === Platform.MACOS
-            ? '-130px'
-            : '-100px';
+    // Sail: the copy goes once the table's end reaches its bottom (a fixed line, so the check doesn't change
+    // while you scroll); getRowHeight(1) is a song row (index 0 may be the column header)
+    const topMargin: `${number}px` =
+        sailTop !== null
+            ? `${-(sailTop + (enableHeader ? headerHeight : 0) + getRowHeight(1))}px`
+            : windowBarStyle === Platform.WINDOWS || windowBarStyle === Platform.MACOS
+              ? '-130px'
+              : '-100px';
 
     const isTableInView = useInView(containerRef, {
         margin: `${topMargin} 0px 0px 0px`,
@@ -43,11 +54,13 @@ export const useStickyTableGroupRows = ({
     const stickyTop = useMemo(() => {
         // If sticky header is showing, position group row below it with 1px offset to avoid conflict
         // Otherwise, use the base sticky position
+        // (Sail: no 1px gap, its sticky header has no border line and rows would show through)
         if (shouldShowStickyHeader && stickyHeaderTop !== undefined) {
-            return stickyHeaderTop + headerHeight + 1;
+            return stickyHeaderTop + headerHeight + (sail ? 0 : 1);
         }
+        if (sailTop !== null) return sailTop;
         return windowBarStyle === Platform.WINDOWS || windowBarStyle === Platform.MACOS ? 95 : 65;
-    }, [windowBarStyle, shouldShowStickyHeader, stickyHeaderTop, headerHeight]);
+    }, [windowBarStyle, shouldShowStickyHeader, stickyHeaderTop, headerHeight, sail, sailTop]);
 
     // Calculate group row indexes
     const groupRowIndexes = useMemo(() => {
@@ -57,7 +70,8 @@ export const useStickyTableGroupRows = ({
 
         const indexes: GroupRowInfo[] = [];
         let cumulativeDataIndex = 0;
-        const headerOffset = 1; // Assuming header is enabled
+        // Assuming header is enabled (Sail: only when it is, so the rows are where the table draws them)
+        const headerOffset = sail && !enableHeader ? 0 : 1;
 
         groups.forEach((group, groupIndex) => {
             const groupHeaderIndex = headerOffset + cumulativeDataIndex + groupIndex;
@@ -69,7 +83,7 @@ export const useStickyTableGroupRows = ({
         });
 
         return indexes;
-    }, [groups]);
+    }, [enableHeader, groups, sail]);
 
     useEffect(() => {
         if (
@@ -114,7 +128,8 @@ export const useStickyTableGroupRows = ({
                 const { groupIndex, rowIndex } = groupRowIndexes[i];
 
                 // Calculate the top position of this group row relative to the grid scroll
-                let rowTop = headerHeight;
+                // (Sail: the real one; row 0 of the heights already is the column header)
+                let rowTop = sail ? 0 : headerHeight;
                 for (let r = 0; r < rowIndex; r++) {
                     rowTop += getRowHeight(r);
                 }
@@ -128,7 +143,10 @@ export const useStickyTableGroupRows = ({
 
                 // Calculate the sticky position accounting for the sticky group row's own height
                 // Similar to how stickyTop accounts for sticky header height, we add the group row height
-                const stickyPosition = baseStickyPosition + groupRowHeight;
+                // (Sail: once the row itself reaches the copy's spot, so the copy lands exactly on it)
+                const stickyPosition = sail
+                    ? baseStickyPosition
+                    : baseStickyPosition + groupRowHeight;
 
                 // Check if this group row has reached or is about to reach the sticky position
                 // The sticky group row appears at baseStickyPosition, but we check when the actual group row
@@ -174,6 +192,7 @@ export const useStickyTableGroupRows = ({
         containerRef,
         getRowHeight,
         headerHeight,
+        sail,
         stickyTop,
     ]);
 

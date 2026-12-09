@@ -71,8 +71,8 @@ import {
 import {
     SAIL_HEADER_HEIGHT,
     SAIL_ROW_HEIGHT,
-    SAIL_STICKY_HEADER_TOP_CSS,
     useIsSailTable,
+    useSailStickyTop,
 } from '/@/renderer/components/item-list/item-table-list/sail-table';
 import {
     createTableScrollShadowStore,
@@ -921,7 +921,8 @@ const ItemTableListStickyUI = memo(
     }) => {
         const stickyHeaderRef = useRef<HTMLDivElement | null>(null);
         const stickyGroupRowRef = useRef<HTMLDivElement | null>(null);
-        const sail = useIsSailTable();
+        // (0.17) Sail: the copies sit right under the mast; one number for where they sit and when they show
+        const sailTop = useSailStickyTop(containerRef);
         const stickyHeaderLeftRef = useRef<HTMLDivElement | null>(null);
         const stickyHeaderMainRef = useRef<HTMLDivElement | null>(null);
         const stickyHeaderRightRef = useRef<HTMLDivElement | null>(null);
@@ -929,10 +930,12 @@ const ItemTableListStickyUI = memo(
         const { shouldShowStickyHeader, stickyTop } = useStickyTableHeader({
             containerRef,
             enabled: enableHeader && enableStickyHeader,
+            headerHeight,
             headerRef: pinnedRowRef,
             mainGridRef: rowRef,
             pinnedLeftColumnRef,
             pinnedRightColumnRef,
+            sailTop,
             stickyHeaderMainRef,
         });
 
@@ -949,10 +952,12 @@ const ItemTableListStickyUI = memo(
         } = useStickyTableGroupRows({
             containerRef,
             enabled: enableStickyGroupRows && !!groups && groups.length > 0,
+            enableHeader,
             getRowHeight: getRowHeightWrapper,
             groups,
             headerHeight,
             mainGridRef: rowRef,
+            sailTop,
             shouldShowStickyHeader,
             stickyHeaderTop: stickyTop,
         });
@@ -985,7 +990,7 @@ const ItemTableListStickyUI = memo(
                     className={styles.stickyHeader}
                     ref={stickyHeaderRef}
                     style={{
-                        top: sail ? SAIL_STICKY_HEADER_TOP_CSS : `${stickyTop}px`,
+                        top: `${stickyTop}px`,
                     }}
                 >
                     <div className={styles.stickyHeaderRow}>
@@ -1117,7 +1122,6 @@ const ItemTableListStickyUI = memo(
         }, [
             shouldShowStickyHeader,
             enableHeader,
-            sail,
             stickyTop,
             calculatedColumnWidths,
             pinnedLeftColumnCount,

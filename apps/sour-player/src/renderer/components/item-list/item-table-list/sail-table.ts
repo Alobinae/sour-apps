@@ -1,3 +1,5 @@
+import { RefObject, useEffect, useState } from 'react';
+
 import { useIsSailDesktop } from '/@/renderer/features/shared/sail/use-sail-desktop';
 
 // (0.17) Sail tables (docs/sail.md, "Song row"): on a computer every song list (album, playlist, Library >
@@ -11,14 +13,6 @@ export const SAIL_ROW_HEIGHT = { compact: 48, default: 56, large: 72 } as const;
 // the column header: one quiet line of small muted labels, no bar
 export const SAIL_HEADER_HEIGHT = 36;
 
-// where a table's sticky column header sits once the table's own header scrolls away (album pages): under
-// the mast and the page's scrolled header strip (65px, page-header.module.css). --sail-mast-h comes from the
-// Sail layout; a Sail page with a different strip can set --sail-page-header-h. The number is for the
-// "has the table's header scrolled away" check, which can't read CSS.
-export const SAIL_STICKY_HEADER_TOP = 56 + 65;
-export const SAIL_STICKY_HEADER_TOP_CSS =
-    'calc(var(--sail-mast-h, 56px) + var(--sail-page-header-h, 65px))';
-
 // table settings Sail has no use for: its rows have no zebra stripes and no grid lines
 export const SAIL_HIDDEN_TABLE_OPTIONS = new Set([
     'enableAlternateRowColors',
@@ -29,3 +23,24 @@ export const SAIL_HIDDEN_TABLE_OPTIONS = new Set([
 // Sail on a computer. Phones and the iPhone app keep their own tables, exactly like the CSS
 // (html.sour-sail:not(.sour-phone, .sour-ios)); right on the first render.
 export const useIsSailTable = useIsSailDesktop;
+
+// the mast's height, for the first render (sail-layout.module.css sets the real one as --sail-mast-h)
+const SAIL_MAST_H = 56;
+
+// Where a table's sticky column header and disc rows sit once the table's own ones scroll away (the Sail
+// album page, the one table with them): right under the mast, Sail pages have no header strip below it.
+// It's the layout's --sail-mast-h, read from the table once it's on screen, and the table uses this one number
+// both to place the copies and to decide when they show (the "scrolled away" check can't read CSS), so the
+// two can't drift apart. null when the table isn't Sail on a computer (the older looks keep their numbers).
+export const useSailStickyTop = (ref: RefObject<HTMLElement | null>): null | number => {
+    const sail = useIsSailTable();
+    const [mast, setMast] = useState(SAIL_MAST_H);
+
+    useEffect(() => {
+        if (!sail || !ref.current) return;
+        const value = parseFloat(getComputedStyle(ref.current).getPropertyValue('--sail-mast-h'));
+        setMast(value > 0 ? value : SAIL_MAST_H);
+    }, [ref, sail]);
+
+    return sail ? mast : null;
+};
