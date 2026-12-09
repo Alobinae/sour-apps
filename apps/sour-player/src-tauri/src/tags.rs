@@ -440,11 +440,15 @@ fn run_batch<T: Send>(
     results.into_inner().unwrap_or_else(|e| e.into_inner()).0
 }
 
-/// What readSongMetadataBatch answers (ReadSongMetadataBatchResult)
-fn read_batch(paths: &[String], generation: u64, progress: &(dyn Fn(usize, usize) + Sync)) -> Value {
+/// What readSongMetadataBatch answers (ReadSongMetadataBatchResult); `current` turns false once the read is
+/// cancelled or a newer one has started
+fn read_batch(
+    paths: &[String],
+    current: &(dyn Fn() -> bool + Sync),
+    progress: &(dyn Fn(usize, usize) + Sync),
+) -> Value {
     let total = paths.len();
-    let current = || READ_GENERATION.load(Ordering::SeqCst) == generation;
-    let results = run_batch(total, READ_WORKERS, &current, &|i| read_one(&paths[i]), progress);
+    let results = run_batch(total, READ_WORKERS, current, &|i| read_one(&paths[i]), progress);
     if !current() {
         return json!({ "artworkKind": "none", "success": false });
     }
@@ -980,7 +984,8 @@ fn progress_to(app: &AppHandle) -> impl Fn(usize, usize) + Sync + '_ {
 #[tauri::command]
 pub async fn tags_read_batch(app: AppHandle, paths: Vec<String>) -> Value {
     let generation = READ_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
-    tauri::async_runtime::spawn_blocking(move || read_batch(&paths, generation, &progress_to(&app)))
+    let current = move || READ_GENERATION.load(Ordering::SeqCst) == generation;
+    tauri::async_runtime::spawn_blocking(move || read_batch(&paths, &current, &progress_to(&app)))
         .await
         .unwrap_or_else(|e| json!({ "artworkKind": "none", "error": e.to_string(), "success": false }))
 }
@@ -1118,9 +1123,9 @@ mod tests {
         write_batch(&[path.to_string()], &edits(change), &removed, artwork, &|_, _| {})
     }
 
+    // (the tests run side by side, so they do not use the app's one "latest read" number)
     fn read(path: &str) -> Value {
-        let generation = READ_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
-        read_batch(&[path.to_string()], generation, &|_, _| {})
+        read_batch(&[path.to_string()], &|| true, &|_, _| {})
     }
 
     fn set_png() -> Option<ArtworkArg> {
@@ -1270,8 +1275,7 @@ mod tests {
         let answer = write(&b, json!({ "title": "B" }), &[], Some(ArtworkArg::Clear));
         assert_eq!(answer, json!({ "success": true }), "{answer}");
 
-        let generation = READ_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
-        let both = read_batch(&[a.clone(), b.clone()], generation, &|_, _| {});
+        let both = read_batch(&[a.clone(), b.clone()], &|| true, &|_, _| {});
         assert_eq!(both["readCount"], json!(2), "{both}");
         assert_eq!(both["tagSummary"]["album"], json!("Same"));
         assert_eq!(both["tagSummary"]["title"], Value::Null);
