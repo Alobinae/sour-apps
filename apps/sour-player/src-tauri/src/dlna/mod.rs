@@ -142,11 +142,17 @@ struct State {
     pending_device_volume_polls: u32,
     wanted_volume: Option<i64>,
     volume_sender: bool,
+    /// the newest next-song change asked for and not sent yet, and whether this connection's sender for them
+    /// is running (one at a time, so they reach the speaker in the order asked and the newest one wins)
+    wanted_next: Option<NextChange>,
+    next_sender: bool,
     last_commanded_uri: String,
     /// seconds the current stream starts at (a transcode sent again with a start offset)
     position_offset: f64,
+    /// loads and Plays being sent (next-song changes wait for them), and next-song changes being sent (a Play
+    /// waits for them)
     plays_in_flight: u32,
-    next_uri_in_flight: bool,
+    next_uri_in_flight: u32,
     last_queued_next_uri: String,
     last_finished_uri: String,
     last_app_seek_at: u64,
@@ -192,10 +198,12 @@ impl State {
             pending_device_volume_polls: 0,
             wanted_volume: None,
             volume_sender: false,
+            wanted_next: None,
+            next_sender: false,
             last_commanded_uri: String::new(),
             position_offset: 0.0,
             plays_in_flight: 0,
-            next_uri_in_flight: false,
+            next_uri_in_flight: 0,
             last_queued_next_uri: String::new(),
             last_finished_uri: String::new(),
             last_app_seek_at: 0,
@@ -1086,16 +1094,14 @@ fn apply_topology(app: &AppHandle, session: u64, answer: &str) {
 
 // --- playing ---
 
-/// counts a play request in flight for its connection (next-song changes wait for it)
+/// a load or Play in flight for its connection (next-song changes wait for it); raised under the state lock,
+/// together with whatever made it start, so a next-song change never slips in between
 struct InFlight(u64);
 
 impl InFlight {
-    fn start(session: u64) -> InFlight {
-        let mut s = st();
-        if s.session == session {
-            s.plays_in_flight += 1;
-        }
-        InFlight(session)
+    fn raise(s: &mut State) -> InFlight {
+        s.plays_in_flight += 1;
+        InFlight(s.session)
     }
 }
 
@@ -1108,13 +1114,32 @@ impl Drop for InFlight {
     }
 }
 
+/// a next-song change in flight for its connection (a Play waits for it); raised under the state lock
+struct NextInFlight(u64);
+
+impl NextInFlight {
+    fn raise(s: &mut State) -> NextInFlight {
+        s.next_uri_in_flight += 1;
+        NextInFlight(s.session)
+    }
+}
+
+impl Drop for NextInFlight {
+    fn drop(&mut self) {
+        let mut s = st();
+        if s.session == self.0 {
+            s.next_uri_in_flight = s.next_uri_in_flight.saturating_sub(1);
+        }
+    }
+}
+
 /// a Play must not go out while a next-song change is still being answered
 fn wait_next_uri_idle(session: u64) {
     let started = Instant::now();
     while started.elapsed() < Duration::from_secs(20) {
         let busy = {
             let s = st();
-            s.session == session && s.next_uri_in_flight
+            s.session == session && s.next_uri_in_flight > 0
         };
         if !busy {
             return;
@@ -1123,37 +1148,128 @@ fn wait_next_uri_idle(session: u64) {
     }
 }
 
-/// A Yamaha HTR-6067 given SetNextAVTransportURI within ~300 ms of Play switches to the queued song instead of
-/// the one just loaded: next-song changes wait until no Play is in flight and the last one is a second old.
-fn settle_before_next_change(session: u64) {
+/// Waits (up to 20 seconds) until no next-song change is being answered, then counts a Play in flight under
+/// the same lock. None: the connection is gone.
+fn begin_play(session: u64) -> Option<InFlight> {
     let started = Instant::now();
     loop {
-        let (busy, last) = {
-            let s = st();
+        {
+            let mut s = st();
             if s.session != session {
-                return;
+                return None;
             }
-            (
-                s.plays_in_flight > 0,
-                s.last_play_command_at.max(s.last_auto_advanced_at),
-            )
-        };
-        if !busy || started.elapsed() > Duration::from_secs(30) {
-            let wait = 1000u64.saturating_sub(since(last));
-            if wait > 0 {
-                thread::sleep(Duration::from_millis(wait));
+            if s.next_uri_in_flight == 0 || started.elapsed() >= Duration::from_secs(20) {
+                return Some(InFlight::raise(&mut s));
             }
-            return;
         }
-        thread::sleep(Duration::from_millis(100));
+        thread::sleep(Duration::from_millis(50));
     }
 }
 
-fn with_next_in_flight<T>(f: impl FnOnce() -> T) -> T {
-    st().next_uri_in_flight = true;
-    let result = f();
-    st().next_uri_in_flight = false;
-    result
+/// a next-song change the page asked for (dlna_set_next_url, dlna_clear_next)
+enum NextChange {
+    Set { url: String, meta: TrackMetadata },
+    /// nothing next; `stamp`: noted as a clear the poll should know about (dlna_clear_next)
+    Clear { stamp: bool },
+}
+
+/// how long a next-song change waits for loads and Plays to finish before it goes out anyway
+const NEXT_WAIT_LIMIT: Duration = Duration::from_secs(30);
+
+enum NextStep {
+    /// the connection is gone, or nothing is wanted any more: the sender ends
+    Stop,
+    /// not yet
+    Wait(Duration),
+    /// send this now (None: clear the next song); the in-flight count is already raised
+    Send(NextInFlight, Device, Option<(String, TrackMetadata)>),
+}
+
+/// One look at the state for the next-song sender (`waited`: since it started waiting for this change).
+/// A Yamaha HTR-6067 given SetNextAVTransportURI within ~300 ms of Play switches to the queued song instead of
+/// the one just loaded: a change goes out only when no load or Play is in flight and the last Play is a second
+/// old. The newest change asked for by then is the one that goes; the ones it replaced never do.
+fn next_step(s: &mut State, session: u64, waited: Duration) -> NextStep {
+    if s.session != session {
+        return NextStep::Stop;
+    }
+    let Some(device) = s.device.clone() else {
+        s.next_sender = false;
+        return NextStep::Stop;
+    };
+    if s.wanted_next.is_none() {
+        s.next_sender = false;
+        return NextStep::Stop;
+    }
+    let busy = s.plays_in_flight > 0 && waited < NEXT_WAIT_LIMIT;
+    let settle = 1000u64.saturating_sub(since(s.last_play_command_at.max(s.last_auto_advanced_at)));
+    if busy {
+        return NextStep::Wait(Duration::from_millis(100));
+    }
+    if settle > 0 {
+        return NextStep::Wait(Duration::from_millis(settle.min(100)));
+    }
+    let song = match s.wanted_next.take() {
+        Some(NextChange::Set { url, mut meta }) => {
+            let lan_url = rewrite_for_lan(&url, s.lan_ip);
+            meta.album_art_url = meta.album_art_url.map(|art| rewrite_for_lan(&art, s.lan_ip));
+            s.last_queued_next_uri = lan_url.clone();
+            Some((lan_url, meta))
+        }
+        Some(NextChange::Clear { stamp }) => {
+            s.last_queued_next_uri.clear();
+            if stamp {
+                s.last_clear_next_at = now_ms();
+            }
+            None
+        }
+        None => return NextStep::Stop,
+    };
+    NextStep::Send(NextInFlight::raise(s), device, song)
+}
+
+/// The connection's one sender of next-song changes: always the newest one asked for, in order, each after
+/// the loads and Plays before it
+fn next_sender(session: u64) {
+    let mut waiting_since = Instant::now();
+    loop {
+        let step = next_step(&mut st(), session, waiting_since.elapsed());
+        match step {
+            NextStep::Stop => return,
+            NextStep::Wait(pause) => thread::sleep(pause),
+            NextStep::Send(_in_flight, device, Some((url, meta))) => {
+                let title = meta.title.clone().unwrap_or_default();
+                match soap::set_next_uri(&device, &url, &meta) {
+                    Ok(()) => log::info!("[DLNA] Next up: {title}"),
+                    Err(e) => log::info!("[DLNA] Could not queue {title}: {e}"),
+                }
+                waiting_since = Instant::now();
+            }
+            NextStep::Send(_in_flight, device, None) => {
+                if let Err(e) = soap::clear_next_uri(&device) {
+                    log::info!("[DLNA] Could not clear the next song: {e}");
+                }
+                waiting_since = Instant::now();
+            }
+        }
+    }
+}
+
+/// hands a next-song change to the connection's sender (started if it is not running)
+fn want_next(change: NextChange) {
+    let start = {
+        let mut s = st();
+        if s.device.is_none() {
+            return;
+        }
+        s.wanted_next = Some(change);
+        let start = !s.next_sender;
+        s.next_sender = true;
+        start.then_some(s.session)
+    };
+    if let Some(session) = start {
+        thread::spawn(move || next_sender(session));
+    }
 }
 
 fn wait_for_playing(device: &Device, max: Duration) {
@@ -1208,6 +1324,8 @@ struct PlayJob {
     seek_to: f64,
     muted: bool,
     reloading: bool,
+    /// counted from the moment the page asked (start_play_url), not from when the thread gets going
+    _in_flight: InFlight,
 }
 
 /// the part of playUrl that must happen in order with the other commands (before any request goes out)
@@ -1225,45 +1343,42 @@ fn start_play_url(data: PlayUrlArgs) -> Option<PlayJob> {
     let url = rewrite_for_lan(&data.url, s.lan_ip);
     s.last_play_command_at = now;
     let seek_to = data.seek_to.filter(|t| t.is_finite()).unwrap_or(0.0);
-    let mut job = PlayJob {
-        session: s.session,
-        device,
-        members: s.members.clone(),
-        url: url.clone(),
-        meta: data.metadata,
-        auto_play: true,
-        same_uri: false,
-        seek_given: data.seek_to.is_some(),
-        seek_to,
-        muted: data.is_muted.unwrap_or(false),
-        reloading: false,
-    };
-    job.auto_play = job.meta.auto_play != Some(false);
-    if url == s.last_commanded_uri && seek_to == 0.0 && !is_chunked_transcode(&url) {
+    let auto_play = data.metadata.auto_play != Some(false);
+    let mut meta = data.metadata;
+    let same_uri = url == s.last_commanded_uri && seek_to == 0.0 && !is_chunked_transcode(&url);
+    let mut reloading = false;
+    if same_uri {
         if url == s.last_auto_advanced_uri && since(s.last_auto_advanced_at) < 2000 {
             // the speaker moved on to this song by itself a moment ago
             return None;
         }
         s.last_queued_next_uri.clear();
-        job.same_uri = true;
-        return Some(job);
+    } else {
+        s.track_loaded_at = now;
+        s.last_play_url_sent_at = now;
+        s.last_loaded_from_uri = std::mem::replace(&mut s.last_commanded_uri, url.clone());
+        reloading = !s.last_loaded_from_uri.is_empty();
+        s.position_offset = data.position_offset.filter(|o| o.is_finite()).unwrap_or(0.0);
+        s.last_queued_next_uri.clear();
+        meta.album_art_url = meta.album_art_url.take().map(|art| rewrite_for_lan(&art, s.lan_ip));
     }
-    s.track_loaded_at = now;
-    s.last_play_url_sent_at = now;
-    s.last_loaded_from_uri = std::mem::replace(&mut s.last_commanded_uri, url);
-    job.reloading = !s.last_loaded_from_uri.is_empty();
-    s.position_offset = data.position_offset.filter(|o| o.is_finite()).unwrap_or(0.0);
-    s.last_queued_next_uri.clear();
-    job.meta.album_art_url = job
-        .meta
-        .album_art_url
-        .take()
-        .map(|art| rewrite_for_lan(&art, s.lan_ip));
-    Some(job)
+    Some(PlayJob {
+        session: s.session,
+        device,
+        members: s.members.clone(),
+        url,
+        meta,
+        auto_play,
+        same_uri,
+        seek_given: data.seek_to.is_some(),
+        seek_to,
+        muted: data.is_muted.unwrap_or(false),
+        reloading,
+        _in_flight: InFlight::raise(&mut s),
+    })
 }
 
 fn run_play_url(app: &AppHandle, job: PlayJob) {
-    let _in_flight = InFlight::start(job.session);
     let device = &job.device;
     let title = job.meta.title.clone().unwrap_or_default();
     if job.same_uri {
@@ -1421,61 +1536,19 @@ pub fn dlna_play_url(app: AppHandle, data: PlayUrlArgs) {
 
 #[tauri::command]
 pub fn dlna_set_next_url(url: String, metadata: TrackMetadata) {
-    let Some((session, _)) = connected() else {
-        return;
-    };
-    thread::spawn(move || {
-        settle_before_next_change(session);
-        let (device, lan) = {
-            let s = st();
-            if s.session != session {
-                return;
-            }
-            match s.device.clone() {
-                Some(d) => (d, s.lan_ip),
-                None => return,
-            }
-        };
-        if url.is_empty() {
-            st().last_queued_next_uri.clear();
-            let _ = with_next_in_flight(|| soap::clear_next_uri(&device));
-            return;
-        }
-        let lan_url = rewrite_for_lan(&url, lan);
-        st().last_queued_next_uri = lan_url.clone();
-        let mut meta = metadata;
-        meta.album_art_url = meta.album_art_url.map(|art| rewrite_for_lan(&art, lan));
-        let title = meta.title.clone().unwrap_or_default();
-        match with_next_in_flight(|| soap::set_next_uri(&device, &lan_url, &meta)) {
-            Ok(()) => log::info!("[DLNA] Next up: {title}"),
-            Err(e) => log::info!("[DLNA] Could not queue {title}: {e}"),
+    want_next(if url.is_empty() {
+        NextChange::Clear { stamp: false }
+    } else {
+        NextChange::Set {
+            url,
+            meta: metadata,
         }
     });
 }
 
 #[tauri::command]
 pub fn dlna_clear_next() {
-    let Some((session, _)) = connected() else {
-        return;
-    };
-    thread::spawn(move || {
-        settle_before_next_change(session);
-        let device = {
-            let mut s = st();
-            if s.session != session {
-                return;
-            }
-            let Some(device) = s.device.clone() else {
-                return;
-            };
-            s.last_queued_next_uri.clear();
-            s.last_clear_next_at = now_ms();
-            device
-        };
-        if let Err(e) = with_next_in_flight(|| soap::clear_next_uri(&device)) {
-            log::info!("[DLNA] Could not clear the next song: {e}");
-        }
-    });
+    want_next(NextChange::Clear { stamp: true });
 }
 
 #[tauri::command]
@@ -1494,8 +1567,9 @@ pub fn dlna_play() {
         (s.session, device)
     };
     thread::spawn(move || {
-        wait_next_uri_idle(session);
-        let _in_flight = InFlight::start(session);
+        let Some(_in_flight) = begin_play(session) else {
+            return;
+        };
         if let Err(e) = soap::play(&device) {
             log::info!("[DLNA] Play failed: {e}");
         }
@@ -1938,5 +2012,105 @@ mod tests {
         s.members = vec![device];
         assert_eq!(s.group_state()[0]["isCoordinator"], json!(true));
         assert_eq!(s.group_state()[0]["volume"], json!(50));
+    }
+
+    fn connected_state(session: u64) -> State {
+        let mut s = State::new();
+        s.session = session;
+        s.device = Some(Device {
+            control_url: "http://10.0.0.5:1400/MediaRenderer/AVTransport/Control".into(),
+            id: "uuid:RINCON_A".into(),
+            ..Device::default()
+        });
+        s.lan_ip = Some(Ipv4Addr::new(192, 168, 1, 10));
+        s
+    }
+
+    fn next_song(url: &str, title: &str) -> NextChange {
+        NextChange::Set {
+            url: url.into(),
+            meta: TrackMetadata {
+                title: Some(title.into()),
+                ..TrackMetadata::default()
+            },
+        }
+    }
+
+    #[test]
+    fn next_song_changes_wait_their_turn_and_the_newest_wins() {
+        // a connection number of its own (the in-flight markers made here leave the app's state alone)
+        let session = 9_001;
+        let mut s = connected_state(session);
+        s.next_sender = true;
+        s.wanted_next = Some(next_song("http://localhost:4533/rest/stream?id=1", "One"));
+
+        // a load or Play in flight: wait for it (for a while)
+        s.plays_in_flight = 1;
+        assert!(matches!(next_step(&mut s, session, Duration::ZERO), NextStep::Wait(_)));
+        // a Play a moment ago: wait until it is a second old
+        s.plays_in_flight = 0;
+        s.last_play_command_at = now_ms();
+        match next_step(&mut s, session, Duration::ZERO) {
+            NextStep::Wait(pause) => assert!(pause <= Duration::from_millis(100)),
+            _ => panic!("a next-song change went out right after a Play"),
+        }
+
+        // asked again meanwhile: only the newest goes out, at the LAN address
+        s.wanted_next = Some(next_song("http://localhost:4533/rest/stream?id=2", "Two"));
+        s.last_play_command_at = 0;
+        match next_step(&mut s, session, Duration::ZERO) {
+            NextStep::Send(_in_flight, device, Some((url, meta))) => {
+                assert_eq!(url, "http://192.168.1.10:4533/rest/stream?id=2");
+                assert_eq!(meta.title.as_deref(), Some("Two"));
+                assert_eq!(device.id, "uuid:RINCON_A");
+            }
+            _ => panic!("the newest next song was not sent"),
+        }
+        assert_eq!(s.next_uri_in_flight, 1);
+        assert_eq!(s.last_queued_next_uri, "http://192.168.1.10:4533/rest/stream?id=2");
+        // nothing more wanted: the sender ends
+        assert!(matches!(next_step(&mut s, session, Duration::ZERO), NextStep::Stop));
+        assert!(!s.next_sender);
+
+        // a clear from the page is noted for the poll
+        s.next_sender = true;
+        s.wanted_next = Some(NextChange::Clear { stamp: true });
+        assert!(matches!(next_step(&mut s, session, Duration::ZERO), NextStep::Send(_, _, None)));
+        assert!(s.last_queued_next_uri.is_empty());
+        assert!(s.last_clear_next_at > 0);
+
+        // stuck loads do not hold a change back for ever
+        s.wanted_next = Some(next_song("http://music.example.com/3", "Three"));
+        s.plays_in_flight = 1;
+        assert!(matches!(next_step(&mut s, session, NEXT_WAIT_LIMIT), NextStep::Send(..)));
+
+        // another connection: this sender ends
+        s.wanted_next = Some(NextChange::Clear { stamp: false });
+        assert!(matches!(next_step(&mut s, session + 1, Duration::ZERO), NextStep::Stop));
+    }
+
+    #[test]
+    fn a_load_is_in_flight_from_the_moment_it_is_asked_for() {
+        // (the only test that uses the app's own state)
+        let session = {
+            let mut s = st();
+            let session = s.session + 1;
+            *s = connected_state(session);
+            session
+        };
+        let job = start_play_url(PlayUrlArgs {
+            url: "http://localhost:4533/rest/stream?id=7".into(),
+            ..PlayUrlArgs::default()
+        })
+        .expect("a load");
+        assert_eq!(job.url, "http://192.168.1.10:4533/rest/stream?id=7");
+        assert_eq!(st().plays_in_flight, 1);
+        // a next-song change asked for now waits for the load
+        st().wanted_next = Some(next_song("http://localhost:4533/rest/stream?id=8", "Eight"));
+        let step = next_step(&mut st(), session, Duration::ZERO);
+        assert!(matches!(step, NextStep::Wait(_)));
+        drop(job);
+        assert_eq!(st().plays_in_flight, 0);
+        st().reset_connection();
     }
 }
