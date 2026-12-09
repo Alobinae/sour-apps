@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
 import { playSongFromItemListControl } from '/@/renderer/components/item-list/helpers/play-row-from-list';
@@ -11,6 +12,12 @@ import { ItemControls } from '/@/renderer/components/item-list/types';
 import { ListContext } from '/@/renderer/context/list-context';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import { AlbumArtistDetailTopSongsListHeader } from '/@/renderer/features/artists/components/album-artist-detail-top-songs-list-header';
+import { plural, useSailArtist } from '/@/renderer/features/artists/sail/sail-artist-bits';
+import {
+    SailSongsPlay,
+    SailSubPageHead,
+} from '/@/renderer/features/artists/sail/sail-artist-sub-page';
+import sail from '/@/renderer/features/artists/sail/sail-artist.module.css';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
@@ -29,6 +36,9 @@ const AlbumArtistDetailTopSongsListRoute = () => {
     const routeId = (artistId || albumArtistId) as string;
     const server = useCurrentServer();
     const pageKey = LibraryItem.SONG;
+    const { t } = useTranslation();
+    // 0.17: in the Sail look the page gets a Sail title, a back pill and pill buttons
+    const isSail = useSailArtist();
 
     const [topSongsQueryType] = useLocalStorage<'community' | 'personal'>({
         defaultValue: 'community',
@@ -99,49 +109,57 @@ const AlbumArtistDetailTopSongsListRoute = () => {
 
     const currentSongId = currentSong?.id;
 
+    const header = isSail ? (
+        <SailSubPageHead
+            actions={<SailSongsPlay songs={songs} />}
+            note={plural(itemCount, 'song')}
+            title={t('page.albumArtistDetail.topSongs')}
+        />
+    ) : (
+        <AlbumArtistDetailTopSongsListHeader
+            data={songs}
+            itemCount={itemCount}
+            title={detailQuery?.data?.name || 'Unknown'}
+        />
+    );
+
     if (!tableConfig || columns.length === 0) {
         return (
             <AnimatedPage>
-                <ListContext.Provider value={providerValue}>
-                    <AlbumArtistDetailTopSongsListHeader
-                        data={songs}
-                        itemCount={itemCount}
-                        title={detailQuery?.data?.name || 'Unknown'}
-                    />
-                </ListContext.Provider>
+                <ListContext.Provider value={providerValue}>{header}</ListContext.Provider>
             </AnimatedPage>
         );
     }
 
+    const table = (
+        <ItemTableList
+            activeRowId={currentSongId}
+            autoFitColumns={tableConfig.autoFitColumns}
+            CellComponent={ItemTableListColumn}
+            columns={columns}
+            data={songs}
+            enableAlternateRowColors={tableConfig.enableAlternateRowColors}
+            enableDrag
+            enableExpansion={false}
+            enableHeader={tableConfig.enableHeader}
+            enableHorizontalBorders={tableConfig.enableHorizontalBorders}
+            enableRowHoverHighlight={tableConfig.enableRowHoverHighlight}
+            enableSelection
+            enableSelectionDialog={false}
+            enableVerticalBorders={tableConfig.enableVerticalBorders}
+            itemType={LibraryItem.SONG}
+            onColumnReordered={handleColumnReordered}
+            onColumnResized={handleColumnResized}
+            overrideControls={overrideControls}
+            size={tableConfig.size}
+        />
+    );
+
     return (
         <AnimatedPage>
             <ListContext.Provider value={providerValue}>
-                <AlbumArtistDetailTopSongsListHeader
-                    data={songs}
-                    itemCount={itemCount}
-                    title={detailQuery?.data?.name || 'Unknown'}
-                />
-                <ItemTableList
-                    activeRowId={currentSongId}
-                    autoFitColumns={tableConfig.autoFitColumns}
-                    CellComponent={ItemTableListColumn}
-                    columns={columns}
-                    data={songs}
-                    enableAlternateRowColors={tableConfig.enableAlternateRowColors}
-                    enableDrag
-                    enableExpansion={false}
-                    enableHeader={tableConfig.enableHeader}
-                    enableHorizontalBorders={tableConfig.enableHorizontalBorders}
-                    enableRowHoverHighlight={tableConfig.enableRowHoverHighlight}
-                    enableSelection
-                    enableSelectionDialog={false}
-                    enableVerticalBorders={tableConfig.enableVerticalBorders}
-                    itemType={LibraryItem.SONG}
-                    onColumnReordered={handleColumnReordered}
-                    onColumnResized={handleColumnResized}
-                    overrideControls={overrideControls}
-                    size={tableConfig.size}
-                />
+                {header}
+                {isSail ? <div className={sail.subTable}>{table}</div> : table}
             </ListContext.Provider>
         </AnimatedPage>
     );

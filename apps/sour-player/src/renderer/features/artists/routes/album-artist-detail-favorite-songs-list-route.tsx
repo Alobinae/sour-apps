@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
 import { playSongFromItemListControl } from '/@/renderer/components/item-list/helpers/play-row-from-list';
@@ -12,6 +13,12 @@ import { ListContext } from '/@/renderer/context/list-context';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import { AlbumArtistDetailFavoriteSongsListHeader } from '/@/renderer/features/artists/components/album-artist-detail-favorite-songs-list-header';
 import { AlbumArtistDetailFavoriteSongsListHeaderFilters } from '/@/renderer/features/artists/components/album-artist-detail-favorite-songs-list-header-filters';
+import { plural, useSailArtist } from '/@/renderer/features/artists/sail/sail-artist-bits';
+import {
+    SailSongsPlay,
+    SailSubPageHead,
+} from '/@/renderer/features/artists/sail/sail-artist-sub-page';
+import sail from '/@/renderer/features/artists/sail/sail-artist.module.css';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { applyClientSideSongFilters } from '/@/renderer/features/playlists/hooks/use-playlist-track-list';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
@@ -36,6 +43,9 @@ const AlbumArtistDetailFavoriteSongsListRoute = () => {
     const routeId = (artistId || albumArtistId) as string;
     const server = useCurrentServer();
     const pageKey = LibraryItem.SONG;
+    const { t } = useTranslation();
+    // 0.17: in the Sail look the page gets a Sail title, a back pill and pill buttons
+    const isSail = useSailArtist();
 
     const [favoriteSongsQueryType] = useLocalStorage<'favorite' | 'rating'>({
         defaultValue: 'favorite',
@@ -131,11 +141,59 @@ const AlbumArtistDetailFavoriteSongsListRoute = () => {
         return (
             <AnimatedPage>
                 <ListContext.Provider value={providerValue}>
-                    <AlbumArtistDetailFavoriteSongsListHeader
-                        data={sortedSongs}
-                        itemCount={itemCount}
-                        title={detailQuery?.data?.name || 'Unknown'}
+                    {isSail ? (
+                        <SailSubPageHead
+                            actions={<SailSongsPlay songs={sortedSongs} />}
+                            note={plural(itemCount, 'song')}
+                            title={t('page.albumArtistDetail.favoriteSongs')}
+                        />
+                    ) : (
+                        <AlbumArtistDetailFavoriteSongsListHeader
+                            data={sortedSongs}
+                            itemCount={itemCount}
+                            title={detailQuery?.data?.name || 'Unknown'}
+                        />
+                    )}
+                </ListContext.Provider>
+            </AnimatedPage>
+        );
+    }
+
+    const table = (
+        <ItemTableList
+            activeRowId={currentSongId}
+            autoFitColumns={tableConfig.autoFitColumns}
+            CellComponent={ItemTableListColumn}
+            columns={columns}
+            data={sortedSongs}
+            enableAlternateRowColors={tableConfig.enableAlternateRowColors}
+            enableDrag
+            enableExpansion={false}
+            enableHeader={tableConfig.enableHeader}
+            enableHorizontalBorders={tableConfig.enableHorizontalBorders}
+            enableRowHoverHighlight={tableConfig.enableRowHoverHighlight}
+            enableSelection
+            enableSelectionDialog={false}
+            enableVerticalBorders={tableConfig.enableVerticalBorders}
+            itemType={LibraryItem.SONG}
+            onColumnReordered={handleColumnReordered}
+            onColumnResized={handleColumnResized}
+            overrideControls={overrideControls}
+            size={tableConfig.size}
+        />
+    );
+
+    if (isSail) {
+        return (
+            <AnimatedPage>
+                <ListContext.Provider value={providerValue}>
+                    <SailSubPageHead
+                        actions={<SailSongsPlay songs={sortedSongs} />}
+                        note={plural(itemCount, 'song')}
+                        title={t('page.albumArtistDetail.favoriteSongs')}
+                        tools={<AlbumArtistDetailFavoriteSongsListHeaderFilters />}
                     />
+                    <div className={sail.subTable}>{table}</div>
                 </ListContext.Provider>
             </AnimatedPage>
         );
@@ -152,27 +210,7 @@ const AlbumArtistDetailFavoriteSongsListRoute = () => {
                 <FilterBar>
                     <AlbumArtistDetailFavoriteSongsListHeaderFilters />
                 </FilterBar>
-                <ItemTableList
-                    activeRowId={currentSongId}
-                    autoFitColumns={tableConfig.autoFitColumns}
-                    CellComponent={ItemTableListColumn}
-                    columns={columns}
-                    data={sortedSongs}
-                    enableAlternateRowColors={tableConfig.enableAlternateRowColors}
-                    enableDrag
-                    enableExpansion={false}
-                    enableHeader={tableConfig.enableHeader}
-                    enableHorizontalBorders={tableConfig.enableHorizontalBorders}
-                    enableRowHoverHighlight={tableConfig.enableRowHoverHighlight}
-                    enableSelection
-                    enableSelectionDialog={false}
-                    enableVerticalBorders={tableConfig.enableVerticalBorders}
-                    itemType={LibraryItem.SONG}
-                    onColumnReordered={handleColumnReordered}
-                    onColumnResized={handleColumnResized}
-                    overrideControls={overrideControls}
-                    size={tableConfig.size}
-                />
+                {table}
             </ListContext.Provider>
         </AnimatedPage>
     );
