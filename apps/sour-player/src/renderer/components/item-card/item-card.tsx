@@ -7,6 +7,10 @@ import styles from './item-card.module.css';
 
 import i18n from '/@/i18n/i18n';
 import { ItemCardControls } from '/@/renderer/components/item-card/item-card-controls';
+import {
+    SailItemCard,
+    SailItemCardPlaceholder,
+} from '/@/renderer/components/item-card/sail-item-card';
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { getDraggedItems } from '/@/renderer/components/item-list/helpers/get-dragged-items';
 import { getTitlePath } from '/@/renderer/components/item-list/helpers/get-title-path';
@@ -17,6 +21,7 @@ import {
 } from '/@/renderer/components/item-list/helpers/item-list-state';
 import { ItemControls } from '/@/renderer/components/item-list/types';
 import { JoinedArtists } from '/@/renderer/features/albums/components/joined-artists';
+import { useIsSailDesktop } from '/@/renderer/features/shared/sail/use-sail-desktop';
 import { useDragDrop } from '/@/renderer/hooks/use-drag-drop';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useShowFavorites, useShowRatings } from '/@/renderer/store';
@@ -91,6 +96,8 @@ export const ItemCard = ({
 }: ItemCardProps) => {
     const showRatings = useShowRatings();
     const showFavorites = useShowFavorites();
+    // (0.17) Sail on computers: the Sail cover card (sail-item-card.tsx)
+    const sail = useIsSailDesktop();
     const imageUrl = getImageUrl(data);
     const rows = providedRows || [];
 
@@ -111,6 +118,7 @@ export const ItemCard = ({
                     isRound={isRound}
                     itemType={itemType}
                     rows={rows}
+                    sail={sail}
                     showFavorite={showFavorites}
                     showRating={showRatings}
                     withControls={withControls}
@@ -132,6 +140,7 @@ export const ItemCard = ({
                     isRound={isRound}
                     itemType={itemType}
                     rows={rows}
+                    sail={sail}
                     showFavorite={showFavorites}
                     showRating={showRatings}
                     withControls={withControls}
@@ -153,6 +162,7 @@ export const ItemCard = ({
                     isRound={isRound}
                     itemType={itemType}
                     rows={rows}
+                    sail={sail}
                     showFavorite={showFavorites}
                     showRating={showRatings}
                     withControls={withControls}
@@ -170,6 +180,7 @@ export interface ItemCardDerivativeProps extends Omit<ItemCardProps, 'type'> {
     imageUrl: string | undefined;
     internalState?: ItemListStateActions;
     rows: DataRow[];
+    sail?: boolean;
     showFavorite: boolean;
     showRating: boolean;
 }
@@ -485,6 +496,7 @@ const CompactItemCard = ({
     isRound,
     itemType,
     rows,
+    sail,
     showFavorite,
     showRating,
     withControls,
@@ -629,6 +641,36 @@ const CompactItemCard = ({
             e.stopPropagation();
         };
 
+        if (sail) {
+            return (
+                <SailItemCard
+                    compact
+                    controls={controls}
+                    data={data}
+                    dragRef={ref}
+                    enableExpansion={enableExpansion}
+                    imageFetchPriority={imageFetchPriority}
+                    internalState={internalState}
+                    isDragging={isDragging}
+                    isRound={isRound}
+                    isSelected={isSelected}
+                    itemType={itemType}
+                    linkTo={
+                        enableNavigation && navigationPath && (imageAsLink ?? !internalState)
+                            ? navigationPath
+                            : null
+                    }
+                    onContextMenu={handleContextMenu}
+                    onCoverClick={handleImageClick}
+                    onLinkDragStart={handleLinkDragStart}
+                    rows={rows}
+                    showFavorite={showFavorite}
+                    showRating={showRating}
+                    withControls={withControls}
+                />
+            );
+        }
+
         return (
             <div
                 className={clsx(styles.container, styles.compact, {
@@ -657,6 +699,18 @@ const CompactItemCard = ({
                     withControls={withControls}
                 />
             </div>
+        );
+    }
+
+    if (sail) {
+        return (
+            <SailItemCardPlaceholder
+                compact
+                data={data}
+                isRound={isRound}
+                itemType={itemType}
+                rowCount={rows.length}
+            />
         );
     }
 
@@ -698,6 +752,7 @@ const DefaultItemCard = ({
     isRound,
     itemType,
     rows,
+    sail,
     showFavorite,
     showRating,
     withControls,
@@ -776,6 +831,33 @@ const DefaultItemCard = ({
             e.preventDefault();
             e.stopPropagation();
         };
+
+        if (sail) {
+            return (
+                <SailItemCard
+                    controls={controls}
+                    data={data}
+                    enableExpansion={enableExpansion}
+                    imageFetchPriority={imageFetchPriority}
+                    internalState={internalState}
+                    isRound={isRound}
+                    isSelected={isSelected}
+                    itemType={itemType}
+                    linkTo={
+                        enableNavigation && navigationPath && (imageAsLink ?? !internalState)
+                            ? navigationPath
+                            : null
+                    }
+                    onContextMenu={handleContextMenu}
+                    onCoverClick={handleImageClick}
+                    onLinkDragStart={handleLinkDragStart}
+                    rows={rows}
+                    showFavorite={showFavorite}
+                    showRating={showRating}
+                    withControls={withControls}
+                />
+            );
+        }
 
         return (
             <div
@@ -822,6 +904,17 @@ const DefaultItemCard = ({
         );
     }
 
+    if (sail) {
+        return (
+            <SailItemCardPlaceholder
+                data={data}
+                isRound={isRound}
+                itemType={itemType}
+                rowCount={rows.length}
+            />
+        );
+    }
+
     return (
         <div className={clsx(styles.container)}>
             <div className={clsx(styles.imageContainer, { [styles.isRound]: isRound })}>
@@ -861,6 +954,7 @@ const PosterItemCard = ({
     isRound,
     itemType,
     rows,
+    sail,
     showFavorite,
     showRating,
     withControls,
@@ -1004,6 +1098,35 @@ const PosterItemCard = ({
             e.preventDefault();
             e.stopPropagation();
         };
+
+        if (sail) {
+            return (
+                <SailItemCard
+                    controls={controls}
+                    data={data}
+                    dragRef={ref}
+                    enableExpansion={enableExpansion}
+                    imageFetchPriority={imageFetchPriority}
+                    internalState={internalState}
+                    isDragging={isDragging}
+                    isRound={isRound}
+                    isSelected={isSelected}
+                    itemType={itemType}
+                    linkTo={
+                        enableNavigation && navigationPath && (imageAsLink ?? !internalState)
+                            ? navigationPath
+                            : null
+                    }
+                    onContextMenu={handleContextMenu}
+                    onCoverClick={handleImageClick}
+                    onLinkDragStart={handleLinkDragStart}
+                    rows={rows}
+                    showFavorite={showFavorite}
+                    showRating={showRating}
+                    withControls={withControls}
+                />
+            );
+        }
 
         return (
             <div
@@ -1051,6 +1174,17 @@ const PosterItemCard = ({
                     </div>
                 )}
             </div>
+        );
+    }
+
+    if (sail) {
+        return (
+            <SailItemCardPlaceholder
+                data={data}
+                isRound={isRound}
+                itemType={itemType}
+                rowCount={rows.length}
+            />
         );
     }
 

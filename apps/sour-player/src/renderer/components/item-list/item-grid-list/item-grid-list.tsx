@@ -25,12 +25,14 @@ import {
 } from 'react-window';
 
 import styles from './item-grid-list.module.css';
+import sailStyles from './sail-grid.module.css';
 
 import {
     getDataRowsCount,
     ItemCard,
     ItemCardProps,
 } from '/@/renderer/components/item-card/item-card';
+import { sailCardTextHeight } from '/@/renderer/components/item-card/sail-item-card';
 import { createExtractRowId } from '/@/renderer/components/item-list/helpers/extract-row-id';
 import { useDefaultItemListControls } from '/@/renderer/components/item-list/helpers/item-list-controls';
 import {
@@ -40,6 +42,7 @@ import {
 } from '/@/renderer/components/item-list/helpers/item-list-state';
 import { useListHotkeys } from '/@/renderer/components/item-list/helpers/use-list-hotkeys';
 import { ItemControls, ItemListHandle } from '/@/renderer/components/item-list/types';
+import { useIsSailDesktop } from '/@/renderer/features/shared/sail/use-sail-desktop';
 import { animationProps } from '/@/shared/components/animations/animation-props';
 import { useElementSize } from '/@/shared/hooks/use-element-size';
 import { useFocusWithin } from '/@/shared/hooks/use-focus-within';
@@ -68,6 +71,7 @@ interface VirtualizedGridListProps {
     outerRef: RefObject<any>;
     ref: RefObject<FixedSizeList<GridItemProps> | null>;
     rows?: ItemCardProps['rows'];
+    sail?: boolean;
     size?: 'compact' | 'default' | 'large';
     tableMetaRef: RefObject<null | {
         columnCount: number;
@@ -99,6 +103,7 @@ const VirtualizedGridList = React.memo(
         outerRef,
         ref,
         rows,
+        sail,
         size,
         tableMetaRef,
         width,
@@ -123,6 +128,7 @@ const VirtualizedGridList = React.memo(
                 itemCount,
                 itemType,
                 rows,
+                sail,
                 size,
                 tableMeta,
             };
@@ -130,6 +136,7 @@ const VirtualizedGridList = React.memo(
             tableMeta,
             controls,
             rows,
+            sail,
             getItem,
             itemCount,
             dataVersion,
@@ -245,12 +252,66 @@ const VirtualizedGridList = React.memo(
 
 VirtualizedGridList.displayName = 'VirtualizedGridList';
 
-const createThrottledSetTableMeta = (
+// (0.17) Sail: half the space between two cards for each gap setting (the default, sm, gives 24px)
+const SAIL_HALF_GAP: Record<GridItemProps['gap'], number> = {
+    lg: 16,
+    md: 14,
+    sm: 12,
+    xl: 20,
+    xs: 6,
+};
+
+// the Sail cover size for this window in px: --sail-card (sour-sail.css) grows with big windows
+const sailCardWidth = (): number => {
+    const fallback = Math.min(260, Math.max(180, window.innerWidth * 0.094));
+    const root = document.documentElement;
+    if (!getComputedStyle(root).getPropertyValue('--sail-card').trim()) return fallback;
+    const probe = document.createElement('div');
+    probe.style.cssText =
+        'position:absolute;visibility:hidden;pointer-events:none;height:0;width:var(--sail-card)';
+    document.body.appendChild(probe);
+    const width = probe.getBoundingClientRect().width;
+    probe.remove();
+    return width > 0 ? width : fallback;
+};
+
+// Sail: as many cards as fit at the cover size (like repeat(auto-fill, minmax(card, 1fr))), the text under
+// them sized by the Sail card (sail-item-card.tsx)
+const getSailTableMeta = (
+    width: number,
+    dataLength: number,
+    gap: GridItemProps['gap'],
     itemsPerRow?: number,
     rowsCount?: number,
     size?: 'compact' | 'default' | 'large',
 ) => {
+    const half = SAIL_HALF_GAP[gap] ?? 12;
+    const card = sailCardWidth() * (size === 'large' ? 1.35 : 1);
+    const columnCount = itemsPerRow || Math.max(1, Math.floor(width / (card + half * 2)));
+    const widthPerItem = width / columnCount;
+    const text = size === 'compact' ? 0 : sailCardTextHeight(rowsCount ?? getDataRowsCount());
+    return {
+        columnCount,
+        itemHeight: Math.round(widthPerItem + text),
+        rowCount: Math.ceil(dataLength / columnCount),
+    };
+};
+
+const createThrottledSetTableMeta = (
+    itemsPerRow?: number,
+    rowsCount?: number,
+    size?: 'compact' | 'default' | 'large',
+    sail?: { gap: GridItemProps['gap'] },
+) => {
     return throttle((width: number, dataLength: number, setTableMeta: (meta: any) => void) => {
+        if (sail) {
+            if (width <= 0) return;
+            setTableMeta(
+                getSailTableMeta(width, dataLength, sail.gap, itemsPerRow, rowsCount, size),
+            );
+            return;
+        }
+
         const isSm = width >= 600;
         const isMd = width >= 768;
         const isLg = width >= 960;
@@ -322,6 +383,7 @@ export interface GridItemProps {
     itemCount: number;
     itemType: LibraryItem;
     rows?: ItemCardProps['rows'];
+    sail?: boolean;
     size?: 'compact' | 'default' | 'large';
     tableMeta: null | {
         columnCount: number;
@@ -390,6 +452,8 @@ const BaseItemGridList = ({
     const rootRef = useRef<HTMLDivElement | null>(null);
     const outerRef = useRef<HTMLDivElement | null>(null);
     const listRef = useRef<FixedSizeList<GridItemProps>>(null);
+    // (0.17) Sail on computers: cards at the Sail cover size, 24px apart (sail-grid.module.css)
+    const sail = useIsSailDesktop();
     const { ref: containerRef, width: containerWidth } = useElementSize();
     const { focused, ref: containerFocusRef } = useFocusWithin();
     const handleRef = useRef<ItemListHandle | null>(null);
@@ -493,8 +557,13 @@ const BaseItemGridList = ({
     }, [osInstance]);
 
     const throttledSetTableMeta = useMemo(() => {
-        return createThrottledSetTableMeta(itemsPerRow, rows?.length, size);
-    }, [itemsPerRow, rows?.length, size]);
+        return createThrottledSetTableMeta(
+            itemsPerRow,
+            rows?.length,
+            size,
+            sail ? { gap } : undefined,
+        );
+    }, [itemsPerRow, rows?.length, size, sail, gap]);
 
     useLayoutEffect(() => {
         const container = rootRef.current;
@@ -801,7 +870,7 @@ const BaseItemGridList = ({
 
     return (
         <motion.div
-            className={styles.itemGridContainer}
+            className={sail ? sailStyles.grid : styles.itemGridContainer}
             data-overlayscrollbars-initialize=""
             onKeyDown={handleKeyDown}
             onMouseDown={(e) => (e.currentTarget as HTMLDivElement).focus()}
@@ -834,6 +903,7 @@ const BaseItemGridList = ({
                         outerRef={outerRef}
                         ref={listRef}
                         rows={rows}
+                        sail={sail}
                         size={size}
                         tableMetaRef={tableMetaRef}
                         width={width}
@@ -856,6 +926,7 @@ const ListComponent = memo((props: ListChildComponentProps<GridItemProps>) => {
         itemCount,
         itemType,
         rows,
+        sail,
         size,
     } = props.data;
 
@@ -876,9 +947,14 @@ const ListComponent = memo((props: ListChildComponentProps<GridItemProps>) => {
             const item = getItem ? getItem(i) : undefined;
             items.push(
                 <div
-                    className={clsx(styles.itemRow, styles[`gap-${gap}`])}
+                    className={sail ? sailStyles.cell : clsx(styles.itemRow, styles[`gap-${gap}`])}
                     key={`card-${i}-${index}`}
-                    style={{ '--columns': columns } as CSSProperties}
+                    style={
+                        {
+                            '--columns': columns,
+                            ...(sail ? { '--sail-half': `${SAIL_HALF_GAP[gap] ?? 12}px` } : {}),
+                        } as CSSProperties
+                    }
                 >
                     <ItemCard
                         controls={controls}

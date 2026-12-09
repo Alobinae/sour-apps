@@ -1,4 +1,5 @@
-@import './sail/tables.css';
+@import url('./sail/tables.css');
+@import url('./sail/lists.css');
 /* stylelint-disable selector-class-pattern, no-descending-specificity */
 
 /*
