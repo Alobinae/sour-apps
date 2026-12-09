@@ -99,7 +99,7 @@
     border-radius: 999px;
 }
 
-.whoName {
+.who-name {
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 14px;
@@ -107,7 +107,7 @@
     white-space: nowrap;
 }
 
-.whoWhere {
+.who-where {
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 12px;
@@ -188,6 +188,7 @@
 
 .actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     justify-content: flex-end;
 }
@@ -203,12 +204,21 @@
     font: inherit;
     font-size: 14px;
     font-weight: 700;
+    white-space: nowrap;
     cursor: pointer;
     border: 0;
     border-radius: 999px;
     transition:
         filter 160ms var(--as-ease),
         transform 160ms var(--as-ease);
+}
+
+/* phones: two buttons side by side still fit on one line */
+@media (width < 420px) {
+    .primary,
+    .secondary {
+        padding: 0 16px;
+    }
 }
 
 .primary {
@@ -278,7 +288,7 @@
     overflow-y: auto;
 }
 
-.reachCard {
+.reach-card {
     display: flex;
     flex-direction: column;
     gap: 16px;
