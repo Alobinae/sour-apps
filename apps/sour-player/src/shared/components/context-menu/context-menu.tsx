@@ -268,6 +268,19 @@ function SubmenuContent(props: SubmenuContentProps) {
     );
 }
 
+// what last pressed the screen: hovering opens a submenu for a mouse only. After a tap, phones leave a pretend
+// mouse where the finger was, so a menu opening under it opened whichever submenu landed there by itself.
+let lastPointer = 'mouse';
+if (typeof document !== 'undefined') {
+    document.addEventListener(
+        'pointerdown',
+        (event) => {
+            lastPointer = event.pointerType || 'mouse';
+        },
+        { capture: true, passive: true },
+    );
+}
+
 function SubmenuTarget(props: SubmenuTargetProps) {
     const { children } = props;
     const { cancelCloseTimeout, disabled, setCloseTimeout, setOpen } = useContext(
@@ -284,7 +297,7 @@ function SubmenuTarget(props: SubmenuTargetProps) {
     }, []);
 
     const handleMouseEnter = () => {
-        if (disabled) return;
+        if (disabled || lastPointer !== 'mouse') return;
 
         cancelCloseTimeout();
 
@@ -296,6 +309,13 @@ function SubmenuTarget(props: SubmenuTargetProps) {
             setOpen(true);
             openTimeoutRef.current = null;
         }, 150);
+    };
+
+    // fingers and pens: a tap opens it (and a second tap closes it)
+    const handleClick = () => {
+        if (disabled || lastPointer === 'mouse') return;
+        cancelCloseTimeout();
+        setOpen((open) => !open);
     };
 
     const handleMouseLeave = () => {
@@ -314,6 +334,7 @@ function SubmenuTarget(props: SubmenuTargetProps) {
         <RadixContextMenu.SubTrigger
             className={clsx({ [styles.disabled]: disabled })}
             disabled={disabled}
+            onClick={handleClick}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
         >
