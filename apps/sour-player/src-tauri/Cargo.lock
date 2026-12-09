@@ -4906,6 +4906,7 @@ dependencies = [
  "base64 0.22.1",
  "keepawake",
  "keyring",
+ "libc",
  "log",
  "serde",
  "serde_json",
@@ -4922,8 +4923,11 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+ "tokio",
+ "windows 0.62.2",
  "windows-sys 0.60.2",
  "winreg",
+ "zbus 5.19.0",
  "zeroize",
 ]
 
