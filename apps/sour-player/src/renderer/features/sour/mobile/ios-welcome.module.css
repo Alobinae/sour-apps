@@ -40,9 +40,6 @@
 
 .title {
     margin: 0;
-
-    /* the screen's own font, not the heading font a look or skin picks */
-    font-family: inherit;
     font-size: 34px;
     font-weight: 800;
     text-align: center;
@@ -51,9 +48,6 @@
 
 .title-small {
     margin: 0;
-
-    /* the screen's own font, not the heading font a look or skin picks */
-    font-family: inherit;
     font-size: 26px;
     font-weight: 800;
     text-align: center;
