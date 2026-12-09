@@ -176,9 +176,13 @@ final class SourPhoneTests: XCTestCase {
         let text = any("skin is on")
         guard text.exists else { return }
         let row = text.frame
+        // (not the newer-build line's Close: since the Sail phone greeting sits at the same height, the line can
+        // be over it, and then the greeting's Close, at its right end, is under the line)
+        let line = any("update in SideStore")
+        let lineClose = line.exists ? lineCloseButton(line)?.frame : nil
         let close = app.buttons.matching(NSPredicate(format: "label ==[c] 'Close'")).allElementsBoundByIndex
-            .filter { $0.exists && $0.frame.midY > row.minY - 12 && $0.frame.midY < row.maxY + 12 }
-            .first
+            .filter { $0.exists && $0.frame.midY > row.minY - 12 && $0.frame.midY < row.maxY + 12 && $0.frame != lineClose }
+            .max { $0.frame.midX < $1.frame.midX }
         if let close {
             tap(close)
             sleep(1)
@@ -371,12 +375,13 @@ final class SourPhoneTests: XCTestCase {
     }
 
     // the newer-build line's close button (the Close on the same row as the line: since 0.17 it sits at the
-    // bottom, above the mini player and tab bar)
+    // bottom, above the mini player and tab bar). The leftmost one: in December the holiday greeting can sit under
+    // the line, with its own Close at its right end, further right than the line's
     func lineCloseButton(_ line: XCUIElement) -> XCUIElement? {
         let row = line.frame
         return app.buttons.matching(NSPredicate(format: "label ==[c] 'Close'")).allElementsBoundByIndex
             .filter { $0.exists && $0.frame.midY > row.minY - 12 && $0.frame.midY < row.maxY + 12 }
-            .first
+            .min { $0.frame.midX < $1.frame.midX }
     }
 
     // the line must leave the top of the page (headers, back buttons) free: it sits low, just above the tab
@@ -732,7 +737,9 @@ final class SourPhoneTests: XCTestCase {
         check(reached, "started with the music server gone: the can't-reach screen shows (after \(Int(gaveUpAfter)) s)")
         note("on the can't-reach screen: tabs \(tabs.exists ? "shown" : "not shown")")
 
-        // the way to the saved songs: true once Downloads shows the saved album's 5 songs
+        // the way to the saved songs: true once Downloads shows (its Play all, and "5 songs" for the saved album;
+        // the can't-reach screen itself says "The 5 songs you saved...")
+        let playAll = named("Play all")
         func playYourDownloads(_ label: String) -> Bool {
             let button = any("Play your downloads")
             guard button.waitForExistence(timeout: 10) else {
@@ -741,8 +748,9 @@ final class SourPhoneTests: XCTestCase {
             }
             reveal(button)
             tap(button)
-            let opened = appears("5 songs", 20)
+            let opened = playAll.waitForExistence(timeout: 20) && !reach.exists && any("5 songs").exists
             shot(label)
+            if !opened { tree(label) }
             return opened
         }
         check(playYourDownloads("downloads-without-music-server"),
@@ -752,7 +760,7 @@ final class SourPhoneTests: XCTestCase {
         sleep(UInt32(min(60, max(15, gaveUpAfter + 5))))
         prompts()
         shot("downloads-stay")
-        check(any("5 songs").exists && !reach.exists, "Downloads stays open once the app gives up on the music server")
+        check(playAll.exists && !reach.exists, "Downloads stays open once the app gives up on the music server")
 
         // leaving Downloads while the server is still gone: the can't-reach screen again (not a page that can't
         // load); and from there Downloads again
@@ -769,7 +777,6 @@ final class SourPhoneTests: XCTestCase {
 
         // the saved album plays from its copies (last: after the "Discard the current queue?" question XCUITest
         // may not see the page any more)
-        let playAll = named("Play all")
         check(playAll.exists, "Downloads has Play all (without the music server)")
         if playAll.exists {
             tap(playAll)
