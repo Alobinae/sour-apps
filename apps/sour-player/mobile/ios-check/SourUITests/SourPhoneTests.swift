@@ -14,8 +14,10 @@ import XCTest
 //   testSavedAlbumOffline: started again, the album is still saved (not downloaded again); then the mock
 //     music server cuts off every request (as if it were gone) and Song 3 of it plays from its saved copy
 //     (the page's CacheStorage, which only keeps http(s) addresses: the app's page is capacitor://localhost).
-//   testStartWithoutMusicServer (run.sh stopped the music server; only noted): what the app shows when it
-//     starts like that, and whether Downloads and the saved songs can be reached from there.
+//   testStartWithoutMusicServer: the app starts with the music server cut off (someone away from home
+//     without Tailscale): the can't-reach screen's "Play your downloads" opens Downloads, which stays open,
+//     and the saved album plays from its copies (the music server isn't asked for a song); leaving Downloads
+//     goes back to the can't-reach screen, and once the server is back the app goes back in by itself.
 //   testOffline (run.sh stopped Hermes Music): the app starts anyway (no welcome screen in the way),
 //     still signed in, the music server still works, and Change address > Keep goes back.
 // VARIANT=upgrade, from the app friends have now (0.16.2, its pages come from Hermes Music's /app/):
@@ -419,14 +421,20 @@ final class SourPhoneTests: XCTestCase {
         return el.exists ? el.label : ""
     }
 
-    // Home > Library > Downloads
-    func openDownloads() {
-        tap(named("Home"))
-        sleep(2)
+    // Home > Library > Downloads (false: there was no Downloads to tap, and nothing was tapped)
+    func openDownloads() -> Bool {
+        let home = named("Home")
+        if home.exists {
+            tap(home)
+            sleep(2)
+        }
         let tile = named("Downloads")
-        reveal(tile)
-        tap(tile.exists ? tile : any("Downloads"))
+        let target = tile.exists ? tile : any("Downloads")
+        guard target.waitForExistence(timeout: 5) else { return false }
+        reveal(target)
+        tap(target)
         sleep(2)
+        return true
     }
 
     // where the song is, in seconds: Now Playing's seek line ("0:05 of 0:40"), else the first time shown
@@ -443,6 +451,56 @@ final class SourPhoneTests: XCTestCase {
         }
         let time = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]{1,2}:[0-9]{2}$")).firstMatch
         return time.exists ? seconds(time.label) : nil
+    }
+
+    // after Downloads' Play all (the 5 saved songs of Album 1), with the music server gone: whether Song 1
+    // plays, by Now Playing's time moving on, else by the page title going from Song 1 to Song 2 after it
+    // played through. fromHome: the mini player may be looked for on Home too
+    func savedSongsPlay(_ label: String, fromHome: Bool) -> Bool {
+        let started = Date()
+        let firstTitle = pageTitle()
+        var card = miniPlayer("Song 1", wait: 10, cardOnly: true)
+        if card == nil, fromHome, named("Home").exists {
+            // (in case the mini player can't be reached from Downloads: from Home)
+            tap(named("Home"))
+            sleep(2)
+            card = miniPlayer("Song 1", wait: 10, cardOnly: true)
+        }
+        if card == nil { tree("no-mini-player") }
+        let song = card.flatMap { c in c.label.range(of: "Song [1-5]", options: .regularExpression).map { String(c.label[$0]) } }
+        note("\(card == nil ? "NOTE no" : "a saved song in the") mini player\(song.map { ": \($0)" } ?? " that XCUITest can see")")
+        var plays = false
+        if let card {
+            tap(card)
+            _ = closeNowPlaying.waitForExistence(timeout: 15)
+            sleep(2)
+            let first = elapsed()
+            sleep(6)
+            let later = elapsed()
+            shot(label)
+            note("\(song ?? "the song") with the music server gone: \(first.map { String($0) } ?? "no time") -> \(later.map { String($0) } ?? "no time") s")
+            plays = first != nil && later != nil && later! > first!
+            if closeNowPlaying.exists { tap(closeNowPlaying) }
+            sleep(1)
+        }
+        if !plays {
+            // XCUITest can't see the page (after the "Discard the current queue?" question it was left with
+            // only the page's title, "(1 / 5) Song 1 ... - Sour Player"): the title says which song of the queue
+            // is on. A song of 0:40 that makes way for the next one after half a minute or more has played
+            // through; one that can't play is skipped at once
+            var sawFirst = firstTitle.hasPrefix("(1 / 5)") || song == "Song 1"
+            var second: TimeInterval?
+            while second == nil, Date().timeIntervalSince(started) < 80 {
+                let title = pageTitle()
+                if title.hasPrefix("(1 / 5)") { sawFirst = true }
+                if title.hasPrefix("(2 / 5)") { second = Date().timeIntervalSince(started) }
+                sleep(2)
+            }
+            shot("\(label)-title")
+            note("by the page title: Song 1 on \(sawFirst ? "yes" : "no"), Song 2 after \(second.map { "\(Int($0)) s" } ?? "no") (now: \(pageTitle()))")
+            plays = sawFirst && (second ?? 0) >= 30
+        }
+        return plays
     }
 
     // ---- a fresh install of this app
@@ -601,7 +659,7 @@ final class SourPhoneTests: XCTestCase {
             }
         }
         shot("album-downloading")
-        openDownloads()
+        check(openDownloads(), "Home > Library > Downloads opens")
         shot("downloads")
         // the simulator's network may not count as Wi-Fi: then download on any network
         var saved = appears("5 songs", 30)
@@ -629,7 +687,7 @@ final class SourPhoneTests: XCTestCase {
         check(tabs.waitForExistence(timeout: 90), "started again with the album saved: the phone tabs show")
         sleep(6)
         prompts()
-        openDownloads()
+        check(openDownloads(), "Home > Library > Downloads opens")
         check(appears("5 songs", 30), "after a new start the album is still saved (Downloads: 5 songs)")
         shot("downloads-again")
         // a copy that was gone after the new start would have been downloaded again (loadWebOffline)
@@ -647,86 +705,85 @@ final class SourPhoneTests: XCTestCase {
         tap(playAll)
         sleep(3)
         prompts()
-        let started = Date()
-        let firstTitle = pageTitle()
-        var card = miniPlayer("Song 1", wait: 10, cardOnly: true)
-        if card == nil, named("Home").exists {
-            // (in case the mini player can't be reached from Downloads: from Home)
-            tap(named("Home"))
-            sleep(2)
-            card = miniPlayer("Song 1", wait: 10, cardOnly: true)
-        }
-        if card == nil { tree("no-mini-player") }
-        let song = card.flatMap { c in c.label.range(of: "Song [1-5]", options: .regularExpression).map { String(c.label[$0]) } }
-        note("\(card == nil ? "NOTE no" : "a saved song in the") mini player\(song.map { ": \($0)" } ?? " that XCUITest can see")")
-        var plays = false
-        if let card {
-            tap(card)
-            _ = closeNowPlaying.waitForExistence(timeout: 15)
-            sleep(2)
-            let first = elapsed()
-            sleep(6)
-            let later = elapsed()
-            shot("plays-without-music-server")
-            note("\(song ?? "the song") with the music server gone: \(first.map { String($0) } ?? "no time") -> \(later.map { String($0) } ?? "no time") s")
-            plays = first != nil && later != nil && later! > first!
-            if closeNowPlaying.exists { tap(closeNowPlaying) }
-            sleep(1)
-        }
-        if !plays {
-            // XCUITest can't see the page (after the "Discard the current queue?" question it was left with
-            // only the page's title, "(1 / 5) Song 1 ... - Sour Player"): the title says which song of the queue
-            // is on. A song of 0:40 that makes way for the next one after half a minute or more has played
-            // through; one that can't play is skipped at once
-            var sawFirst = firstTitle.hasPrefix("(1 / 5)") || song == "Song 1"
-            var second: TimeInterval?
-            while second == nil, Date().timeIntervalSince(started) < 80 {
-                let title = pageTitle()
-                if title.hasPrefix("(1 / 5)") { sawFirst = true }
-                if title.hasPrefix("(2 / 5)") { second = Date().timeIntervalSince(started) }
-                sleep(2)
-            }
-            shot("plays-without-music-server-title")
-            note("by the page title: Song 1 on \(sawFirst ? "yes" : "no"), Song 2 after \(second.map { "\(Int($0)) s" } ?? "no") (now: \(pageTitle()))")
-            plays = sawFirst && (second ?? 0) >= 30
-        }
-        check(plays, "a saved song plays with the music server gone (CacheStorage works under capacitor://)")
+        check(savedSongsPlay("plays-without-music-server", fromHome: true),
+              "a saved song plays with the music server gone (CacheStorage works under capacitor://)")
         let tried = asked("down")
         check(tried == 0, "it played from the saved copies (the music server wasn't asked for a song: \(tried) time(s))")
         musicServer(down: false)
     }
 
-    // (only noted) run.sh stopped the music server before the app starts: what someone away from home without
-    // Tailscale sees, and whether Downloads and the saved songs can be reached from there
+    // The app started with the music server cut off (every request to it dropped, as if it were gone; it still
+    // notes each song asked for): what someone away from home without Tailscale gets. The can't-reach screen's
+    // "Play your downloads" opens Downloads without the server, Downloads stays open once the app gives up on
+    // the server, and the saved album plays from its copies; leaving Downloads goes back to the can't-reach
+    // screen, and once the server is back the app goes back in by itself.
     func testStartWithoutMusicServer() throws {
         prefix = "e"
-        strict = false
+        musicServer(down: true)
+        let triedBefore = asked("down")
+        let launched = Date()
         app.launch()
-        sleep(30)
+        let reach = any("reach your music server")
+        let reached = reach.waitForExistence(timeout: 90)
+        let gaveUpAfter = Date().timeIntervalSince(launched)
+        sleep(2)
         prompts()
         shot("start-without-music-server")
-        let reach = any("reach your music server").exists
-        note("NOTE started with the music server stopped: \(reach ? "the can't-reach screen" : "no can't-reach screen"), tabs \(tabs.exists ? "shown" : "not shown")")
-        if let card = miniPlayer("Song", wait: 3) {
-            let play = app.buttons.matching(NSPredicate(format: "label ==[c] 'Play'")).allElementsBoundByIndex
-                .filter { $0.exists && abs($0.frame.midY - card.frame.midY) < 40 }
-                .first
-            if let play { tap(play) }
-            sleep(6)
-            shot("start-without-music-server-play")
-            let pause = app.buttons.matching(NSPredicate(format: "label ==[c] 'Pause'")).firstMatch
-            note("NOTE the mini player is there (\(card.label)); after Play it \(pause.exists ? "shows Pause" : "doesn't show Pause")")
+        check(reached, "started with the music server gone: the can't-reach screen shows (after \(Int(gaveUpAfter)) s)")
+        note("on the can't-reach screen: tabs \(tabs.exists ? "shown" : "not shown")")
+        let downloads = any("Play your downloads")
+        check(downloads.exists, "the can't-reach screen offers Play your downloads (an album is saved)")
+        guard downloads.exists else {
+            tree("no-play-your-downloads")
+            musicServer(down: false)
+            return
+        }
+        reveal(downloads)
+        tap(downloads)
+        check(appears("5 songs", 20), "the can't-reach screen's Play your downloads opens Downloads without the music server (5 songs)")
+        shot("downloads-without-music-server")
+        // the login check meanwhile gives up on the server again (it asks every address a few times, as long as
+        // it took before the can't-reach screen showed): Downloads has to stay
+        sleep(UInt32(min(60, max(15, gaveUpAfter + 5))))
+        prompts()
+        shot("downloads-stay")
+        check(any("5 songs").exists && !reach.exists, "Downloads stays open once the app gives up on the music server")
+
+        // the saved album plays from its copies
+        let playAll = named("Play all")
+        check(playAll.exists, "Downloads has Play all (without the music server)")
+        if playAll.exists {
+            tap(playAll)
+            sleep(3)
+            prompts()
+            check(savedSongsPlay("plays-after-start-without-music-server", fromHome: false),
+                  "the saved album plays after a start without the music server")
+            let tried = asked("down") - triedBefore
+            check(tried == 0, "after a start without the music server the saved album played from its copies (the music server wasn't asked for a song: \(tried) time(s))")
+        }
+
+        // leaving Downloads while the server is still gone: the can't-reach screen again (not a page that can't load)
+        let home = named("Home")
+        if home.exists {
+            tap(home)
+            check(reach.waitForExistence(timeout: 30), "Home while the music server is still gone: the can't-reach screen")
+            sleep(2)
+            shot("home-without-music-server")
         } else {
-            note("NOTE no mini player")
+            note("NOTE no Home tab on Downloads to leave it by")
         }
-        if tabs.exists {
-            openDownloads()
-            sleep(10)
-            shot("start-without-music-server-downloads")
-            let landed = any("5 songs").exists ? "the saved songs show"
-                : any("reach your music server").exists ? "back on the can't-reach screen" : "something else (see the screenshot)"
-            note("NOTE Home > Downloads from there: \(landed)")
+
+        // the server is back: the can't-reach screen goes back into the app (signed in, as before)
+        musicServer(down: false)
+        if reach.exists {
+            let again = named("Try again")
+            if again.exists { tap(again) }
+            check(gone(reach, 75), "the music server back: the can't-reach screen goes back into the app by itself")
+            sleep(4)
+            prompts()
         }
+        shot("music-server-back")
+        check(openFirstAlbum(), "the music server back: still signed in, an album opens")
     }
 
     func testOffline() throws {
