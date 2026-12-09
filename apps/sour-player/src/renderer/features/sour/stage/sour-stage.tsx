@@ -56,10 +56,11 @@ export const SourStage = () => {
     );
 };
 
+// (with the pixel set on: the stage drawing, as in the Sail mast's Sour menu)
 export const SourStageButton = () => (
     <ActionIcon
         icon="sparkles"
-        iconProps={{ size: 'lg' }}
+        iconProps={{ pixel: 'stage', size: 'lg' }}
         onClick={(e) => {
             e.stopPropagation();
             toggleStage();
