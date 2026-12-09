@@ -11,7 +11,7 @@ name: iPhone simulator check
 on:
     workflow_dispatch:
     push:
-        branches: [ios-check]
+        branches: [ios-check, w3/fix3]
 
 jobs:
     check:
