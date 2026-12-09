@@ -2,7 +2,8 @@
 # SideStore / AltStore (artifact sour-player-ios; sour-tools/ios-release.sh starts this and publishes it); with
 # them (APPLE_API_KEY_ID, APPLE_API_ISSUER_ID, APPLE_API_KEY_P8 as base64, APPLE_TEAM_ID) it signs the app and
 # uploads it to App Store Connect, where it shows up in TestFlight.
-# (0.17: moved here from Alobinae/sour-player-builds.)
+# (0.17: moved here from Alobinae/sour-player-builds.) Since 0.17 the app carries its own Sour Player: the web
+# build below goes inside the .ipa (mobile/README.md).
 name: Sour Player for iPhone
 
 on:
@@ -14,6 +15,9 @@ on:
             build:
                 description: Build number (higher every upload)
                 required: true
+    # w3/ios: only while 0.17's iPhone part is built on that branch (drop it at the merge); a push builds 0.17.0 (1)
+    push:
+        branches: [w3/ios]
 
 jobs:
     ios:
@@ -23,7 +27,10 @@ jobs:
                 working-directory: apps/sour-player
         env:
             NODE_OPTIONS: --max-old-space-size=4096
-            HAS_APPLE: ${{ secrets.APPLE_API_KEY_P8 != '' && 'yes' || 'no' }}
+            # (a push only ever makes the unsigned .ipa, never a TestFlight upload)
+            HAS_APPLE: ${{ github.event_name == 'workflow_dispatch' && secrets.APPLE_API_KEY_P8 != '' && 'yes' || 'no' }}
+            VERSION: ${{ inputs.version || '0.17.0' }}
+            BUILD: ${{ inputs.build || '1' }}
         steps:
             - name: Checkout git repo
               uses: actions/checkout@v6
@@ -38,7 +45,7 @@ jobs:
 
             - name: Build the web app
               run: |
-                  npm pkg set version=${{ inputs.version }}
+                  npm pkg set version=$VERSION
                   SOUR_MOBILE=1 pnpm run build:web && rm -f out/web/assets/*.map
 
             - name: Make the Xcode project
@@ -49,7 +56,8 @@ jobs:
                   npx cap add ios
                   node setup-ios.mjs
                   npx cap sync ios
-                  node setup-ios.mjs --after-sync
+                  # the app's own Sour Player is in it
+                  test -f ios/App/App/public/index.html
 
             - name: Check that it builds (no Apple account needed)
               if: env.HAS_APPLE == 'no'
@@ -59,7 +67,7 @@ jobs:
                   set -o pipefail
                   xcodebuild $T -scheme App -configuration Release -sdk iphonesimulator \
                       -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO \
-                      MARKETING_VERSION=${{ inputs.version }} CURRENT_PROJECT_VERSION=${{ inputs.build }} build | tail -40
+                      MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=$BUILD build | tail -40
 
             - name: Unsigned .ipa for sideloading (AltStore / SideStore sign it with your own Apple ID)
               if: env.HAS_APPLE == 'no'
@@ -69,10 +77,10 @@ jobs:
                   set -o pipefail
                   xcodebuild $T -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
                       -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-                      MARKETING_VERSION=${{ inputs.version }} CURRENT_PROJECT_VERSION=${{ inputs.build }} build | tail -20
+                      MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=$BUILD build | tail -20
                   mkdir -p "$RUNNER_TEMP/ipa/Payload"
                   cp -R "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/App.app" "$RUNNER_TEMP/ipa/Payload/"
-                  (cd "$RUNNER_TEMP/ipa" && zip -qr "$GITHUB_WORKSPACE/Sour-Player-${{ inputs.version }}.ipa" Payload)
+                  (cd "$RUNNER_TEMP/ipa" && zip -qr "$GITHUB_WORKSPACE/Sour-Player-$VERSION.ipa" Payload)
 
             - name: Keep the .ipa
               if: env.HAS_APPLE == 'no'
@@ -97,7 +105,7 @@ jobs:
                   xcodebuild $T -scheme App -configuration Release -destination 'generic/platform=iOS' \
                       -archivePath "$RUNNER_TEMP/App.xcarchive" $AUTH \
                       DEVELOPMENT_TEAM=$TEAM CODE_SIGN_STYLE=Automatic PRODUCT_BUNDLE_IDENTIFIER=com.anjalo.sourplayer \
-                      MARKETING_VERSION=${{ inputs.version }} CURRENT_PROJECT_VERSION=${{ inputs.build }} archive | tail -40
+                      MARKETING_VERSION=$VERSION CURRENT_PROJECT_VERSION=$BUILD archive | tail -40
                   cat > "$RUNNER_TEMP/export.plist" <<PLIST
                   <?xml version="1.0" encoding="UTF-8"?>
                   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

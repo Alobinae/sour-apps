@@ -1,7 +1,8 @@
 // ---- Sour Player for iPhone (added to AppDelegate.swift by setup-ios.mjs) ----
 // The web app's way into iOS: what's playing on the lock screen and Control Center (and the
 // headphone / AirPods buttons), notifications, the connection type (data saver), offline songs
-// and QR codes. Updates come from TestFlight, so the in-app updater is off here.
+// and QR codes, the login vault. Updates come through SideStore (the page shows a line when Hermes Music
+// knows of a newer build), so the in-app updater is off here.
 
 import AVFoundation
 import Capacitor
@@ -40,6 +41,9 @@ public class SourMediaPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "volume", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setVolume", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tvShow", returnType: CAPPluginReturnPromise),
+        // (0.17) the app carries its own Sour Player: moving in from the older app, and its newest build
+        CAPPluginMethod(name: "legacyData", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "newestApp", returnType: CAPPluginReturnPromise),
         // (0.17) the vault (the extension at the end of this file)
         CAPPluginMethod(name: "vaultGet", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "vaultSet", returnType: CAPPluginReturnPromise),
@@ -337,19 +341,23 @@ public class SourMediaPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve()
     }
 
-    // ---- your Hermes Music: the app runs Sour Player from its /app/ page (http on your network or
-    // Tailscale), so iOS doesn't block the music server as "insecure" and the app updates with Hermes.
-    // An empty address goes back to the welcome screen.
+    // ---- your Hermes Music. From 0.17 the app carries its own Sour Player (capacitor://localhost) and talks to
+    // Hermes Music and the music server over the network, like the computer app. setServer checks that Hermes
+    // Music answers at what was typed and keeps the address (the page keeps a copy too); an empty address
+    // forgets it. The page itself never moves any more: before 0.17 the app ran Sour Player from Hermes Music's
+    // /app/ page instead (legacyKey), so web fixes came with Hermes. Now they come with a new app build.
 
+    static let hermesKey = "sourHermes"
+    static let legacyKey = "sourHermesApp"
     static let knownKey = "sourHermesKnown"
+    static let movedKey = "sourMovedIn"
 
     @objc func setServer(_ call: CAPPluginCall) {
         let text = call.getString("url", "").trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty {
-            UserDefaults.standard.removeObject(forKey: SourBridgeViewController.serverKey)
-            SourBridgeViewController.lastFailure = nil
-            DispatchQueue.main.async { _ = self.bridge?.webView?.load(URLRequest(url: URL(string: "capacitor://localhost/")!)) }
-            call.resolve()
+            UserDefaults.standard.removeObject(forKey: SourMediaPlugin.hermesKey)
+            UserDefaults.standard.removeObject(forKey: SourMediaPlugin.legacyKey)
+            call.resolve(["url": ""])
             return
         }
         let candidates = SourMediaPlugin.hermesCandidates(text)
@@ -358,8 +366,8 @@ public class SourMediaPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         let shown = text.replacingOccurrences(of: "http://", with: "").replacingOccurrences(of: "https://", with: "")
-        probe(candidates, 0, false) { found, notHermes in
-            guard let base = found, let app = URL(string: base + "/app/") else {
+        probe(candidates, 0, false) { found, id, notHermes in
+            guard let base = found else {
                 if notHermes {
                     call.reject("Something answered at \(shown), but it isn't Hermes Music. Its address ends in :3340, like umbrel.local:3340.", "notHermes")
                 } else if SourMediaPlugin.isTailscale(host) {
@@ -371,23 +379,34 @@ public class SourMediaPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
                 return
             }
-            UserDefaults.standard.set(app.absoluteString, forKey: SourBridgeViewController.serverKey)
+            UserDefaults.standard.set(base, forKey: SourMediaPlugin.hermesKey)
+            // (an app that found Hermes Music itself has nothing older to move in)
+            UserDefaults.standard.set(true, forKey: SourMediaPlugin.movedKey)
             SourMediaPlugin.remember(base)
-            SourBridgeViewController.lastFailure = nil
-            call.resolve(["url": app.absoluteString])
-            DispatchQueue.main.async { _ = self.bridge?.webView?.load(URLRequest(url: app)) }
+            call.resolve(["url": base, "id": id])
         }
     }
 
-    // where the app runs from now, the addresses that worked before, and why it couldn't load (the
-    // welcome screen shows that and keeps trying)
+    // the Hermes Music address (an app from before 0.17 kept its /app/ page instead), the addresses that worked
+    // before, and whether an older app's settings and login are still to move in (legacyData)
     @objc func savedServer(_ call: CAPPluginCall) {
-        let saved = UserDefaults.standard.string(forKey: SourBridgeViewController.serverKey) ?? ""
+        let defaults = UserDefaults.standard
+        let legacy = SourMediaPlugin.legacyBase()
+        let saved = defaults.string(forKey: SourMediaPlugin.hermesKey)
+        let known = defaults.stringArray(forKey: SourMediaPlugin.knownKey) ?? []
         call.resolve([
-            "url": saved.hasSuffix("/app/") ? String(saved.dropLast(5)) : saved,
-            "known": UserDefaults.standard.stringArray(forKey: SourMediaPlugin.knownKey) ?? [],
-            "failed": SourBridgeViewController.lastFailure ?? "",
+            "url": saved ?? legacy ?? "",
+            "known": known,
+            "legacy": saved == nil && (legacy != nil || !known.isEmpty) && !defaults.bool(forKey: SourMediaPlugin.movedKey),
+            // this app carries its own Sour Player ("failed" is still there for pages made for older apps)
+            "bundled": true,
+            "failed": "",
         ])
+    }
+
+    static func legacyBase() -> String? {
+        guard let app = UserDefaults.standard.string(forKey: legacyKey), app.hasSuffix("/app/") else { return nil }
+        return String(app.dropLast(5))
     }
 
     // Sour Player's page in the Settings app (Local Network, notifications)
@@ -411,10 +430,11 @@ public class SourMediaPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     // one address after another until Hermes Music answers (its /api/status, not just any web page:
-    // an Umbrel's own dashboard answers without the :3340 too)
-    private func probe(_ list: [String], _ i: Int, _ notHermes: Bool, _ done: @escaping (String?, Bool) -> Void) {
+    // an Umbrel's own dashboard answers without the :3340 too). Asked from here, not the page, so an
+    // address that doesn't send the headers a page needs still gets a clear answer.
+    private func probe(_ list: [String], _ i: Int, _ notHermes: Bool, _ done: @escaping (String?, String, Bool) -> Void) {
         guard i < list.count, let url = URL(string: list[i] + "/api/status") else {
-            done(nil, notHermes)
+            done(nil, "", notHermes)
             return
         }
         var request = URLRequest(url: url)
@@ -425,7 +445,7 @@ public class SourMediaPlugin: CAPPlugin, CAPBridgedPlugin {
                 if http.statusCode == 200, let data = data,
                    let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                    json["workers"] != nil || json["library"] != nil {
-                    done(list[i], false)
+                    done(list[i], json["id"] as? String ?? "", false)
                 } else {
                     self.probe(list, i + 1, true, done)
                 }
@@ -457,27 +477,68 @@ public class SourMediaPlugin: CAPPlugin, CAPBridgedPlugin {
         return p[0] == 10 || (p[0] == 172 && (16...31).contains(p[1])) || (p[0] == 192 && p[1] == 168) || (p[0] == 169 && p[1] == 254)
     }
 
-    @objc func downloadUpdate(_ call: CAPPluginCall) { call.reject("TestFlight updates Sour Player on iPhone") }
+    // ---- moving in (once, on the first start after an app from before 0.17): that app ran Sour Player from
+    // Hermes Music's /app/ page, so its settings and login sit in that address's page storage, which this page
+    // can't see. A hidden web view opened "at" each address the app used (nothing is loaded from the network)
+    // reads them out; the page takes over what it doesn't have yet (ios-welcome.tsx).
 
-    @objc func installUpdate(_ call: CAPPluginCall) { call.reject("TestFlight updates Sour Player on iPhone") }
-}
+    private var mover: SourStorageReader?
 
-// registers the plugin (the storyboard's view controller is set to this class)
-class SourBridgeViewController: CAPBridgeViewController {
-    static let serverKey = "sourHermesApp"
-    // why the Hermes Music page didn't load (shown on the welcome screen)
-    static var lastFailure: String?
-    private var navGuard: SourNavigationGuard?
-
-    // start at your Hermes Music's /app/ once it's set (see setServer)
-    override open func instanceDescriptor() -> InstanceDescriptor {
-        let descriptor = super.instanceDescriptor()
-        if let saved = UserDefaults.standard.string(forKey: SourBridgeViewController.serverKey), URL(string: saved) != nil {
-            descriptor.serverURL = saved
+    @objc func legacyData(_ call: CAPPluginCall) {
+        let defaults = UserDefaults.standard
+        defaults.set(true, forKey: SourMediaPlugin.movedKey)
+        var origins: [String] = []
+        let bases = [SourMediaPlugin.legacyBase()].compactMap { $0 } + (defaults.stringArray(forKey: SourMediaPlugin.knownKey) ?? [])
+        for base in bases {
+            let origin = base.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            guard let c = URLComponents(string: origin), c.scheme == "http" || c.scheme == "https", c.host != nil,
+                  !origins.contains(origin) else { continue }
+            origins.append(origin)
         }
-        return descriptor
+        guard !origins.isEmpty else {
+            call.resolve(["pages": []])
+            return
+        }
+        DispatchQueue.main.async {
+            let reader = SourStorageReader(origins: Array(origins.prefix(4)), host: self.bridge?.viewController?.view) { [weak self] pages in
+                self?.mover = nil
+                call.resolve(["pages": pages])
+            }
+            self.mover = reader
+            reader.start()
+        }
     }
 
+    // ---- the newest iPhone build Hermes Music (3.17.3+) knows of, for the page's "a newer app is out" line.
+    // Asked from here: Hermes Music doesn't let pages from other addresses read that answer.
+    @objc func newestApp(_ call: CAPPluginCall) {
+        let base = call.getString("hermes", "").trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
+        guard base.hasPrefix("http://") || base.hasPrefix("https://"), let url = URL(string: base + "/api/iphone.ipa?info=1") else {
+            call.reject("No Hermes Music address")
+            return
+        }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 10
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200, let data = data,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let version = json["version"] as? String, !version.isEmpty else {
+                call.reject("Hermes Music didn't say")
+                return
+            }
+            call.resolve(["version": version, "url": json["url"] as? String ?? "", "size": json["size"] as? Int ?? 0])
+        }.resume()
+    }
+
+    @objc func downloadUpdate(_ call: CAPPluginCall) { call.reject("SideStore updates Sour Player on iPhone") }
+
+    @objc func installUpdate(_ call: CAPPluginCall) { call.reject("SideStore updates Sour Player on iPhone") }
+}
+
+// registers the plugin (the storyboard's view controller is set to this class). The app always opens its own
+// Sour Player (capacitor://localhost); before 0.17 it moved on to the saved Hermes Music's /app/ page here.
+class SourBridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(SourMediaPlugin())
         // the app is dark: no white flash behind the page while it loads, and nothing bounces past the edges
@@ -488,83 +549,94 @@ class SourBridgeViewController: CAPBridgeViewController {
             web.backgroundColor = dark
             web.scrollView.backgroundColor = dark
             web.scrollView.bounces = false
-            // a Hermes Music page that can't load (no network, Tailscale off, Hermes restarting) goes
-            // back to the welcome screen instead of staying dark and empty
-            let guardian = SourNavigationGuard(original: web.navigationDelegate) { [weak web] error in
-                if let web = web { SourBridgeViewController.pageFailed(web, error) }
-            }
-            navGuard = guardian
-            web.navigationDelegate = guardian
         }
-        forgetIfNotHermes()
-    }
-
-    // The app before 0.10.9 took any web page for Hermes Music: an address typed without :3340 (the
-    // Umbrel's own dashboard) left it stuck there. If the saved one has no port and something other
-    // than Hermes Music answers, forget it and go back to the welcome screen. (An address with a port
-    // is never dropped, so a hotel Wi-Fi login page can't make the app forget it.)
-    private func forgetIfNotHermes() {
-        guard let saved = UserDefaults.standard.string(forKey: Self.serverKey), saved.hasSuffix("/app/"),
-              let url = URL(string: saved), url.port == nil,
-              let status = URL(string: String(saved.dropLast(5)) + "/api/status") else { return }
-        var request = URLRequest(url: status)
-        request.timeoutInterval = 8
-        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
-            guard error == nil, let http = response as? HTTPURLResponse else { return }
-            let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-            if http.statusCode == 200, let json = json, json["workers"] != nil || json["library"] != nil { return }
-            UserDefaults.standard.removeObject(forKey: Self.serverKey)
-            Self.lastFailure = nil
-            DispatchQueue.main.async { _ = self?.bridge?.webView?.load(URLRequest(url: URL(string: "capacitor://localhost/")!)) }
-        }.resume()
-    }
-
-    // only real network trouble on the Hermes Music page itself: a cancelled load or an outside page
-    // that fails stays where it is
-    static func pageFailed(_ web: WKWebView, _ error: Error) {
-        let e = error as NSError
-        guard e.domain == NSURLErrorDomain, e.code != NSURLErrorCancelled,
-              let saved = UserDefaults.standard.string(forKey: serverKey).flatMap({ URL(string: $0) }) else { return }
-        if let failing = (e.userInfo[NSURLErrorFailingURLErrorKey] as? URL) ?? web.url,
-           failing.host != saved.host || failing.port != saved.port { return }
-        lastFailure = e.localizedDescription
-        DispatchQueue.main.async { _ = web.load(URLRequest(url: URL(string: "capacitor://localhost/")!)) }
     }
 }
 
-// Hands every page event to Capacitor's own handler; a page that fails to load also goes to `failed`
-final class SourNavigationGuard: NSObject, WKNavigationDelegate {
-    private let original: WKNavigationDelegate?
-    private let failed: (Error) -> Void
+// Reads the page storage (localStorage) of one address after another in a hidden web view (see legacyData).
+// The page is opened "at" the address from a string, so nothing has to answer there.
+final class SourStorageReader: NSObject, WKNavigationDelegate {
+    private let origins: [String]
+    private let done: ([[String: Any]]) -> Void
+    private weak var host: UIView?
+    private var pages: [[String: Any]] = []
+    private var index = -1
+    private var web: WKWebView?
+    private var loading: WKNavigation?
+    private var timer: Timer?
+    private var finished = false
 
-    init(original: WKNavigationDelegate?, failed: @escaping (Error) -> Void) {
-        self.original = original
-        self.failed = failed
+    private static let script = """
+    (function () { try { var o = {}; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); \
+    o[k] = localStorage.getItem(k); } return JSON.stringify(o); } catch (e) { return ''; } })()
+    """
+
+    init(origins: [String], host: UIView?, done: @escaping ([[String: Any]]) -> Void) {
+        self.origins = origins
+        self.host = host
+        self.done = done
     }
 
-    override func responds(to aSelector: Selector!) -> Bool {
-        super.responds(to: aSelector) || (original?.responds(to: aSelector) ?? false)
+    func start() {
+        let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 2, height: 2), configuration: WKWebViewConfiguration())
+        web.isHidden = true
+        web.navigationDelegate = self
+        host?.addSubview(web)
+        self.web = web
+        next()
     }
 
-    override func forwardingTarget(for aSelector: Selector!) -> Any? {
-        if let original = original, original.responds(to: aSelector) { return original }
-        return super.forwardingTarget(for: aSelector)
+    private func next() {
+        timer?.invalidate()
+        index += 1
+        guard !finished, index < origins.count, let web = web, let base = URL(string: origins[index] + "/app/") else {
+            finish()
+            return
+        }
+        // an address that takes too long is skipped
+        let current = index
+        timer = Timer.scheduledTimer(withTimeInterval: 6, repeats: false) { [weak self] _ in
+            guard let self = self, self.index == current else { return }
+            self.next()
+        }
+        loading = web.loadHTMLString("<!doctype html><meta charset=\"utf-8\"><title>Sour Player</title>", baseURL: base)
     }
 
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        original?.webView?(webView, didFailProvisionalNavigation: navigation, withError: error)
-        failed(error)
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard navigation == loading else { return }
+        let current = index
+        webView.evaluateJavaScript(SourStorageReader.script) { [weak self] result, _ in
+            guard let self = self, self.index == current, !self.finished else { return }
+            if let text = result as? String, !text.isEmpty, text != "{}" {
+                self.pages.append(["origin": self.origins[current], "items": text])
+            }
+            self.next()
+        }
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        original?.webView?(webView, didFail: navigation, withError: error)
-        failed(error)
+        if navigation == loading { next() }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if navigation == loading { next() }
+    }
+
+    private func finish() {
+        guard !finished else { return }
+        finished = true
+        timer?.invalidate()
+        timer = nil
+        web?.navigationDelegate = nil
+        web?.removeFromSuperview()
+        web = nil
+        done(pages)
     }
 }
 
 // ---- (0.17) the vault: the login kept outside the web page (src/renderer/auth/vault.ts) ----
-// The page's own storage is per address (home Wi-Fi and Tailscale are two different pages to WebKit) and can
-// be cleared by iOS; the Keychain isn't. Items are this app's only, readable once the phone was unlocked after
+// The page's own storage can be cleared by iOS (and before 0.17 it was per Hermes Music address: home Wi-Fi
+// and Tailscale were two different pages to WebKit); the Keychain isn't. Items are this app's only, readable once the phone was unlocked after
 // it started, and never copied to another phone or a backup (ThisDeviceOnly). Re-signing the app with another
 // Apple ID (SideStore) makes them unreadable: one more login then.
 extension SourMediaPlugin {

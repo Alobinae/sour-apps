@@ -1,5 +1,6 @@
-// A stand-in for Hermes Music in the iPhone simulator check: /api/status (what the app checks before
-// it moves to an address) and a web build at /app/, like the real one. Everything else answers empty.
+// A stand-in for Hermes Music in the iPhone simulator check: /api/status (what the welcome screen checks),
+// /api/iphone.ipa?info=1 (the newest iPhone build, NEWEST; like the real one it doesn't let pages from other
+// addresses read it) and a web build at /app/ (what apps before 0.17 run). Everything else answers empty.
 // IMPOSTOR=1 answers every address with a plain web page instead (like an Umbrel's own dashboard).
 import fs from 'node:fs';
 import http from 'node:http';
@@ -29,6 +30,16 @@ http.createServer((req, res) => {
     if (process.env.IMPOSTOR === '1') {
         res.writeHead(200, { 'content-type': 'text/html' });
         return res.end('<!doctype html><title>umbrelOS</title><h1>Welcome</h1>');
+    }
+    if (p === '/api/iphone.ipa') {
+        const version = process.env.NEWEST || '0.17.1';
+        const url = `https://github.com/Alobinae/sour-apps/releases/download/ios-v${version}/Sour-Player-${version}.ipa`;
+        if (new URL(req.url, 'http://x').searchParams.get('info')) {
+            res.writeHead(200, { 'content-type': 'application/json' });
+            return res.end(JSON.stringify({ size: 12345678, url, version }));
+        }
+        res.writeHead(302, { location: url });
+        return res.end();
     }
     res.setHeader('access-control-allow-origin', '*');
     if (req.method === 'OPTIONS') {

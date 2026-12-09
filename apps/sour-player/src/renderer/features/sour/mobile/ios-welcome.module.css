@@ -1,16 +1,21 @@
+/* The iPhone app's welcome screen (ios-welcome.tsx). It shows before the app (or over it for Change address),
+   so it carries its own colors; the accent follows the theme when there is one. Shapes follow Sail: a soft
+   rounded box, pill buttons. */
 .screen {
+    --w-accent: var(--theme-colors-primary-filled, var(--theme-colors-primary, #f2c14e));
+    --w-on-accent: var(--theme-colors-primary-contrast, #1a1406);
+
     position: fixed;
     inset: 0;
     z-index: 100000;
     display: flex;
-    align-items: center;
-    justify-content: center;
     padding: env(safe-area-inset-top, 0) 24px env(safe-area-inset-bottom, 0);
+    overflow-y: auto;
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
     color: #fff;
     background:
-        radial-gradient(120% 70% at 50% 0%, rgb(80 88 204 / 55%), transparent 60%),
-        radial-gradient(90% 60% at 100% 100%, rgb(242 193 78 / 22%), transparent 60%), #0b0710;
+        radial-gradient(110% 60% at 50% 0%, color-mix(in srgb, var(--w-accent) 30%, transparent), transparent 62%),
+        radial-gradient(90% 55% at 100% 100%, rgb(80 88 204 / 28%), transparent 60%), #0b0a0f;
 }
 
 .card {
@@ -18,14 +23,18 @@
     flex-direction: column;
     gap: 10px;
     width: 100%;
-    max-width: 380px;
+    max-width: 400px;
+    padding: 20px 0;
+
+    /* centered, and still scrollable from the top when the keyboard leaves less room than it needs */
+    margin: auto;
 }
 
 .icon {
     width: 84px;
     height: 84px;
     margin: 0 auto 6px;
-    border-radius: 20px;
+    border-radius: 22px;
     box-shadow: 0 12px 40px rgb(0 0 0 / 45%);
 }
 
@@ -50,9 +59,11 @@
     font-size: 17px;
     color: rgb(255 255 255 / 65%);
     text-align: center;
+    overflow-wrap: anywhere;
 }
 
 .label {
+    padding-left: 4px;
     font-size: 13px;
     font-weight: 600;
     color: rgb(255 255 255 / 60%);
@@ -62,21 +73,22 @@
 
 .input {
     width: 100%;
-    padding: 14px 16px;
+    padding: 14px 18px;
     font: inherit;
     font-size: 17px;
     color: #fff;
     outline: none;
-    background: rgb(255 255 255 / 9%);
+    background: rgb(255 255 255 / 8%);
     border: 1px solid rgb(255 255 255 / 12%);
-    border-radius: 14px;
+    border-radius: 16px;
 }
 
 .input:focus {
-    border-color: rgb(80 88 204 / 90%);
+    border-color: color-mix(in srgb, var(--w-accent) 85%, transparent);
 }
 
 .hint {
+    padding: 0 4px;
     margin: 0;
     font-size: 13px;
     line-height: 1.4;
@@ -84,6 +96,7 @@
 }
 
 .error {
+    padding: 0 4px;
     margin: 0;
     font-size: 14px;
     color: #ff8a80;
@@ -94,11 +107,12 @@
     margin-top: 8px;
     font: inherit;
     font-size: 17px;
-    font-weight: 600;
-    color: #fff;
-    background: #5058cc;
+    font-weight: 700;
+    color: var(--w-on-accent);
+    background: var(--w-accent);
     border: none;
-    border-radius: 14px;
+    border-radius: 999px;
+    box-shadow: 0 8px 24px -10px var(--w-accent);
     transition: transform 0.12s;
 }
 
@@ -116,11 +130,54 @@
     font-size: 16px;
     font-weight: 600;
     color: #fff;
+    overflow-wrap: anywhere;
     background: rgb(255 255 255 / 9%);
     border: 1px solid rgb(255 255 255 / 12%);
-    border-radius: 14px;
+    border-radius: 999px;
 }
 
 .secondary:disabled {
     opacity: 0.5;
+}
+
+/* a newer iPhone build is out: one line at the top until it's closed. Over the pages, under Now Playing (the
+   phone Stage is at 250), the full-screen player (200) and dialogs (260), so it never covers their buttons */
+.notice {
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    left: 50%;
+    z-index: 180;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    width: max-content;
+    max-width: min(520px, calc(100vw - 24px));
+    padding: 6px 6px 6px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--theme-colors-foreground, #fff);
+    background: color-mix(in srgb, var(--theme-colors-background, #101010) 80%, transparent);
+    border: 1px solid color-mix(in srgb, var(--theme-colors-foreground, #fff) 12%, transparent);
+    border-radius: 999px;
+    box-shadow: 0 10px 30px rgb(0 0 0 / 35%);
+    backdrop-filter: blur(18px);
+    transform: translateX(-50%);
+}
+
+.notice-text {
+    min-width: 0;
+    line-height: 1.3;
+}
+
+.notice-close {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: inherit;
+    background: color-mix(in srgb, var(--theme-colors-foreground, #fff) 10%, transparent);
+    border: none;
+    border-radius: 50%;
 }

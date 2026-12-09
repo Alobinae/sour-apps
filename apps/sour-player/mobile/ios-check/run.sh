@@ -1,8 +1,11 @@
 #!/bin/bash
-# The iPhone simulator check, on a Mac (GitHub Actions: ios-check.yml in Alobinae/sour-apps). The app
-# has to be built for the simulator into $RUNNER_TEMP/dd first.
-#   run.sh new   this app and web build (fails the run when a check fails)
-#   run.sh old   the network settings and web build friends have now, to compare (never fails)
+# The iPhone simulator check, on a Mac (GitHub Actions: ios-check.yml in Alobinae/sour-apps). The apps have
+# to be built for the simulator first (ios-check.yml does it): this one into $RUNNER_TEMP/dd; for "upgrade"
+# also the app friends have now (0.16.2) into $RUNNER_TEMP/dd-old, with its web build in $RUNNER_TEMP/oldweb.
+#   run.sh new       a fresh install of this app, then Hermes Music gone
+#   run.sh upgrade   the app friends have now; then Hermes Music serves this web build at /app/ (what
+#                    Hermes 3.18 does); then this app installed over it, like SideStore does
+# Either fails the run when a check of this code fails (the old app's own steps are only noted).
 set -x
 VARIANT="${1:-new}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -10,15 +13,9 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 SHOTS="$RUNNER_TEMP/shots"
 mkdir -p "$SHOTS"
 APP="$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app"
-
-# what the stand-in Hermes Music serves at /app/: this web build, or for "old" the 0.10.8 one
+OLDAPP="$RUNNER_TEMP/dd-old/Build/Products/Release-iphonesimulator/App.app"
 WEB="$ROOT/out/web"
-if [ "$VARIANT" = old ]; then
-    mkdir -p "$RUNNER_TEMP/oldweb"
-    curl -sL -o "$RUNNER_TEMP/oldweb.tgz" https://github.com/Alobinae/feishin/releases/download/v0.10.8/sour-web.tar.gz
-    tar -xzf "$RUNNER_TEMP/oldweb.tgz" -C "$RUNNER_TEMP/oldweb"
-    WEB="$RUNNER_TEMP/oldweb"
-fi
+OLDWEB="$RUNNER_TEMP/oldweb"
 
 # a Tailscale-style IP (100.64.0.0/10, not a home network address) and name (with dots) for this Mac
 sudo ifconfig lo0 alias 100.88.1.2 up
@@ -26,13 +23,21 @@ echo "100.88.1.2 hermes.sourcheck.ts.net" | sudo tee -a /etc/hosts
 sudo dscacheutil -flushcache
 sudo killall -HUP mDNSResponder || true
 
-# the mock music server (long names, like real soundtracks), Hermes Music, and a page that isn't it
+# the mock music server (long names, like real soundtracks), Hermes Music (says 0.17.1 is the newest
+# iPhone build) with a web build at /app/, and a page that isn't Hermes Music
+HERMES=""
+start_hermes() {
+    PORT=3060 WEB="$1" NEWEST=0.17.1 node "$HERE/fake-hermes.mjs" >> "$SHOTS/hermes.log" 2>&1 &
+    HERMES=$!
+    sleep 2
+}
 PORT=4533 LONG=1 node "$HERE/mock-subsonic.cjs" > "$SHOTS/mock.log" 2>&1 &
-PORT=3060 WEB="$WEB" node "$HERE/fake-hermes.mjs" > "$SHOTS/hermes.log" 2>&1 &
-HERMES=$!
+if [ "$VARIANT" = upgrade ]; then start_hermes "$OLDWEB"; else start_hermes "$WEB"; fi
 PORT=3070 IMPOSTOR=1 node "$HERE/fake-hermes.mjs" > "$SHOTS/impostor.log" 2>&1 &
 sleep 2
 curl -s -m 5 http://hermes.sourcheck.ts.net:3060/api/status
+echo
+curl -s -m 5 http://hermes.sourcheck.ts.net:3060/api/iphone.ipa?info=1
 echo
 curl -s -m 5 -o /dev/null -w "app page by IP %{http_code}\n" http://100.88.1.2:3060/app/
 curl -s -m 5 -o /dev/null -w "music server by name %{http_code}\n" "http://hermes.sourcheck.ts.net:4533/rest/ping.view?u=tester&p=lemon-test-1&v=1.16.1&c=check&f=json"
@@ -62,10 +67,13 @@ PY
 )
 xcrun simctl boot "$UDID"
 xcrun simctl bootstatus "$UDID" -b
-xcrun simctl install "$UDID" "$APP"
 
-brew install xcodegen
-(cd "$HERE" && xcodegen generate)
+# XcodeGen makes the test project (Homebrew sometimes doesn't answer the first time)
+for _ in 1 2 3; do
+    command -v xcodegen > /dev/null && break
+    brew install xcodegen || sleep 15
+done
+(cd "$HERE" && xcodegen generate) || { echo "no test project: XcodeGen didn't run"; exit 1; }
 
 run_test() {
     TEST_RUNNER_SHOTS="$SHOTS" TEST_RUNNER_VARIANT="$VARIANT" xcodebuild test -project "$HERE/SourCheck.xcodeproj" \
@@ -76,21 +84,30 @@ run_test() {
     echo "$1 finished with $code"
 }
 
-run_test testIphone
-if [ "$VARIANT" = new ]; then
-    # Hermes Music goes away; it comes back 10 seconds after the app has shown that it noticed
+if [ "$VARIANT" = upgrade ]; then
+    xcrun simctl install "$UDID" "$OLDAPP"
+    run_test testOldApp
+    # Hermes Music updates: its /app/ page is this web build now, in the old app
     kill "$HERMES"
-    (
-        for _ in $(seq 1 300); do [ -f "$SHOTS/offline-seen" ] && break; sleep 1; done
-        sleep 10
-        PORT=3060 WEB="$WEB" node "$HERE/fake-hermes.mjs" > "$SHOTS/hermes-again.log" 2>&1
-    ) &
+    sleep 1
+    start_hermes "$WEB"
+    run_test testOldAppNewWeb
+    # this app over the old one: same app, its data stays
+    xcrun simctl install "$UDID" "$APP"
+    run_test testUpgrade
+    MUST="OK  .*after the update: still signed in"
+else
+    xcrun simctl install "$UDID" "$APP"
+    run_test testIphone
+    # Hermes Music goes away: the app has to start anyway
+    kill "$HERMES"
     run_test testOffline
+    MUST="OK  .*the app starts anyway"
 fi
 
-xcrun simctl spawn "$UDID" log show --last 30m --style compact --predicate 'process == "App"' > "$SHOTS/app-log.txt" 2>&1 || true
+xcrun simctl spawn "$UDID" log show --last 40m --style compact --predicate 'process == "App"' > "$SHOTS/app-log.txt" 2>&1 || true
 cat "$SHOTS/notes.txt"
-if [ "$VARIANT" = new ] && { grep -q FAIL "$SHOTS/notes.txt" || ! grep -q "opens by itself" "$SHOTS/notes.txt"; }; then
+if grep -q FAIL "$SHOTS/notes.txt" || ! grep -q "$MUST" "$SHOTS/notes.txt"; then
     exit 1
 fi
 exit 0

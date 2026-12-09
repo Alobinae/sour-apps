@@ -11,6 +11,7 @@ import {
     isLegacyAuth,
     isServerLock,
 } from '/@/renderer/features/action-required/utils/window-properties';
+import { useHermesVideoStore } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import JellyfinIcon from '/@/renderer/features/servers/assets/jellyfin.png';
 import NavidromeIcon from '/@/renderer/features/servers/assets/navidrome.png';
 import SubsonicIcon from '/@/renderer/features/servers/assets/opensubsonic.png';
@@ -141,12 +142,21 @@ const ALL_SERVERS = Object.keys(SERVER_TYPES).map((serverType) => {
     };
 });
 
-// Sour Player running from Hermes Music (the iPhone app, the browser version at /app/): the music
-// server (Navidrome) sits on the same Umbrel, at :4533
+// Sour Player running from Hermes Music (the browser version at /app/), or the iPhone app that carries its
+// own (0.17, capacitor://) and knows Hermes Music's address: the music server (Navidrome) sits on the same
+// Umbrel, at :4533
 const musicServerNextToHermes = (): null | string => {
     if (typeof window === 'undefined') return null;
-    const { hostname, pathname, protocol } = window.location;
-    if (!hostname || !pathname.startsWith('/app/') || !/^https?:$/.test(protocol)) return null;
+    const { pathname, protocol } = window.location;
+    let { hostname } = window.location;
+    if (protocol === 'capacitor:') {
+        try {
+            hostname = new URL(useHermesVideoStore.getState().url).hostname.replace(/^\[|\]$/g, '');
+        } catch {
+            return null;
+        }
+    } else if (!pathname.startsWith('/app/') || !/^https?:$/.test(protocol)) return null;
+    if (!hostname) return null;
     return `http://${hostname.includes(':') ? `[${hostname}]` : hostname}:4533`;
 };
 

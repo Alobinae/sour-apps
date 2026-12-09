@@ -1,15 +1,23 @@
 import XCTest
 
 // Sour Player on a simulated iPhone (run.sh runs this on GitHub's Macs, with a stand-in Hermes Music
-// and a mock music server reachable at a Tailscale-style name and IP).
-// testIphone: turns down a page that isn't Hermes Music, connects by the name (http to a name with
-// dots, which the old network settings blocked), signs in with the music server filled in, checks
-// that typing doesn't zoom the page in and goes through the tabs, an album and Now Playing upright
-// and sideways; then You > Phone settings > Change address, and connects by the IP.
-// testOffline (after run.sh stops Hermes Music): the app has to say it can't reach it and open by
-// itself once it's back.
-// VARIANT=old is the app as friends have it now (old network settings, the 0.10.8 web build): the
-// same steps, only noted, never failed. Screenshots and notes.txt go to $SHOTS.
+// and a mock music server reachable at a Tailscale-style name and IP). Since 0.17 the app carries its
+// own Sour Player (capacitor://localhost) and only talks to Hermes Music over the network.
+//
+// VARIANT=new, a fresh install of this app:
+//   testIphone: the welcome screen turns down a page that isn't Hermes Music, connects by the name (http
+//     to a name with dots, which the old network settings blocked), the music server sign-in has the
+//     address filled in; typing doesn't zoom the page in; the tabs, an album, a song playing and Now
+//     Playing, upright and sideways; the newer-build line shows and closes; started again it goes
+//     straight into the app, signed in; You > Phone settings > Change address connects by the IP.
+//   testOffline (run.sh stopped Hermes Music): the app starts anyway (no welcome screen in the way),
+//     still signed in, the music server still works, and Change address > Keep goes back.
+// VARIANT=upgrade, from the app friends have now (0.16.2, its pages come from Hermes Music's /app/):
+//   testOldApp: that app connects and signs in (only noted: it's not this code)
+//   testOldAppNewWeb (Hermes Music now serves this web build at /app/): still signed in, and a line
+//     says a newer iPhone build is out
+//   testUpgrade (this app installed over it): no welcome screen, still signed in, the address kept.
+// Screenshots and notes.txt go to $SHOTS.
 final class SourPhoneTests: XCTestCase {
     let app = XCUIApplication(bundleIdentifier: "com.anjalo.sourplayer")
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -18,6 +26,8 @@ final class SourPhoneTests: XCTestCase {
     let ip = "100.88.1.2"
     var count = 0
     var prefix = "a"
+    // false: a check is only noted (the old app's steps)
+    var strict = true
 
     var variant: String { env["VARIANT"] ?? "new" }
     var dir: String { env["SHOTS"] ?? NSTemporaryDirectory() }
@@ -42,10 +52,9 @@ final class SourPhoneTests: XCTestCase {
         }
     }
 
-    // a check that only fails the run for the new app (the old one is there to show what was wrong)
     func check(_ ok: Bool, _ what: String) {
-        note("\(ok ? "OK  " : "FAIL") \(what)")
-        if variant == "new" { XCTAssertTrue(ok, what) }
+        note("\(ok ? "OK  " : strict ? "FAIL" : "NOTE") \(what)")
+        if strict { XCTAssertTrue(ok, what) }
     }
 
     func shot(_ label: String) {
@@ -89,6 +98,9 @@ final class SourPhoneTests: XCTestCase {
         app.textFields.matching(NSPredicate(format: "label CONTAINS[c] 'Hermes Music address' OR placeholderValue CONTAINS[c] 'umbrel.local'")).firstMatch
     }
 
+    // the app with the phone tabs (signed in to the music server)
+    var tabs: XCUIElement { named("Sour") }
+
     func tap(_ el: XCUIElement) {
         if el.isHittable {
             el.tap()
@@ -124,7 +136,8 @@ final class SourPhoneTests: XCTestCase {
         keyboardDone()
     }
 
-    // the system's own questions (notifications, saving the password) and the app's first-start guide
+    // the system's own questions (notifications, saving the password), the app's first-start guide and its
+// "discard the queue?" question
     func prompts() {
         keyboardDone()
         for label in ["Allow", "OK"] where springboard.buttons[label].exists {
@@ -133,6 +146,11 @@ final class SourPhoneTests: XCTestCase {
         for label in ["Not Now", "Never for This Website", "Skip", "Dismiss"] where named(label).exists {
             tap(named(label))
             sleep(1)
+        }
+        // playing a song while something else is queued asks first
+        if any("Discard the current queue").exists, named("Confirm").exists {
+            tap(named("Confirm"))
+            sleep(2)
         }
     }
 
@@ -144,13 +162,25 @@ final class SourPhoneTests: XCTestCase {
         }
     }
 
-    // the mini player: the lowest thing on the screen that shows the playing song
-    func miniPlayer(_ title: String) -> XCUIElement? {
-        let height = app.windows.firstMatch.frame.height
-        return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", title))
-            .allElementsBoundByIndex
-            .filter { $0.exists && $0.frame.minY > height * 0.55 && $0.frame.height < 140 }
-            .max { $0.frame.minY < $1.frame.minY }
+    // the mini player: the lowest thing on the screen that shows the playing song (0.17: the whole card is
+    // one button, "Toggle fullscreen player", so the title inside it isn't an element of its own)
+    func miniPlayer(_ title: String, wait: TimeInterval = 0) -> XCUIElement? {
+        let until = Date().addingTimeInterval(wait)
+        // the card's own button first; else the title, as a whole word ("Song 1" isn't "Song 12" in a list)
+        let card = NSPredicate(format: "label CONTAINS[c] 'fullscreen player'")
+        let named = NSPredicate(format: "label MATCHES[c] %@", ".*\\b\(NSRegularExpression.escapedPattern(for: title))\\b.*")
+        repeat {
+            let height = app.windows.firstMatch.frame.height
+            for p in [card, named] {
+                let found = app.descendants(matching: .any).matching(p)
+                    .allElementsBoundByIndex
+                    .filter { $0.exists && $0.frame.minY > height * 0.55 && $0.frame.height < 140 }
+                    .max { $0.frame.minY < $1.frame.minY }
+                if let found { return found }
+            }
+            if Date() > until { return nil }
+            sleep(1)
+        } while true
     }
 
     // nothing cut off at the sides
@@ -165,15 +195,14 @@ final class SourPhoneTests: XCTestCase {
               "\(what) fits on the screen (\(Int(f.minX))-\(Int(f.maxX)) of \(Int(screen.width)))")
     }
 
-    // after Connect: true once Sour Player opened from Hermes Music (the welcome screen stayed gone
-    // for 3 seconds), false when the welcome screen says why not
+    // after Connect: true once the welcome screen stayed gone for 3 seconds, false when it says why not
     func waitConnected() -> Bool {
         var goneFor = 0
         for _ in 0..<50 {
             if any("but it isn").exists || any("reach Hermes Music").exists || any("look like an address").exists {
                 return false
             }
-            goneFor = named("Connect").exists || any("Hermes Music address").exists ? 0 : goneFor + 1
+            goneFor = named("Connect").exists || welcomeBox.exists ? 0 : goneFor + 1
             if goneFor >= 3 { return true }
             sleep(1)
         }
@@ -187,18 +216,15 @@ final class SourPhoneTests: XCTestCase {
         return "no answer"
     }
 
-    // a fresh start of the app with that address typed on the welcome screen
-    func connect(_ address: String, _ label: String) -> Bool {
-        app.terminate()
-        app.launch()
-        guard welcomeBox.waitForExistence(timeout: 40) else {
-            note("no welcome screen to type \(address) into")
-            return false
-        }
-        // laid out (a box tapped before the styles load moves away from under the finger)
+    // the welcome screen, laid out (a box tapped before the styles load moves away from under the finger)
+    func welcomeReady(_ timeout: TimeInterval) -> Bool {
+        guard welcomeBox.waitForExistence(timeout: timeout) else { return false }
         for _ in 0..<10 where welcomeBox.frame.height < 30 { sleep(1) }
         sleep(1)
-        check(!app.keyboards.firstMatch.exists, "no keyboard pops up by itself on the welcome screen")
+        return true
+    }
+
+    func typeAddress(_ address: String) -> Bool {
         tap(welcomeBox)
         sleep(1)
         welcomeBox.typeText(address)
@@ -206,6 +232,19 @@ final class SourPhoneTests: XCTestCase {
         tap(named("Connect"))
         let ok = waitConnected()
         note("\(address): \(ok ? "connected" : "turned down: \(errorText())")")
+        return ok
+    }
+
+    // a fresh start of the app with that address typed on the welcome screen
+    func connect(_ address: String, _ label: String) -> Bool {
+        app.terminate()
+        app.launch()
+        guard welcomeReady(40) else {
+            note("no welcome screen to type \(address) into")
+            return false
+        }
+        check(!app.keyboards.firstMatch.exists, "no keyboard pops up by itself on the welcome screen")
+        let ok = typeAddress(address)
         sleep(2)
         shot(label)
         return ok
@@ -239,12 +278,43 @@ final class SourPhoneTests: XCTestCase {
         prompts()
     }
 
-    // ---- the tests
+    // Home > Library > Albums > the first album (long names, like real soundtracks)
+    func openFirstAlbum() -> Bool {
+        tap(named("Home"))
+        sleep(2)
+        let albums = named("Albums")
+        tap(albums.exists ? albums : any("Albums"))
+        guard appears("Album 1", 25) else { return false }
+        sleep(2)
+        shot("albums")
+        tap(any("Album 1"))
+        return appears("Song 1", 25)
+    }
+
+    // Sour > Phone settings
+    func openPhoneSettings() {
+        tap(tabs)
+        sleep(2)
+        let row = any("Phone settings")
+        reveal(row)
+        tap(row)
+        sleep(2)
+    }
+
+    // the newer-build line's close button (the one near the top of the screen)
+    func lineCloseButton() -> XCUIElement? {
+        let height = app.windows.firstMatch.frame.height
+        return app.buttons.matching(NSPredicate(format: "label ==[c] 'Close'")).allElementsBoundByIndex
+            .filter { $0.exists && $0.frame.minY < height * 0.2 }
+            .first
+    }
+
+    // ---- a fresh install of this app
 
     func testIphone() throws {
         prefix = "a"
         app.launch()
-        check(welcomeBox.waitForExistence(timeout: 40), "the welcome screen shows")
+        check(welcomeReady(40), "the welcome screen shows")
         shot("welcome")
 
         // something that isn't Hermes Music (like an Umbrel's dashboard, without the :3340)
@@ -260,48 +330,40 @@ final class SourPhoneTests: XCTestCase {
         }
 
         signIn(server)
-        check(named("Sour").waitForExistence(timeout: 40), "signed in: the phone tabs show")
+        check(tabs.waitForExistence(timeout: 60), "signed in: the phone tabs show")
         sleep(4)
         prompts()
         shot("home")
-        inside("the Sour tab", named("Sour"))
+        inside("the Sour tab", tabs)
         inside("the Home tab", named("Home"))
-
-        // Home > Library > Albums > the first album > its first song (long names, like real soundtracks).
-        // (0.16: the Library is a part of Home; Favorites has the tab it had)
         check(named("Favorites").exists, "the Favorites tab is there")
-        shot("library")
-        let albums = named("Albums")
-        tap(albums.exists ? albums : any("Albums"))
-        check(appears("Album 1", 25), "the albums show")
-        sleep(2)
-        shot("albums")
-        tap(any("Album 1"))
-        check(appears("Song 1", 25), "the album opens")
+
+        // an album and its first song
+        check(openFirstAlbum(), "the albums show and the first one opens")
         sleep(2)
         shot("album")
-        inside("the Sour tab on the album page", named("Sour"))
+        inside("the Sour tab on the album page", tabs)
         let song = any("Song 1")
         reveal(song)
         shot("album-songs")
         tap(song)
         sleep(4)
         prompts()
-        check(miniPlayer("Song 1") != nil, "the song plays: the mini player shows")
+        check(miniPlayer("Song 1", wait: 15) != nil, "the song plays: the mini player shows")
         shot("playing")
 
         // sideways: still the phone layout, nothing cut off
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(4)
         shot("sideways-album")
-        check(named("Sour").exists, "sideways keeps the phone tabs")
-        inside("the Sour tab sideways", named("Sour"))
+        check(tabs.exists, "sideways keeps the phone tabs")
+        inside("the Sour tab sideways", tabs)
         tap(named("Home"))
         sleep(3)
         shot("sideways-home")
 
         // Now Playing (tap the mini player), sideways and upright
-        if let card = miniPlayer("Song 1") { tap(card) }
+        if let card = miniPlayer("Song 1", wait: 10) { tap(card) }
         let close = named("Close the Sour Stage")
         check(close.waitForExistence(timeout: 15), "the mini player opens Now Playing")
         sleep(3)
@@ -312,46 +374,122 @@ final class SourPhoneTests: XCTestCase {
         if close.exists { tap(close) }
         sleep(2)
 
-        guard variant == "new" else { return }
-        // Sour > Phone settings > Change address: back to the welcome screen, then the IP works too
-        tap(named("Sour"))
-        sleep(2)
-        tap(any("Phone settings"))
-        sleep(2)
+        // the stand-in Hermes Music says 0.17.1 is out (this build is 0.17.0): one line, and it closes
+        let line = any("update in SideStore")
+        check(line.waitForExistence(timeout: 30), "a line says a newer iPhone build is out")
+        shot("update-line")
+        if line.exists {
+            if let x = lineCloseButton() { tap(x) }
+            check(gone(line, 10), "the line closes")
+        }
+
+        // started again: straight into the app, still signed in (log in once)
+        // (GitHub's Macs are sometimes slow enough that a cold start takes most of a minute: wait, then look again)
+        app.terminate()
+        app.launch()
+        var back = tabs.waitForExistence(timeout: 90)
+        sleep(8)
+        prompts()
+        if !back { back = tabs.waitForExistence(timeout: 30) }
+        shot("started-again")
+        check(back && !welcomeBox.exists && !field("URL").exists, "started again: straight into the app, still signed in")
+        check(!any("update in SideStore").exists, "a closed line stays closed")
+
+        // Sour > Phone settings > Change address: the welcome screen over the app; the IP works too
+        openPhoneSettings()
         shot("phone-settings")
+        check(any("\(host):3060").exists, "Phone settings shows the Hermes Music address")
         let change = named("Change address")
         check(change.exists, "Phone settings has Change address")
         tap(change)
-        check(welcomeBox.waitForExistence(timeout: 20), "Change address goes back to the welcome screen")
-        for _ in 0..<10 where welcomeBox.frame.height < 30 { sleep(1) }
-        sleep(1)
-        shot("changed")
-        tap(welcomeBox)
-        sleep(1)
-        welcomeBox.typeText("\(ip):3060")
-        keyboardDone()
-        tap(named("Connect"))
-        check(waitConnected(), "connects by a Tailscale-style IP (\(ip))")
+        check(welcomeReady(20), "Change address opens the welcome screen")
+        shot("change-address")
+        check(typeAddress("\(ip):3060"), "connects by a Tailscale-style IP (\(ip))")
         sleep(3)
         prompts()
         shot("by-ip")
-        check(((field("URL").value as? String) ?? "") == "http://\(ip):4533", "the music server is filled in for that address too")
+        check(tabs.exists && !field("URL").exists, "still signed in after changing the address")
+        openPhoneSettings()
+        check(any("\(ip):3060").exists, "Phone settings shows the new address")
+        shot("phone-settings-ip")
     }
 
     func testOffline() throws {
         prefix = "b"
         app.launch()
-        let offline = appears("reach Hermes Music", 60)
-        sleep(3)
+        // no welcome screen in the way any more: the app starts, signed in
+        let started = tabs.waitForExistence(timeout: 90)
+        sleep(6)
+        prompts()
         shot("offline")
-        check(offline, "with Hermes Music gone, the app says it can't reach it (no dark empty screen)")
-        check(!app.keyboards.firstMatch.exists, "no keyboard over the can't-reach screen")
-        check(named("Try again").exists && named("Use a different address").exists, "Try again and Use a different address are there")
-        FileManager.default.createFile(atPath: dir + "/offline-seen", contents: nil)
-        // run.sh brings Hermes Music back: the app opens Sour Player by itself
-        let back = gone(any("reach Hermes Music"), 150) && (field("URL").waitForExistence(timeout: 40) || named("Sour").exists)
-        sleep(3)
-        shot("back-online")
-        check(back, "once Hermes Music is back, the app opens by itself")
+        check(started && !welcomeBox.exists, "with Hermes Music gone, the app starts anyway (no welcome screen in the way)")
+        check(!field("URL").exists, "with Hermes Music gone, still signed in to the music server")
+        check(!app.keyboards.firstMatch.exists, "no keyboard pops up by itself")
+
+        // the music server doesn't need Hermes Music
+        check(openFirstAlbum(), "the music server still works: an album opens")
+        sleep(2)
+        shot("offline-album")
+
+        // Change address, then Keep: back to the app
+        openPhoneSettings()
+        let change = named("Change address")
+        tap(change)
+        check(welcomeReady(20), "Change address opens the welcome screen while Hermes Music is gone")
+        shot("offline-change")
+        let keep = any("Keep ")
+        check(keep.exists, "the welcome screen offers to keep the address")
+        tap(keep)
+        check(gone(welcomeBox, 10), "Keep goes back to the app")
+        sleep(2)
+        shot("offline-kept")
+    }
+
+    // ---- from the app friends have now (0.16.2) to this one
+
+    func testOldApp() throws {
+        prefix = "u"
+        strict = false
+        var server = "http://\(host):4533"
+        if !connect("\(host):3060", "old-connected") {
+            server = "http://\(ip):4533"
+            _ = connect("\(ip):3060", "old-connected-ip")
+        }
+        signIn(server)
+        let signed = tabs.waitForExistence(timeout: 60)
+        sleep(4)
+        prompts()
+        shot("old-signed-in")
+        note("\(signed ? "OK  " : "FAIL") the app friends have now: connected and signed in")
+        XCTAssertTrue(signed, "the old app has to be signed in for the upgrade check")
+    }
+
+    func testOldAppNewWeb() throws {
+        prefix = "v"
+        app.launch()
+        let signed = tabs.waitForExistence(timeout: 90)
+        sleep(6)
+        prompts()
+        shot("old-app-new-web")
+        check(signed && !field("URL").exists, "the app friends have now, with this web build from Hermes Music: still signed in")
+        let line = any("update in SideStore")
+        check(line.waitForExistence(timeout: 30), "it says a newer iPhone build is out (update in SideStore)")
+        shot("old-app-update-line")
+    }
+
+    func testUpgrade() throws {
+        prefix = "w"
+        app.launch()
+        let signed = tabs.waitForExistence(timeout: 90)
+        sleep(6)
+        prompts()
+        shot("upgraded")
+        check(!welcomeBox.exists, "after the update: no welcome screen (the Hermes Music address came along)")
+        check(signed && !field("URL").exists, "after the update: still signed in (the old app's login moved in)")
+        check(openFirstAlbum(), "after the update: the music server works")
+        shot("upgraded-album")
+        openPhoneSettings()
+        shot("upgraded-phone-settings")
+        check(any(":3060").exists, "Phone settings shows the Hermes Music address the old app had")
     }
 }
