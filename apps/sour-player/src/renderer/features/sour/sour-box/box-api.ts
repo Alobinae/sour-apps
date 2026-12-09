@@ -5,9 +5,12 @@ import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-vid
 import { useMyProfile, useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { toast } from '/@/shared/components/toast/toast';
 
-// The Discord bot (Sour Player 0.10.10, Hermes Music 3.11): Hermes Music runs it and keeps its own songs,
-// playlists, ambience and sound effects (apart from the music library). Admins, and the people they allow
-// in Hermes Music > Config, run it from the Discord Bot tab.
+// Sour Box (called the Discord Bot before 0.17; Sour Player 0.10.10, Hermes Music 3.11): Hermes Music runs a
+// Discord bot that plays music, ambience and sound effects in a voice channel, and keeps its own D&D songs,
+// playlists and sounds (apart from the music library). Admins, and the people they allow in Hermes Music >
+// Config, run it from the Sour Box page. Hermes Music's addresses for it keep their old name (0.16 apps
+// use them): /api/discord-bot/..., and the profile flag discordBot.
+export const BOX_API = '/api/discord-bot';
 
 export interface BotChannel {
     canJoin: boolean;
@@ -42,9 +45,13 @@ export interface BotLibrary {
     playlists: BotPlaylist[];
 }
 
-// (0.16.1, Hermes Music 3.17.1) a song of the music library, the way the bot's search of it names it
+// (0.16.1, Hermes Music 3.17.1) a song of the music library, the way the bot's search of it names it.
+// (0.17) a newer Hermes Music adds its cover, album artist and an albumKey (the same for one album's songs).
 export interface BotLibSong {
     album: string;
+    albumArtist?: string;
+    albumKey?: string;
+    art?: string;
     artist: string;
     id: string;
     title: string;
@@ -64,12 +71,16 @@ export interface BotPlaylist {
     name: string;
 }
 
-// a song from the music library, the way Hermes Music finds its file
+// a song from the music library, the way Hermes Music finds its file. (0.17) with Navidrome's ids, so Sour
+// Box can show Navidrome's own cover and link the album
 export interface BotSourceSong {
     album: string;
+    albumId?: string;
     artist: string;
     duration: number;
+    imageId?: string;
     path: string;
+    songId?: string;
     title: string;
 }
 
@@ -108,6 +119,8 @@ export interface BotState {
     online: boolean;
     servers: number;
     sfx: BotTrack[];
+    // (0.17) 1: songs carry their album and cover. Missing: a Hermes Music from before Sour Box covers
+    sourBox?: number;
     voice: null | {
         channelId: string;
         channelName: string;
@@ -120,9 +133,19 @@ export interface BotState {
 }
 
 export interface BotTrack {
+    // (0.17) the album, and the cover's address on Hermes Music (/api/discord-bot/art?id=...)
+    album?: string;
+    // Navidrome's album id, when the song was sent from Sour Player
+    albumId?: string;
+    art?: string;
     artist: string;
     duration: number;
     id: string;
+    // Navidrome's picture id of the song
+    imageId?: string;
+    songId?: string;
+    // where it's from: the music library, or the D&D library
+    src?: 'dnd' | 'lib';
     title: string;
 }
 
@@ -140,17 +163,21 @@ export const time = (s: number) => {
     return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 };
 
-// may this person use the bot? (Hermes Music says so in their own profile)
-export const useBotAccess = () => {
+// may this person use Sour Box? (Hermes Music says so in their own profile)
+export const useBoxAccess = () => {
     const base = useHermesUrl();
     const mine = useMyProfile().data;
     return !!base && !!mine?.discordBot;
 };
 
-const OLD_HERMES = 'Update Hermes Music for this (in Umbrel: App Store → Hermes Music → Update)';
+export const UPDATE_HERMES = 'in Umbrel: App Store → Hermes Music → Update';
+const OLD_HERMES = `Update Hermes Music for this (${UPDATE_HERMES})`;
+
+// a Hermes Music that knows Sour Box's covers and albums (0.17)
+export const hasCovers = (s?: BotState | null) => !!s && (s.sourBox ?? 0) >= 1;
 
 const call = async <T>(base: string, path: string, body: Record<string, unknown>): Promise<T> => {
-    const res = await fetch(`${base}/api/discord-bot/${path}`, {
+    const res = await fetch(`${base}${BOX_API}/${path}`, {
         body: JSON.stringify(body),
         headers: { 'content-type': 'application/json' },
         method: 'POST',
@@ -170,14 +197,14 @@ const fail = (e: unknown) => {
     throw e;
 };
 
-export const useBot = (live = true) => {
+export const useSourBox = (live = true) => {
     const base = useHermesUrl();
     const me = useSourStore((s) => s.me);
     const qc = useQueryClient();
     const ready = !!base && !!me;
     const auth = me ? { key: me.key, profile: me.id } : {};
-    const stateKey = ['discord-bot', 'state', base];
-    const libraryKey = ['discord-bot', 'library', base];
+    const stateKey = ['sour-box', 'state', base];
+    const libraryKey = ['sour-box', 'library', base];
 
     const state = useQuery({
         enabled: ready && live,
@@ -195,7 +222,7 @@ export const useBot = (live = true) => {
         retry: false,
     });
 
-    // the bot does something: the answer is its new state
+    // Sour Box does something: the answer is its new state
     const act = useCallback(
         async (action: string, args: Record<string, unknown> = {}) => {
             if (!ready) return;
@@ -211,7 +238,7 @@ export const useBot = (live = true) => {
         [base, me?.id, me?.key, ready],
     );
 
-    // the bot's library changes: the answer is the whole library
+    // the D&D library changes: the answer is the whole library
     const lib = useCallback(
         async (path: string, body: Record<string, unknown>) => {
             if (!ready) return;
@@ -236,7 +263,7 @@ export const useBot = (live = true) => {
     const upload = useCallback(
         async (file: File, kind: BotKind) => {
             if (!ready || !me) return;
-            const res = await fetch(`${base}/api/discord-bot/upload?kind=${kind}`, {
+            const res = await fetch(`${base}${BOX_API}/upload?kind=${kind}`, {
                 body: file,
                 headers: {
                     'x-file-name': encodeURIComponent(file.name),
@@ -286,7 +313,7 @@ export const useBot = (live = true) => {
         [base, me?.id, me?.key, ready],
     );
 
-    // (0.16.1) the music library, for the bot to play from where the songs are
+    // (0.16.1) the music library, for Sour Box to play from where the songs are
     const search = useCallback(
         async (q: string) => {
             if (!ready) return [];
@@ -302,6 +329,7 @@ export const useBot = (live = true) => {
 
     return {
         act,
+        base,
         ears,
         error: state.error as Error | null,
         lib,
@@ -312,3 +340,5 @@ export const useBot = (live = true) => {
         upload,
     };
 };
+
+export type SourBox = ReturnType<typeof useSourBox>;

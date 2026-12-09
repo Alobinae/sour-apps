@@ -19,7 +19,6 @@ import { openPeople, openProfile } from '/@/renderer/features/sour/components/pe
 import { ProfileAvatar } from '/@/renderer/features/sour/components/profile-bits';
 import { openInbox, useInbox } from '/@/renderer/features/sour/components/social10';
 import { openSourStudio } from '/@/renderer/features/sour/components/sour-studio';
-import { useBotAccess } from '/@/renderer/features/sour/discord-bot/bot-api';
 import { isNativeApp } from '/@/renderer/features/sour/mobile/android';
 import { offlineAvailable } from '/@/renderer/features/sour/mobile/offline';
 import { openDriving } from '/@/renderer/features/sour/mobile/phone-features';
@@ -29,6 +28,7 @@ import {
     openQr,
     whatsPlaying,
 } from '/@/renderer/features/sour/mobile/phone-panels';
+import { useBoxAccess } from '/@/renderer/features/sour/sour-box/box-api';
 import { useMyProfile, useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import {
     openTestLog,
@@ -375,7 +375,7 @@ export const PhoneMe = () => {
     const server = useCurrentServer();
     const unread = (useInbox().data ?? []).filter((m) => !m.read).length;
     const native = isNativeApp();
-    const bot = useBotAccess();
+    const bot = useBoxAccess();
     // (0.16) admins: what to check in this update (they get updates before everyone else)
     const admin = useIsAdmin();
     const toTest = useTestLogLeft();
@@ -442,9 +442,9 @@ export const PhoneMe = () => {
                 {bot && (
                     <Row
                         icon="bot"
-                        label="Discord Bot"
-                        note="Music, ambience and sound effects in a Discord call"
-                        onClick={() => navigate(AppRoute.SOUR_DISCORD_BOT)}
+                        label="Sour Box"
+                        note="Music and sounds in your Discord call"
+                        onClick={() => navigate(AppRoute.SOUR_BOX)}
                     />
                 )}
             </div>

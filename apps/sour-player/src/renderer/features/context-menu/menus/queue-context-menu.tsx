@@ -16,10 +16,7 @@ import { ShowInFileExplorerAction } from '/@/renderer/features/context-menu/acti
 import { ShuffleItemsAction } from '/@/renderer/features/context-menu/actions/shuffle-items-action';
 import { ContextMenuPreview } from '/@/renderer/features/context-menu/components/context-menu-preview';
 import { RemoveSongAction, WrongSongAction } from '/@/renderer/features/sour/components/song-fix';
-import {
-    CopyToBotAction,
-    PlayOnBotAction,
-} from '/@/renderer/features/sour/discord-bot/bot-library';
+import { CopyToBoxAction, PlayOnBoxAction } from '/@/renderer/features/sour/sour-box/box-library';
 import { PutUnderAction, VersionsAction } from '/@/renderer/features/sour/versions/version-actions';
 import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
 import { LibraryItem, QueueSong } from '/@/shared/types/domain-types';
@@ -59,8 +56,8 @@ export const QueueContextMenu = ({ items }: QueueContextMenuProps) => {
             <ShowInFileExplorerAction items={items} />
             <ContextMenu.Divider />
             <EditMetadataAction songs={items} />
-            <PlayOnBotAction songs={items} />
-            <CopyToBotAction songs={items} />
+            <PlayOnBoxAction songs={items} />
+            <CopyToBoxAction songs={items} />
             <WrongSongAction songs={items} />
             <PutUnderAction songs={items} />
             <RemoveSongAction songs={items} />

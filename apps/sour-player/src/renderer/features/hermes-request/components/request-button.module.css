@@ -1,153 +1,46 @@
-.list {
-    display: flex;
-    flex-direction: column;
-    max-height: 320px;
-    overflow-y: auto;
-}
-
-.row {
+/* the music video tools for the song that's playing (shown folded on the Request music page) */
+.tools {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
     align-items: center;
-    padding: 6px 8px;
-    border-radius: 8px;
-}
-
-.row:hover {
-    background: var(--theme-colors-surface, rgb(255 255 255 / 6%));
-}
-
-.type {
-    flex-shrink: 0;
-    width: 52px;
-    font-size: 0.65rem;
-    font-weight: 700;
-    color: var(--theme-colors-foreground-muted, #aaa);
-    text-transform: uppercase;
 }
 
 .text {
-    flex: 1;
+    flex: 1 1 180px;
     min-width: 0;
 }
 
-.status,
-.pending,
-.working,
-.done,
-.failed {
-    flex-shrink: 0;
-    padding: 2px 8px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    background: rgb(255 255 255 / 8%);
-    border-radius: 999px;
-}
-
-.working {
-    color: rgb(96 165 250);
-}
-
-.done {
-    color: rgb(74 222 128);
-}
-
-.failed {
-    color: rgb(248 113 113);
-}
-
-.tools {
+/* (0.17) the quick request window on computers: the box, my last requests, the way to the page */
+.sheet {
     display: flex;
-    gap: 8px;
-    align-items: center;
-    padding: 10px;
-    background: var(--theme-colors-surface, rgb(255 255 255 / 5%));
-    border-radius: 10px;
+    flex-direction: column;
+    gap: 16px;
 }
 
-.vote,
-.voted {
-    flex-shrink: 0;
-    padding: 2px 8px;
-    font-size: 0.7rem;
+.sheet-foot {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.to-page {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    height: 36px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
     color: inherit;
     cursor: pointer;
-    background: rgb(255 255 255 / 8%);
-    border: none;
+    background: color-mix(in srgb, var(--theme-colors-foreground) 10%, transparent);
+    border: 0;
     border-radius: 999px;
 }
 
-.voted {
-    color: white;
-    background: var(--theme-colors-primary, #6d28d9);
-}
-
-/* "Is this the song?" under a request */
-.ask {
-    flex-basis: 100%;
-}
-
-/* what Hermes Music's commands answer */
-.log {
-    max-height: 220px;
-    padding: 8px 10px;
-    overflow-y: auto;
-    font-family: ui-monospace, Consolas, monospace;
-    font-size: 0.78rem;
-    white-space: pre-wrap;
-    background: alpha(var(--theme-colors-foreground), 0.05);
-    border-radius: 8px;
-}
-
-.log-line,
-.log-info {
-    color: var(--theme-colors-foreground-muted);
-}
-
-.log-echo {
-    color: var(--theme-colors-foreground);
-}
-
-.log-ok {
-    color: #4ade80;
-}
-
-.log-error {
-    color: #f87171;
-}
-
-/* (0.16.2) the Spotify songs pasted so far, waiting to be requested in one go */
-.pasted {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-    padding: 10px;
-    background: var(--theme-colors-surface, rgb(255 255 255 / 5%));
-    border: 1px solid alpha(var(--theme-colors-primary), 0.5);
-    border-radius: 10px;
-}
-
-.pasted .text {
-    flex: 1 1 200px;
-}
-
-.pasted-actions {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    margin-left: auto;
-}
-
-/* under a playlist Spotify only showed the first 100 songs of: said in full, never cut off */
-.notice {
-    flex-basis: 100%;
-    padding: 6px 10px;
-    font-size: 0.75rem;
-    line-height: 1.45;
-    color: var(--theme-colors-foreground);
-    background: rgb(250 204 21 / 12%);
-    border-left: 3px solid rgb(250 204 21 / 70%);
-    border-radius: 6px;
+.to-page:hover {
+    background: color-mix(in srgb, var(--theme-colors-foreground) 16%, transparent);
 }
