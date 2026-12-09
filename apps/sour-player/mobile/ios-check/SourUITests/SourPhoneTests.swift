@@ -64,6 +64,11 @@ final class SourPhoneTests: XCTestCase {
         if strict { XCTAssertTrue(ok, what) }
     }
 
+    // what XCUITest sees on the screen, into the screenshots folder (when something can't be found)
+    func tree(_ label: String) {
+        try? app.debugDescription.write(toFile: dir + "/tree-\(prefix)-\(label).txt", atomically: true, encoding: .utf8)
+    }
+
     func shot(_ label: String) {
         count += 1
         let image = XCUIScreen.main.screenshot()
@@ -223,14 +228,15 @@ final class SourPhoneTests: XCTestCase {
 
     // the mini player: the lowest thing on the screen that shows the playing song (0.17: the whole card is
     // one button, "Toggle fullscreen player", so the title inside it isn't an element of its own)
-    func miniPlayer(_ title: String, wait: TimeInterval = 0) -> XCUIElement? {
+    // cardOnly: only the card (a page that lists the songs, like Downloads, has rows with the same titles)
+    func miniPlayer(_ title: String, wait: TimeInterval = 0, cardOnly: Bool = false) -> XCUIElement? {
         let until = Date().addingTimeInterval(wait)
         // the card's own button first; else the title, as a whole word ("Song 1" isn't "Song 12" in a list)
         let card = NSPredicate(format: "label CONTAINS[c] 'fullscreen player' OR label CONTAINS[c] 'Open Now Playing'")
         let named = NSPredicate(format: "label MATCHES[c] %@", ".*\\b\(NSRegularExpression.escapedPattern(for: title))\\b.*")
         repeat {
             let height = app.windows.firstMatch.frame.height
-            for p in [card, named] {
+            for p in cardOnly ? [card] : [card, named] {
                 // (not a song's row in a list: "Song 1 ... Lemon Drop · 0:40")
                 let found = app.descendants(matching: .any).matching(p)
                     .allElementsBoundByIndex
@@ -624,17 +630,26 @@ final class SourPhoneTests: XCTestCase {
         note("Song 3 downloaded from the music server \(downloads) time(s) so far")
         check(downloads == 1, "the saved copies are still there after a new start (Song 3 wasn't downloaded again)")
 
-        // the music server goes away: from now on every request to it is cut off
+        check(any("Song 3").exists, "Downloads lists Song 3")
+
+        // the music server goes away: from now on every request to it is cut off. Downloads' Play all plays
+        // the saved songs (a row's tap isn't sure to land on that row in this list)
         musicServer(down: true)
-        let before = asked("so2")
-        let row = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", ".*\\bSong 3\\b.*")).firstMatch
-        reveal(row)
-        check(row.exists, "Downloads lists Song 3")
-        tap(row.exists ? row : any("Song 3"))
+        let playAll = named("Play all")
+        check(playAll.exists, "Downloads has Play all")
+        tap(playAll)
         sleep(3)
         prompts()
-        let card = miniPlayer("Song 3", wait: 15)
-        check(card != nil, "Song 3 is in the mini player")
+        var card = miniPlayer("Song 1", wait: 10, cardOnly: true)
+        if card == nil, named("Home").exists {
+            // (in case the mini player can't be reached from Downloads: from Home)
+            tap(named("Home"))
+            sleep(2)
+            card = miniPlayer("Song 1", wait: 10, cardOnly: true)
+        }
+        if card == nil { tree("no-mini-player") }
+        let song = card.flatMap { c in c.label.range(of: "Song [1-5]", options: .regularExpression).map { String(c.label[$0]) } }
+        check(song != nil, "a saved song is in the mini player (\(song ?? "none"))")
         if let card { tap(card) }
         _ = closeNowPlaying.waitForExistence(timeout: 15)
         sleep(2)
@@ -642,9 +657,11 @@ final class SourPhoneTests: XCTestCase {
         sleep(6)
         let later = elapsed()
         shot("plays-without-music-server")
-        note("Song 3 with the music server gone: \(first.map { String($0) } ?? "no time") -> \(later.map { String($0) } ?? "no time") s")
+        note("\(song ?? "the song") with the music server gone: \(first.map { String($0) } ?? "no time") -> \(later.map { String($0) } ?? "no time") s")
+        if later == nil { tree("no-time") }
         check(first != nil && later != nil && later! > first!, "a saved song plays with the music server gone (CacheStorage works under capacitor://)")
-        check(asked("so2") == before, "it played from the saved copy (the music server wasn't asked for it)")
+        let tried = asked("down")
+        check(tried == 0, "it played from the saved copies (the music server wasn't asked for a song: \(tried) time(s))")
         if closeNowPlaying.exists { tap(closeNowPlaying) }
         sleep(1)
         musicServer(down: false)
@@ -771,7 +788,10 @@ final class SourPhoneTests: XCTestCase {
         check(signed && !field("URL").exists, "after the update: still signed in (the old app's login moved in)")
         let notes = (try? String(contentsOfFile: dir + "/notes.txt", encoding: .utf8)) ?? ""
         if notes.contains("Song 2 is playing") {
-            check(miniPlayer("Song 2", wait: 20) != nil, "after the update: the queue came along (Song 2 in the mini player: IndexedDB moved in)")
+            // (the old app may have gone on to the next song by then: Song 2 or a later one of the album)
+            let card = miniPlayer("Song 2", wait: 20)
+            let song = card.flatMap { c in c.label.range(of: "Song [2-5]", options: .regularExpression).map { String(c.label[$0]) } }
+            check(song != nil, "after the update: the queue came along (\(song ?? "no song of the old queue") in the mini player: IndexedDB moved in)")
         } else {
             note("NOTE the old app didn't play anything: the queue's move isn't checked")
         }

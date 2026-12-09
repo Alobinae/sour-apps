@@ -107,16 +107,18 @@ Tailscale-style IP and name) and a mock music server (`ios-check/mock-subsonic.c
   Tailscale-style name), the sign-in, tabs, an album, a song playing, Now Playing upright and sideways, the
   newer-build line (low on the screen, clear of the headers), a second start (straight in, signed in),
   Change address to the IP; an album downloaded for offline (More > Download), still saved after a new
-  start (not downloaded again), then with the music server cutting off every request a saved song plays
-  from its copy (CacheStorage under `capacitor://`); a start with the music server stopped (only noted:
+  start (not downloaded again), then with the music server cutting off every request Downloads' Play all
+  plays the saved songs from their copies (CacheStorage under `capacitor://`); a start with the music server stopped (only noted:
   what shows, and whether Downloads can be reached); then with Hermes Music stopped: the app still starts
   signed in, the music server still works, Change address > Keep. The mock music server cuts requests off
   while `$SHOTS/music-server-down` exists and logs every song asked for in `$SHOTS/streams.log`.
 - `upgrade`: the app friends have now (built from Alobinae/feishin's `v0.16.2` tag with that release's web
   build) signs in and plays Song 2; Hermes Music then serves this web build at `/app/` (still signed in, the
   newer-build line shows); then this app is installed over it (no welcome screen, still signed in, the
-  address kept, Song 2 still in the mini player: the queue's IndexedDB moved in).
+  address kept, the old queue's song still in the mini player: the queue's IndexedDB moved in).
 
 Screenshots, `notes.txt` and the logs are in the run's `ios-check-new` / `ios-check-upgrade` artifacts. On
 Xcode 16.4 with iOS 26.2, XCUITest sometimes reports the web view's frames at a third of their size, so taps
-land in the wrong place: look at the screenshots before trusting a failed tap.
+land in the wrong place: look at the screenshots before trusting a failed tap. In December the holiday
+greeting sits low over the page: the tests close it, as people do. When something can't be found, a
+`tree-*.txt` next to the screenshots has what XCUITest saw.
