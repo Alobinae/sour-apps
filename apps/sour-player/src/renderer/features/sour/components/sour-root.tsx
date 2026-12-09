@@ -43,7 +43,6 @@ import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { UpdateRings } from '/@/renderer/features/sour/updates/test-log';
 import { VersionDeck } from '/@/renderer/features/sour/versions/version-deck';
 import { VersionPrompt } from '/@/renderer/features/sour/versions/version-picker';
-import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
 import { useSettingsStore } from '/@/renderer/store/settings.store';
 import { setIconStyle } from '/@/shared/components/icon/icon-style';
 
@@ -111,8 +110,7 @@ const LookSwitches = () => {
     }, [look]);
 
     // the drawings <Icon> uses (the one place that sets them): before paint, so icons don't flash
-    const phone = useIsMobile();
-    const iconStyle = iconStyleFor(look.iconSet, uiOf(look), phone);
+    const iconStyle = iconStyleFor(look.iconSet, uiOf(look));
     useLayoutEffect(() => {
         setIconStyle(iconStyle);
     }, [iconStyle]);

@@ -80,16 +80,19 @@ const Row = ({
     label,
     note,
     onClick,
+    pixel,
 }: {
     badge?: number;
     icon: IconName;
     label: string;
     note?: string;
     onClick: () => void;
+    // a drawing from the pixel set by its own name (while the pixel set is on)
+    pixel?: string;
 }) => (
     <button className={styles.row} onClick={onClick} type="button">
         <span className={styles.rowIcon}>
-            <Icon icon={icon} size="lg" />
+            <Icon icon={icon} pixel={pixel} size="lg" />
         </span>
         <span className={styles.rowLabel}>
             {label}
@@ -372,12 +375,14 @@ export const PhoneMe = () => {
                     label="Sour Hub"
                     note="Friends, duels and gifts"
                     onClick={() => navigate(AppRoute.SOUR_HUB)}
+                    pixel="achievement"
                 />
                 <Row
                     icon="gift"
                     label="Shop"
                     note="Game Styles for your points"
                     onClick={() => navigate(AppRoute.SOUR_SHOP)}
+                    pixel="shop"
                 />
                 <Row icon="user" label="People" onClick={openPeople} />
                 <Row icon="download" label="Request music" onClick={openRequestWindow} />

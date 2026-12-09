@@ -31,12 +31,14 @@ type BubbleProps = Omit<ComponentPropsWithoutRef<'button'>, 'children'> & {
     icon?: keyof typeof AppIcon;
     label: string;
     on?: boolean;
+    // a drawing from the pixel set by its own name (while the pixel set is on)
+    pixel?: string;
     size?: 'big' | 'small';
 };
 
 // a round glass button (the bubbles under the player, the close and menu buttons at the top)
 export const Bubble = forwardRef<HTMLButtonElement, BubbleProps>(
-    ({ children, className, icon, label, on, size, ...props }, ref) => (
+    ({ children, className, icon, label, on, pixel, size, ...props }, ref) => (
         <button
             aria-label={label}
             aria-pressed={on === undefined ? undefined : on}
@@ -51,7 +53,11 @@ export const Bubble = forwardRef<HTMLButtonElement, BubbleProps>(
             type="button"
             {...props}
         >
-            {icon ? <Icon fill={on ? 'inherit' : undefined} icon={icon} size={20} /> : children}
+            {icon ? (
+                <Icon fill={on ? 'inherit' : undefined} icon={icon} pixel={pixel} size={20} />
+            ) : (
+                children
+            )}
         </button>
     ),
 );

@@ -351,6 +351,7 @@ const NowPlaying = ({ calm }: { calm: boolean }) => {
                                         setStageMode('lyrics');
                                         toggleStage(true);
                                     }}
+                                    pixel="lyrics"
                                 />
                             )}
                             {!radio && (

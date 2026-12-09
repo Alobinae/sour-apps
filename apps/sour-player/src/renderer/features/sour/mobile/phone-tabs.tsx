@@ -88,7 +88,7 @@ export const PhoneSearchBar = ({
             onClick={() => navigate(AppRoute.PHONE_SEARCH)}
             type="button"
         >
-            <Icon icon="search" size="md" />
+            <Icon className={styles.icon} icon="search" size="md" />
             <span>{placeholder}</span>
         </button>
     );
@@ -735,7 +735,7 @@ export const PhoneLibraryTab = () => {
                         onClick={() => navigate(m.to)}
                         type="button"
                     >
-                        <Icon icon={m.icon} size="sm" /> {m.label}
+                        <Icon className={styles.icon} icon={m.icon} size="sm" /> {m.label}
                     </button>
                 ))}
             </div>
@@ -825,7 +825,7 @@ export const PhoneHomeTop = () => {
                             onClick={() => navigate(t.to)}
                             type="button"
                         >
-                            <Icon icon={t.icon} size="lg" />
+                            <Icon className={styles.icon} icon={t.icon} size="lg" />
                             <span>{t.label}</span>
                         </button>
                     ))}
@@ -837,14 +837,14 @@ export const PhoneHomeTop = () => {
                     onClick={() => navigate(AppRoute.PHONE_TV)}
                     type="button"
                 >
-                    <Icon icon="tv" size="sm" /> TV party
+                    <Icon className={styles.icon} icon="tv" size="sm" /> TV party
                 </button>
                 <button
                     className={styles.chip}
                     onClick={() => navigate(AppRoute.SOUR_LIBRARY)}
                     type="button"
                 >
-                    <Icon icon="grid" size="sm" /> Cover wall and tools
+                    <Icon className={styles.icon} icon="grid" size="sm" /> Cover wall and tools
                 </button>
             </div>
         </div>
@@ -967,7 +967,7 @@ export const PhonePeople = () => {
                     onClick={() => navigate(AppRoute.SOUR_HUB)}
                     type="button"
                 >
-                    <Icon icon="sparkles" size="sm" /> Hub
+                    <Icon icon="sparkles" pixel="achievement" size="sm" /> Hub
                 </button>
             }
             title="Friends"

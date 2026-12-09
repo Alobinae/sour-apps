@@ -27,14 +27,10 @@ export const uiOf = (look?: null | { ui?: unknown }): SourUi => {
 // the looks built on the round, coloured panels (extra Sour bits like the Albums > Tools tab)
 export const isModern = (ui: SourUi) => ui === 'sail' || ui === 'bubble' || ui === 'liquid';
 
-// the pixel set is on: picked by hand, or automatic in Sail on computers (phones keep their own look)
-export const iconStyleFor = (
-    iconSet: IconSet | undefined,
-    ui: SourUi,
-    phone: boolean,
-): 'line' | 'pixel' => {
+// the pixel set is on: picked by hand, or automatic in Sail (computers and phones alike)
+export const iconStyleFor = (iconSet: IconSet | undefined, ui: SourUi): 'line' | 'pixel' => {
     if (iconSet === 'pixel' || iconSet === 'line') return iconSet;
-    return ui === 'sail' && !phone ? 'pixel' : 'line';
+    return ui === 'sail' ? 'pixel' : 'line';
 };
 
 export interface LookInfo {
