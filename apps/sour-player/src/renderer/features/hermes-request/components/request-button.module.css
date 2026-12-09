@@ -44,3 +44,10 @@
 .to-page:hover {
     background: color-mix(in srgb, var(--theme-colors-foreground) 16%, transparent);
 }
+
+/* the older looks' request window (request-panel.tsx): the row framed, as before 0.17 */
+.older {
+    padding: 10px;
+    background: var(--theme-colors-surface, rgb(255 255 255 / 5%));
+    border-radius: 10px;
+}
