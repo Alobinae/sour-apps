@@ -21,6 +21,7 @@ import { ItemTableListColumn } from '/@/renderer/components/item-list/item-table
 import { ItemControls } from '/@/renderer/components/item-list/types';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { AlbumInfiniteCarousel } from '/@/renderer/features/albums/components/album-infinite-carousel';
+import sailStyles from '/@/renderer/features/albums/sail/sail-album-detail.module.css';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import {
     ListConfigMenu,
@@ -99,7 +100,7 @@ const GROUPING_TAG = 'grouping';
 const RELEASE_COUNTRY_TAG = 'releasecountry';
 const RELEASE_STATUS_TAG = 'releasestatus';
 
-const AlbumMetadataTags = ({ album }: AlbumMetadataTagsProps) => {
+export const AlbumMetadataTags = ({ album }: AlbumMetadataTagsProps) => {
     const { t } = useTranslation();
 
     const defaultTagItems = useMemo(() => {
@@ -338,7 +339,7 @@ const getQobuzUrl = (albumArtist?: string, albumName?: string) => {
     return null;
 };
 
-const AlbumMetadataExternalLinks = ({
+export const AlbumMetadataExternalLinks = ({
     albumArtist,
     albumName,
     externalLinks,
@@ -526,6 +527,8 @@ export const AlbumDetailContent = () => {
 };
 
 interface AlbumDetailSongsTableProps {
+    // (0.17) the Sail album page: its own bar above the songs and Sail disc headings
+    sail?: boolean;
     songs: Song[];
 }
 
@@ -536,10 +539,11 @@ interface DiscGroupRowProps {
     };
     groupItems: unknown[];
     internalState: ItemListStateActions;
+    sail?: boolean;
     t: (key: string, options?: any) => string;
 }
 
-const DiscGroupRow = ({ discGroup, groupItems, internalState, t }: DiscGroupRowProps) => {
+const DiscGroupRow = ({ discGroup, groupItems, internalState, sail, t }: DiscGroupRowProps) => {
     const selectionVersion = useItemListStateSubscription(internalState, (state) =>
         state ? state.version : 0,
     );
@@ -584,6 +588,31 @@ const DiscGroupRow = ({ discGroup, groupItems, internalState, t }: DiscGroupRowP
             internalState.setSelected([...currentlySelected, ...itemsToAdd]);
         }
     };
+
+    // (0.17) Sail: the disc as a small section heading (the checkbox still picks the whole disc)
+    if (sail) {
+        const id = `disc-${discGroup.discNumber}`;
+        return (
+            <div className={sailStyles.disc}>
+                <Checkbox
+                    aria-label={`Select every song on ${t('common.disc')} ${discGroup.discNumber}`}
+                    checked={isAllSelected}
+                    id={id}
+                    onChange={handleCheckboxChange}
+                    size="xs"
+                />
+                <label className={sailStyles.discLabel} htmlFor={id}>
+                    <Icon className={sailStyles.discIcon} icon="disc" size="md" />
+                    <span className={sailStyles.discTitle}>
+                        {t('common.disc')} {discGroup.discNumber}
+                    </span>
+                    {discGroup.discSubtitle && (
+                        <span className={sailStyles.discSub}>{discGroup.discSubtitle}</span>
+                    )}
+                </label>
+            </div>
+        );
+    }
 
     return (
         <Group align="center" h="100%" px="md" w="100%">
@@ -648,7 +677,7 @@ function AlbumDetailCarousels({ data }: { data: Album }) {
     );
 }
 
-const AlbumDetailSongsTable = ({ songs }: AlbumDetailSongsTableProps) => {
+export const AlbumDetailSongsTable = ({ sail, songs }: AlbumDetailSongsTableProps) => {
     const { t } = useTranslation();
     const [searchTerm, setSearchTerm] = useState('');
     const [debouncedSearchTerm] = useDebouncedValue(searchTerm, 300);
@@ -750,13 +779,14 @@ const AlbumDetailSongsTable = ({ songs }: AlbumDetailSongsTableProps) => {
                         discGroup={discGroup}
                         groupItems={groupItems}
                         internalState={internalState}
+                        sail={sail}
                         t={t}
                     />
                 );
             },
-            rowHeight: 40,
+            rowHeight: sail ? 48 : 40,
         }));
-    }, [debouncedSearchTerm, sortBy, discGroups, t]);
+    }, [debouncedSearchTerm, sortBy, discGroups, sail, t]);
 
     const player = usePlayer();
 
@@ -799,7 +829,7 @@ const AlbumDetailSongsTable = ({ songs }: AlbumDetailSongsTableProps) => {
 
     return (
         <Stack gap="md">
-            <Group gap="sm" w="100%">
+            <Group className={sail ? sailStyles.songsBar : undefined} gap="sm" w="100%">
                 <TextInput
                     classNames={{ input: styles.searchTextInput }}
                     flex={1}

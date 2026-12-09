@@ -1,0 +1,539 @@
+/*
+ * Sail detail pages (0.17): the top of an album or a playlist page. Colours, radii and motion are the --s-*
+ * names from home/sail/sail-tokens.module.css (the page puts tokens.tokens on an ancestor).
+ */
+
+/* what the glow is drawn in: the glow sits behind, everything else in front of it */
+.stage {
+    position: relative;
+    isolation: isolate;
+}
+
+/* ---- the glow: the cover blurred far out, fading into the page's own colour ---- */
+.glow {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: -1;
+    height: clamp(420px, 72vh, 860px);
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0.5;
+    mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 55%) 50%, transparent 100%);
+    animation: glow-in 700ms var(--s-ease) both;
+
+    /* on a light page a quieter glow, so dark text stays easy to read */
+    @mixin light {
+        opacity: 0.34;
+    }
+}
+
+/* a thin veil of the page colour: very bright covers don't shout */
+.glow::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: color-mix(in srgb, var(--s-bg) 22%, transparent);
+}
+
+.glow .glow-frame {
+    position: absolute;
+    inset: -12%;
+    width: auto;
+    height: auto;
+    aspect-ratio: auto;
+}
+
+.glow .glow-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 0;
+    filter: blur(80px) saturate(1.4);
+}
+
+@keyframes glow-in {
+    from {
+        opacity: 0;
+    }
+}
+
+/* high contrast: a plain black page */
+:global(.sour-contrast) .glow {
+    display: none;
+}
+
+/* ---- the top: cover on the left, the words and the buttons beside it ---- */
+.top {
+    --cover: clamp(200px, 16vw, 360px);
+
+    display: grid;
+    grid-template-areas:
+        'cover info'
+        'cover actions';
+    grid-template-rows: 1fr auto;
+    grid-template-columns: var(--cover) minmax(0, 1fr);
+    gap: 20px clamp(24px, 2.6vw, 52px);
+    align-items: end;
+    min-width: 0;
+    animation: top-in 220ms var(--s-ease) both;
+}
+
+/* a playlist's top leaves room for its song list: the cover also follows the window's height */
+.top-medium {
+    --cover: clamp(150px, min(13vw, 28vh), 300px);
+
+    row-gap: 16px;
+}
+
+.top-medium .info {
+    gap: 8px;
+}
+
+.top-medium .title-xl {
+    font-size: clamp(32px, 3.2vw, 60px);
+}
+
+.top-medium .title-l {
+    font-size: clamp(26px, 2.5vw, 46px);
+}
+
+.top-medium .title-m {
+    font-size: clamp(22px, 1.9vw, 34px);
+}
+
+@keyframes top-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+:global(html.sour-calm) .top {
+    animation-name: top-fade;
+}
+
+@keyframes top-fade {
+    from {
+        opacity: 0;
+    }
+}
+
+.cover {
+    position: relative;
+    grid-area: cover;
+    width: var(--cover);
+    height: var(--cover);
+    overflow: hidden;
+    cursor: zoom-in;
+    background: var(--s-surface-2);
+    border-radius: var(--s-r-l);
+    box-shadow:
+        0 28px 60px -28px rgb(0 0 0 / 60%),
+        0 2px 10px rgb(0 0 0 / 14%);
+}
+
+.cover-still {
+    cursor: default;
+}
+
+.cover:focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: 3px;
+}
+
+.cover .cover-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 0;
+}
+
+.cover-overlay {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 160ms var(--s-ease);
+}
+
+.cover:hover .cover-overlay,
+.cover:focus-within .cover-overlay {
+    pointer-events: auto;
+    opacity: 1;
+}
+
+/* a playlist without a picture of its own: four of its albums */
+.mosaic {
+    display: grid;
+    grid-template-rows: 1fr 1fr;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    height: 100%;
+}
+
+.mosaic-one {
+    grid-template-rows: 1fr;
+    grid-template-columns: 1fr;
+}
+
+.mosaic .cover-image {
+    min-width: 0;
+    min-height: 0;
+}
+
+.info {
+    display: flex;
+    flex-direction: column;
+    grid-area: info;
+    gap: 10px;
+    align-self: end;
+    min-width: 0;
+}
+
+.eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--s-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.eyebrow a {
+    color: inherit;
+    text-decoration: none;
+    transition: color 160ms var(--s-ease);
+}
+
+.eyebrow a:hover {
+    color: var(--s-fg);
+}
+
+/* the album's edition ("Deluxe", "Remastered"...): plain words beside the kind */
+.eyebrow-note {
+    font-weight: 600;
+    color: var(--s-fg);
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.title {
+    display: -webkit-box;
+    padding-bottom: 0.06em;
+    margin: 0;
+    overflow: hidden;
+    -webkit-line-clamp: 3;
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+}
+
+.title-xl {
+    font-size: clamp(38px, 4.2vw, 80px);
+}
+
+.title-l {
+    font-size: clamp(30px, 3vw, 58px);
+}
+
+.title-m {
+    font-size: clamp(24px, 2.2vw, 42px);
+}
+
+.byline {
+    font-size: 16px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.meta {
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 2px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    color: var(--s-muted);
+}
+
+.meta-item:not(:first-child)::before {
+    margin: 0 8px;
+    content: '·';
+}
+
+.description {
+    max-width: 75ch;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--s-muted);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.description a {
+    color: var(--s-fg);
+}
+
+/* ---- the row of pill buttons ---- */
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    grid-area: actions;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+}
+
+.action {
+    display: inline-flex;
+    flex: none;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    padding: 0 18px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--s-fg);
+    white-space: nowrap;
+    cursor: pointer;
+    background: var(--s-surface-2);
+    border: 0;
+    border-radius: 999px;
+    transition:
+        background-color 180ms var(--s-ease),
+        color 180ms var(--s-ease),
+        transform 160ms var(--s-ease);
+}
+
+.action:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--s-fg) 16%, transparent);
+}
+
+.action:focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: 2px;
+}
+
+.action:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.action:active:not(:disabled) {
+    transform: scale(0.96);
+}
+
+:global(html.sour-calm) .action:active:not(:disabled) {
+    transform: none;
+}
+
+.play {
+    padding: 0 24px 0 20px;
+    font-weight: 700;
+    color: var(--s-on-accent);
+    background: var(--s-accent);
+    box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--s-accent) 80%, transparent);
+}
+
+.play:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--s-accent) 86%, white);
+}
+
+.round {
+    width: 40px;
+    padding: 0;
+}
+
+.play.round {
+    padding: 0;
+}
+
+.on {
+    color: var(--s-accent);
+    background: color-mix(in srgb, var(--s-accent) 16%, transparent);
+}
+
+.on:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--s-accent) 24%, transparent);
+}
+
+/* the stars, in a soft pill of their own */
+.rating {
+    display: inline-flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 12px;
+    background: var(--s-surface);
+    border-radius: 999px;
+}
+
+/* ---- the slim top: a small cover, the name and the buttons on one line ---- */
+.compact {
+    --cover: 64px;
+
+    grid-template-areas: 'cover info actions';
+    grid-template-rows: auto;
+    grid-template-columns: var(--cover) minmax(0, 1fr) auto;
+    gap: 16px;
+    align-items: center;
+}
+
+.compact .cover {
+    border-radius: var(--s-r-m);
+    box-shadow: 0 8px 20px -10px rgb(0 0 0 / 50%);
+}
+
+.compact .info {
+    gap: 2px;
+    align-self: center;
+}
+
+.compact .title {
+    -webkit-line-clamp: 1;
+    font-size: 22px;
+    letter-spacing: -0.02em;
+}
+
+.compact .eyebrow,
+.compact .byline,
+.compact .description {
+    display: none;
+}
+
+.compact .meta {
+    font-size: 13px;
+}
+
+.compact .actions {
+    flex-wrap: nowrap;
+    gap: 8px;
+}
+
+/* ---- narrow windows: the cover above the title, smaller ---- */
+@media (width < 900px) {
+    .top {
+        --cover: clamp(140px, 26vw, 200px);
+
+        grid-template-areas:
+            'cover'
+            'info'
+            'actions';
+        grid-template-rows: auto;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+        justify-items: center;
+        text-align: center;
+    }
+
+    .top-medium {
+        --cover: 120px;
+    }
+
+    .info {
+        align-items: center;
+        align-self: auto;
+        width: 100%;
+    }
+
+    .eyebrow,
+    .meta,
+    .actions {
+        justify-content: center;
+    }
+
+    .compact {
+        --cover: 56px;
+
+        grid-template-areas:
+            'cover info'
+            'actions actions';
+        grid-template-columns: var(--cover) minmax(0, 1fr);
+        gap: 10px 14px;
+        justify-items: stretch;
+        text-align: left;
+    }
+
+    .compact .info {
+        align-items: flex-start;
+    }
+
+    .compact .meta,
+    .compact .actions {
+        justify-content: flex-start;
+    }
+
+    .compact .actions {
+        flex-wrap: wrap;
+    }
+}
+
+/* ---- a search box that is always there ---- */
+.find {
+    display: flex;
+    flex: 1 1 220px;
+    gap: 8px;
+    align-items: center;
+    min-width: 160px;
+    max-width: 420px;
+    height: 36px;
+    padding: 0 6px 0 12px;
+    color: var(--s-muted);
+    cursor: text;
+    background: var(--s-surface-2);
+    border-radius: 999px;
+    transition:
+        box-shadow 160ms var(--s-ease),
+        color 160ms var(--s-ease);
+}
+
+.find:focus-within {
+    color: var(--s-fg);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--s-accent) 70%, transparent);
+}
+
+.find input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    font: inherit;
+    font-size: 14px;
+    color: var(--s-fg);
+    outline: 0;
+    background: transparent;
+    border: 0;
+}
+
+.find input::placeholder {
+    color: var(--s-muted);
+}
+
+.find-clear {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    color: var(--s-muted);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+}
+
+.find-clear:hover {
+    color: var(--s-fg);
+    background: var(--s-surface-2);
+}

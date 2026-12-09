@@ -7,6 +7,7 @@ import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/nati
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { AlbumDetailContent } from '/@/renderer/features/albums/components/album-detail-content';
 import { AlbumDetailHeader } from '/@/renderer/features/albums/components/album-detail-header';
+import { SailAlbumDetail } from '/@/renderer/features/albums/sail/sail-album-detail';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import {
     LibraryBackgroundImage,
@@ -15,6 +16,7 @@ import {
 import { LibraryContainer } from '/@/renderer/features/shared/components/library-container';
 import { LibraryHeaderBar } from '/@/renderer/features/shared/components/library-header-bar';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import { useSailDetail } from '/@/renderer/features/shared/sail-detail/use-sail-detail';
 import { useFastAverageColor } from '/@/renderer/hooks';
 import { useAlbumBackground, useCurrentServerId } from '/@/renderer/store';
 import { LibraryItem } from '/@/shared/types/domain-types';
@@ -89,10 +91,10 @@ const AlbumDetailRoute = () => {
 };
 
 const AlbumDetailRouteWithBoundary = () => {
+    // 0.17: the Sail look has its own album page on computers
+    const sail = useSailDetail();
     return (
-        <PageErrorBoundary>
-            <AlbumDetailRoute />
-        </PageErrorBoundary>
+        <PageErrorBoundary>{sail ? <SailAlbumDetail /> : <AlbumDetailRoute />}</PageErrorBoundary>
     );
 };
 
