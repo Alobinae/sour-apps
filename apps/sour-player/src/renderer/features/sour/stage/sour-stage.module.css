@@ -147,9 +147,20 @@
     animation: lightning 1.3s linear;
 }
 
+/* the system asks for less motion: the same as calm (Sour Studio) */
 @media (prefers-reduced-motion: reduce) {
     .lightning {
         display: none;
+    }
+
+    .glow,
+    .spinning {
+        animation: none;
+    }
+
+    .card-mini,
+    .card-wrap {
+        transform: none;
     }
 }
 
@@ -360,6 +371,7 @@
 /* "One big line": only the line being sung, huge */
 .huge {
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     padding: 0;

@@ -382,6 +382,8 @@ export const StageTopBar = ({
 }) => {
     const { style } = useStageVisualizer();
     const soulPlay = useSoulPlay((s) => s.on);
+    // the visualizer is on screen in Cover mode, and under the lyrics on computers
+    const vizShown = mode === 'cover' || (mode === 'lyrics' && !phone);
     return (
         <header
             className={clsx(bar.top, { [bar.topPhone]: phone })}
@@ -401,7 +403,7 @@ export const StageTopBar = ({
             </div>
             <ModeSwitch hasVideo={hasVideo} mode={mode} />
             <div className={bar.end}>
-                {style === 'soul' && (
+                {style === 'soul' && vizShown && (
                     <RoundButton
                         icon="favorite"
                         label={

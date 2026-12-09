@@ -130,7 +130,11 @@ const LyricLines = ({ lyrics }: { lyrics: StageLyrics }) => {
         controls.mediaSeekToTimestamp(Math.max(0, (startMs - offset) / 1000));
     return (
         <div
-            className={clsx(styles.lyricsArea, styles[style])}
+            // "One big line" needs timed lyrics: without them the lines are centred instead
+            className={clsx(
+                styles.lyricsArea,
+                style === 'huge' && !synced ? styles.centered : styles[style],
+            )}
             ref={box}
             style={{ '--lyric-scale': scale } as CSSProperties}
         >
