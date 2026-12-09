@@ -2,7 +2,8 @@
 # The iPhone simulator check, on a Mac (GitHub Actions: ios-check.yml in Alobinae/sour-apps). The apps have
 # to be built for the simulator first (ios-check.yml does it): this one into $RUNNER_TEMP/dd; for "upgrade"
 # also the app friends have now (0.16.2) into $RUNNER_TEMP/dd-old, with its web build in $RUNNER_TEMP/oldweb.
-#   run.sh new       a fresh install of this app, then Hermes Music gone
+#   run.sh new       a fresh install of this app, an album saved for offline that plays with the music
+#                    server gone, then Hermes Music gone
 #   run.sh upgrade   the app friends have now; then Hermes Music serves this web build at /app/ (what
 #                    Hermes 3.18 does); then this app installed over it, like SideStore does
 # Either fails the run when a check of this code fails (the old app's own steps are only noted).
@@ -31,7 +32,12 @@ start_hermes() {
     HERMES=$!
     sleep 2
 }
-PORT=4533 LONG=1 node "$HERE/mock-subsonic.cjs" > "$SHOTS/mock.log" 2>&1 &
+MOCK=""
+start_mock() {
+    PORT=4533 LONG=1 node "$HERE/mock-subsonic.cjs" >> "$SHOTS/mock.log" 2>&1 &
+    MOCK=$!
+}
+start_mock
 if [ "$VARIANT" = upgrade ]; then start_hermes "$OLDWEB"; else start_hermes "$WEB"; fi
 PORT=3070 IMPOSTOR=1 node "$HERE/fake-hermes.mjs" > "$SHOTS/impostor.log" 2>&1 &
 sleep 2
@@ -99,15 +105,29 @@ if [ "$VARIANT" = upgrade ]; then
 else
     xcrun simctl install "$UDID" "$APP"
     run_test testIphone
+    # an album saved for offline; then the music server goes away and a saved song has to play (the copies
+    # are in the page's CacheStorage, under capacitor://localhost)
+    run_test testSaveAlbum
+    kill "$MOCK"
+    sleep 1
+    curl -s -m 3 -o /dev/null -w "music server after stopping it: %{http_code}
+" "http://127.0.0.1:4533/rest/ping.view" || true
+    run_test testSavedAlbumOffline
+    start_mock
+    sleep 2
     # Hermes Music goes away: the app has to start anyway
     kill "$HERMES"
     run_test testOffline
     MUST="OK  .*the app starts anyway"
+    MUST2="OK  .*a saved song plays with the music server gone"
 fi
 
 xcrun simctl spawn "$UDID" log show --last 40m --style compact --predicate 'process == "App"' > "$SHOTS/app-log.txt" 2>&1 || true
 cat "$SHOTS/notes.txt"
 if grep -q FAIL "$SHOTS/notes.txt" || ! grep -q "$MUST" "$SHOTS/notes.txt"; then
+    exit 1
+fi
+if [ -n "$MUST2" ] && ! grep -q "$MUST2" "$SHOTS/notes.txt"; then
     exit 1
 fi
 exit 0

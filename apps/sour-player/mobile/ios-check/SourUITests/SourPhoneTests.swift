@@ -10,13 +10,18 @@ import XCTest
 //     address filled in; typing doesn't zoom the page in; the tabs, an album, a song playing and Now
 //     Playing, upright and sideways; the newer-build line shows and closes; started again it goes
 //     straight into the app, signed in; You > Phone settings > Change address connects by the IP.
+//   testSaveAlbum: the first album's More > Download saves it for offline (Home > Downloads shows its songs).
+//   testSavedAlbumOffline (run.sh stopped the music server): the app starts, the album is still saved, and
+//     a song from it that never streamed before plays (its copy is in the page's CacheStorage, which only
+//     keeps http(s) addresses: the app's page is capacitor://localhost).
 //   testOffline (run.sh stopped Hermes Music): the app starts anyway (no welcome screen in the way),
 //     still signed in, the music server still works, and Change address > Keep goes back.
 // VARIANT=upgrade, from the app friends have now (0.16.2, its pages come from Hermes Music's /app/):
-//   testOldApp: that app connects and signs in (only noted: it's not this code)
+//   testOldApp: that app connects and signs in, and plays Song 2 (only noted: it's not this code)
 //   testOldAppNewWeb (Hermes Music now serves this web build at /app/): still signed in, and a line
 //     says a newer iPhone build is out
-//   testUpgrade (this app installed over it): no welcome screen, still signed in, the address kept.
+//   testUpgrade (this app installed over it): no welcome screen, still signed in, the address kept, and
+//     Song 2 still in the mini player (the queue is in IndexedDB, which moves in too).
 // Screenshots and notes.txt go to $SHOTS.
 final class SourPhoneTests: XCTestCase {
     let app = XCUIApplication(bundleIdentifier: "com.anjalo.sourplayer")
@@ -167,7 +172,7 @@ final class SourPhoneTests: XCTestCase {
     func miniPlayer(_ title: String, wait: TimeInterval = 0) -> XCUIElement? {
         let until = Date().addingTimeInterval(wait)
         // the card's own button first; else the title, as a whole word ("Song 1" isn't "Song 12" in a list)
-        let card = NSPredicate(format: "label CONTAINS[c] 'fullscreen player'")
+        let card = NSPredicate(format: "label CONTAINS[c] 'fullscreen player' OR label CONTAINS[c] 'Open Now Playing'")
         let named = NSPredicate(format: "label MATCHES[c] %@", ".*\\b\(NSRegularExpression.escapedPattern(for: title))\\b.*")
         repeat {
             let height = app.windows.firstMatch.frame.height
@@ -301,12 +306,53 @@ final class SourPhoneTests: XCTestCase {
         sleep(2)
     }
 
-    // the newer-build line's close button (the one near the top of the screen)
-    func lineCloseButton() -> XCUIElement? {
-        let height = app.windows.firstMatch.frame.height
+    // the newer-build line's close button (the Close on the same row as the line: since 0.17 it sits at the
+    // bottom, above the mini player and tab bar)
+    func lineCloseButton(_ line: XCUIElement) -> XCUIElement? {
+        let row = line.frame
         return app.buttons.matching(NSPredicate(format: "label ==[c] 'Close'")).allElementsBoundByIndex
-            .filter { $0.exists && $0.frame.minY < height * 0.2 }
+            .filter { $0.exists && $0.frame.midY > row.minY - 12 && $0.frame.midY < row.maxY + 12 }
             .first
+    }
+
+    // the line must leave the top of the page (headers, back buttons) free: it sits low, just above the tab
+    // bar (both measured in the web view, whose frames XCUITest sometimes reports scaled)
+    func lineLeavesTopFree(_ line: XCUIElement) {
+        let bar = tabs.frame
+        let f = line.frame
+        check(tabs.exists && f.minY > bar.minY * 0.6 && f.maxY <= bar.minY + 2,
+              "the newer-build line sits low, above the tab bar and clear of page headers (y \(Int(f.minY))-\(Int(f.maxY)), tab bar at \(Int(bar.minY)))")
+    }
+
+    // Now Playing's close button (Sail's own Now Playing, or the Sour Stage in the older looks)
+    var closeNowPlaying: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label ==[c] 'Close Now Playing' OR label ==[c] 'Close the Sour Stage'")).firstMatch
+    }
+
+    // Home > Library > Downloads
+    func openDownloads() {
+        tap(named("Home"))
+        sleep(2)
+        let tile = named("Downloads")
+        reveal(tile)
+        tap(tile.exists ? tile : any("Downloads"))
+        sleep(2)
+    }
+
+    // where the song is, in seconds: Now Playing's seek line ("0:05 of 0:40"), else the first time shown
+    func elapsed() -> Int? {
+        let seconds = { (text: String) -> Int? in
+            let parts = text.trimmingCharacters(in: .whitespaces).split(separator: ":").map { Int($0) }
+            guard parts.count >= 2, !parts.contains(where: { $0 == nil }) else { return nil }
+            return parts.reduce(0) { $0 * 60 + $1! }
+        }
+        let seek = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] 'Seek'")).firstMatch
+        if seek.exists, let value = seek.value as? String,
+           let s = seconds(value.components(separatedBy: " of ").first ?? "") {
+            return s
+        }
+        let time = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]{1,2}:[0-9]{2}$")).firstMatch
+        return time.exists ? seconds(time.label) : nil
     }
 
     // ---- a fresh install of this app
@@ -364,7 +410,7 @@ final class SourPhoneTests: XCTestCase {
 
         // Now Playing (tap the mini player), sideways and upright
         if let card = miniPlayer("Song 1", wait: 10) { tap(card) }
-        let close = named("Close the Sour Stage")
+        let close = closeNowPlaying
         check(close.waitForExistence(timeout: 15), "the mini player opens Now Playing")
         sleep(3)
         shot("sideways-now-playing")
@@ -379,7 +425,8 @@ final class SourPhoneTests: XCTestCase {
         check(line.waitForExistence(timeout: 30), "a line says a newer iPhone build is out")
         shot("update-line")
         if line.exists {
-            if let x = lineCloseButton() { tap(x) }
+            lineLeavesTopFree(line)
+            if let x = lineCloseButton(line) { tap(x) }
             check(gone(line, 10), "the line closes")
         }
 
@@ -412,6 +459,81 @@ final class SourPhoneTests: XCTestCase {
         openPhoneSettings()
         check(any("\(ip):3060").exists, "Phone settings shows the new address")
         shot("phone-settings-ip")
+    }
+
+    // the first album, saved for offline (More > Download)
+    func testSaveAlbum() throws {
+        prefix = "c"
+        app.launch()
+        check(tabs.waitForExistence(timeout: 90), "started again for the offline album: the phone tabs show")
+        sleep(6)
+        prompts()
+        guard openFirstAlbum() else {
+            check(false, "the first album opens (to save it for offline)")
+            return
+        }
+        sleep(2)
+        let more = named("More")
+        check(more.exists, "the album page has More")
+        tap(more)
+        let download = named("Download")
+        check(download.waitForExistence(timeout: 10), "More offers Download")
+        shot("album-more")
+        tap(download)
+        sleep(3)
+        shot("album-downloading")
+        openDownloads()
+        shot("downloads")
+        // the simulator's network may not count as Wi-Fi: then download on any network
+        var saved = appears("5 songs", 30)
+        if !saved, any("Waiting for Wi-Fi").exists {
+            note("the simulator's network isn't Wi-Fi to the app: Only download on Wi-Fi switched off")
+            let wifiOnly = any("Only download on Wi-Fi")
+            reveal(wifiOnly)
+            tap(wifiOnly)
+            sleep(1)
+            let now = named("Download now")
+            reveal(now)
+            tap(now)
+            saved = appears("5 songs", 60)
+        }
+        if !saved { saved = appears("5 songs", 60) }
+        shot("downloaded")
+        check(saved, "the album is saved for offline (Downloads: 5 songs)")
+    }
+
+    // run.sh stopped the music server: the saved album plays from the phone
+    func testSavedAlbumOffline() throws {
+        prefix = "d"
+        app.launch()
+        let started = tabs.waitForExistence(timeout: 90)
+        sleep(6)
+        prompts()
+        shot("no-music-server")
+        check(started, "with the music server gone, the app starts")
+        openDownloads()
+        check(appears("5 songs", 20), "the saved album is still on the phone after a new start (5 songs)")
+        shot("downloads-no-server")
+        // a song that was never streamed (only Song 1 was): it can only come from its saved copy
+        let pattern = ".*\\bSong 3\\b.*"
+        let row = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", pattern)).firstMatch
+        reveal(row)
+        check(row.exists, "Downloads lists Song 3")
+        tap(row.exists ? row : any("Song 3"))
+        sleep(3)
+        prompts()
+        let card = miniPlayer("Song 3", wait: 15)
+        check(card != nil, "Song 3 is in the mini player")
+        if let card { tap(card) }
+        _ = closeNowPlaying.waitForExistence(timeout: 15)
+        sleep(2)
+        let first = elapsed()
+        sleep(6)
+        let later = elapsed()
+        shot("plays-offline")
+        note("Song 3 with the music server gone: \(first.map { String($0) } ?? "no time") -> \(later.map { String($0) } ?? "no time") s")
+        check(first != nil && later != nil && later! > first!, "a saved song plays with the music server gone (from CacheStorage under capacitor://)")
+        if closeNowPlaying.exists { tap(closeNowPlaying) }
     }
 
     func testOffline() throws {
@@ -462,6 +584,20 @@ final class SourPhoneTests: XCTestCase {
         shot("old-signed-in")
         note("\(signed ? "OK  " : "FAIL") the app friends have now: connected and signed in")
         XCTAssertTrue(signed, "the old app has to be signed in for the upgrade check")
+
+        // something in the queue (kept in IndexedDB): it has to come along to the new app
+        guard signed, openFirstAlbum() else {
+            note("NOTE the app friends have now: no album to play from")
+            return
+        }
+        let song = any("Song 2")
+        reveal(song)
+        tap(song)
+        sleep(4)
+        prompts()
+        let playing = miniPlayer("Song 2", wait: 15) != nil
+        shot("old-playing")
+        note(playing ? "OK   the app friends have now: Song 2 is playing" : "NOTE the app friends have now: Song 2 didn't start")
     }
 
     func testOldAppNewWeb() throws {
@@ -486,6 +622,12 @@ final class SourPhoneTests: XCTestCase {
         shot("upgraded")
         check(!welcomeBox.exists, "after the update: no welcome screen (the Hermes Music address came along)")
         check(signed && !field("URL").exists, "after the update: still signed in (the old app's login moved in)")
+        let notes = (try? String(contentsOfFile: dir + "/notes.txt", encoding: .utf8)) ?? ""
+        if notes.contains("Song 2 is playing") {
+            check(miniPlayer("Song 2", wait: 20) != nil, "after the update: the queue came along (Song 2 in the mini player: IndexedDB moved in)")
+        } else {
+            note("NOTE the old app didn't play anything: the queue's move isn't checked")
+        }
         check(openFirstAlbum(), "after the update: the music server works")
         shot("upgraded-album")
         openPhoneSettings()
