@@ -179,8 +179,10 @@ const authed = (q) => {
     const salt = q('s');
     return !!t && !!salt && crypto.createHash('md5').update(PASS + salt).digest('hex') === t;
 };
-const fail = (res, code, message) =>
+const fail = (res, code, message) => {
+    res.sourError = String(code);
     send(res, 200, JSON.stringify({ 'subsonic-response': { error: { code, message }, openSubsonic: true, serverVersion: '0.55.0', status: 'failed', type: 'navidrome', version: '1.16.1' } }));
+};
 const ok = (res, extra = {}) =>
     send(res, 200, JSON.stringify({ 'subsonic-response': { openSubsonic: true, serverVersion: '0.55.0', status: 'ok', type: 'navidrome', version: '1.16.1', ...extra } }));
 
@@ -192,7 +194,19 @@ http.createServer((req, res) => {
         const how = req.headers.range ? 'range' : 'whole';
         fs.appendFileSync(STREAM_LOG, `${down ? 'down ' : ''}${song[1]} ${asked.searchParams.get('id')} ${how}\n`);
     }
-    if (down) return req.socket.destroy();
+    // every request in mock.log: its path and how it went (no query: the login token stays out of it), so a
+    // run that goes wrong shows what the app asked and what it got
+    const t0 = Date.now();
+    if (down) {
+        console.log(`${req.method} ${asked.pathname} cut off`);
+        return req.socket.destroy();
+    }
+    res.on('finish', () =>
+        console.log(`${req.method} ${asked.pathname} ${res.statusCode}${res.sourError ? ` error ${res.sourError}` : ''} ${Date.now() - t0}ms`),
+    );
+    res.on('close', () => {
+        if (!res.writableFinished) console.log(`${req.method} ${asked.pathname} closed before an answer`);
+    });
     if (req.method === 'OPTIONS') return send(res, 204, '');
     // OpenSubsonic formPost: parameters can come in the body too
     let body = '';

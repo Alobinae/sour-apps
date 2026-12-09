@@ -191,6 +191,38 @@ export const useServerAuthenticated = () => {
         [refreshServerInfo, updateServer],
     );
 
+    // (0.17) Downloads open while the server can't be reached: keep asking by itself (as the "can't reach"
+    // screen does: soon at first, then every half minute, and right away when the network or the app comes
+    // back). Once it answers, the login is checked as usual and Downloads stays open.
+    const [retries, setRetries] = useState(0);
+    const retrying = useRef(false);
+    useEffect(() => {
+        if (!unreachable || !serverId) return undefined;
+        let alive = true;
+        const tryAgain = async () => {
+            if (retrying.current) return;
+            retrying.current = true;
+            const found = await repickServer(serverId, true).catch(() => null);
+            retrying.current = false;
+            if (!alive) return;
+            const server = getServerById(serverId);
+            if (found && server) authenticateServer(server).catch(console.error);
+            else setRetries((n) => n + 1);
+        };
+        const timer = window.setTimeout(tryAgain, Math.min(30000, 5000 + retries * 5000));
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') tryAgain();
+        };
+        window.addEventListener('online', tryAgain);
+        document.addEventListener('visibilitychange', onVisible);
+        return () => {
+            alive = false;
+            window.clearTimeout(timer);
+            window.removeEventListener('online', tryAgain);
+            document.removeEventListener('visibilitychange', onVisible);
+        };
+    }, [authenticateServer, retries, serverId, unreachable]);
+
     const debouncedAuth = useMemo(
         () =>
             debounce((server: Server) => {

@@ -157,6 +157,11 @@ final class SourPhoneTests: XCTestCase {
         for label in ["Allow", "OK"] where springboard.buttons[label].exists {
             springboard.buttons[label].tap()
         }
+        // the app's own "Sign in again" sheet would be closed by its "Not now" below and hide the cause: these
+        // runs never expect it (the right password is typed), so it fails where it shows up
+        if any("Sign in again").exists || any("Your password changed").exists {
+            check(false, "the app didn't ask for the music server password again (its Sign in again sheet came up)")
+        }
         for label in ["Not Now", "Never for This Website", "Skip", "Dismiss"] where named(label).exists {
             tap(named(label))
             sleep(1)

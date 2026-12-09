@@ -9,6 +9,7 @@ import {
 import { isNativeApp } from '/@/renderer/features/sour/mobile/android';
 import {
     loadWebOffline,
+    lookUpCopy,
     playerCopy,
     useWebOfflineLoaded,
 } from '/@/renderer/features/sour/mobile/offline';
@@ -33,11 +34,16 @@ export function useSongUrl(
     // a saved copy, or a podcast episode (through Hermes Music). (0.17) A saved song whose copy isn't looked up
     // yet (just after a start) waits for it, instead of getting the music server's address and keeping it.
     const looked = useWebOfflineLoaded((s) => s.loaded);
-    const copy = playerCopy(song, looked);
+    const found = useWebOfflineLoaded((s) => s.found);
+    const copy = playerCopy(song, looked, found);
     const waiting = copy === null;
+    const songId = song?.id;
     useEffect(() => {
-        if (waiting) loadWebOffline().catch(() => undefined);
-    }, [waiting]);
+        if (!waiting || !songId) return;
+        // this song's copy first, then the rest of the list
+        lookUpCopy(songId).catch(() => undefined);
+        loadWebOffline().catch(() => undefined);
+    }, [songId, waiting]);
     const offline = copy ?? podcastStreamUrl(song);
     const prior = useRef(['', '']);
     const version = useSongVersions((s) => (song ? s.v[song.id] : undefined));
@@ -141,7 +147,10 @@ export const getSongUrl = async (
     startTime?: number,
 ) => {
     // (0.17) a saved song whose copy isn't looked up yet (just after a start): its copy, once it is
-    if (playerCopy(song, useWebOfflineLoaded.getState().loaded) === null) await loadWebOffline();
+    if (playerCopy(song, useWebOfflineLoaded.getState().loaded) === null) {
+        await lookUpCopy(song.id);
+        loadWebOffline().catch(() => undefined);
+    }
     const offline = playerCopy(song, true) ?? podcastStreamUrl(song);
     if (offline) return offline;
     // Sour Player 0.15: a version of the song (see versions.ts)

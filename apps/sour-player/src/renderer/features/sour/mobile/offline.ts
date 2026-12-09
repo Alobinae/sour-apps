@@ -49,8 +49,14 @@ const FAV = 'fav';
 // song has no address in the player: it waits for its copy instead of asking the music server (after a start
 // without the server, the song left in the player kept the server's address and asked a server that wasn't
 // there, though its copy was on the phone).
-export const useWebOfflineLoaded = create<{ loaded: boolean }>(() => ({ loaded: false }));
+// `found` counts the songs looked up on their own (lookUpCopy), so the player asks again.
+export const useWebOfflineLoaded = create<{ found: number; loaded: boolean }>(() => ({
+    found: 0,
+    loaded: false,
+}));
 let lookingUp: null | Promise<void> = null;
+// songs whose copy was looked up on their own (the one about to play doesn't wait for the whole list)
+const lookedUp = new Set<string>();
 
 // a song saved in browser storage whose copy isn't looked up yet (the first moments after a start)
 const copyPending = (id: string) =>
@@ -59,6 +65,7 @@ const copyPending = (id: string) =>
     !(isDesktop() && !webPlayer()) &&
     'caches' in window &&
     !webUrls.has(id) &&
+    !lookedUp.has(id) &&
     !!usePhoneStore.getState().offline[id];
 
 // The saved copy the player gives a song: its address, undefined when there is none, or null while a saved
@@ -67,10 +74,31 @@ const copyPending = (id: string) =>
 export const playerCopy = (
     song: null | QueueSong | undefined,
     looked: boolean,
+    // useWebOfflineLoaded's `found`: only so a hook's memo runs this again when a copy was found
+    found = 0,
 ): null | string | undefined => {
+    void found;
     const url = offlineUrl(song);
     if (url || looked || !song) return url;
     return copyPending(song.id) ? null : undefined;
+};
+
+// one song's copy, right away (the song about to play): a phone with hundreds of saved songs doesn't make
+// it wait until every copy was read. A copy that isn't there is left for loadWebOffline to take off the list.
+export const lookUpCopy = async (id: string): Promise<void> => {
+    if (!copyPending(id)) return;
+    try {
+        const hit = await (await caches.open(CACHE)).match(cacheKey(id));
+        if (hit && !webUrls.has(id)) {
+            const blob = await hit.blob();
+            if (!webUrls.has(id)) webUrls.set(id, URL.createObjectURL(blob));
+        }
+    } catch {
+        // can't read it now: the song streams as usual
+    } finally {
+        lookedUp.add(id);
+        useWebOfflineLoaded.setState((s) => ({ found: s.found + 1 }));
+    }
 };
 
 // (looks up each saved song once; asked again while it runs, it's the same look-up)
@@ -96,8 +124,10 @@ const lookUpWebOffline = async () => {
         if (webUrls.has(id)) continue;
         try {
             const hit = await cache.match(cacheKey(id));
-            if (hit) webUrls.set(id, URL.createObjectURL(await hit.blob()));
-            else missing.push(id);
+            if (hit) {
+                const blob = await hit.blob();
+                if (!webUrls.has(id)) webUrls.set(id, URL.createObjectURL(blob));
+            } else missing.push(id);
         } catch {
             // that one couldn't be read now: try again at the next start
         }

@@ -1403,6 +1403,14 @@ fn run_play_url(app: &AppHandle, job: PlayJob) {
                 return;
             }
             let _ = soap::seek(device, 0.0);
+            // a slow seek mustn't use up the next change's second: the Play is timed from when it goes out
+            {
+                let mut s = st();
+                if s.session != job.session {
+                    return;
+                }
+                s.last_play_command_at = now_ms();
+            }
             if let Err(e) = soap::play(device) {
                 log::info!("[DLNA] Play failed: {e}");
             }

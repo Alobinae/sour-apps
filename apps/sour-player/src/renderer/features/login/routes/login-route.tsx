@@ -237,6 +237,28 @@ const LoginRoute = () => {
                 username: data.username,
             };
 
+            // (0.17) the password is kept (src/renderer/auth/vault.ts) before the server becomes the current one:
+            // the login check that starts then signs in again quietly with it if anything is refused, instead
+            // of asking for the password a moment after it was typed. savePassword is what every quiet sign-in
+            // checks.
+            const keepPassword = Boolean(values.password) && canKeepPassword();
+            const keep = async () => {
+                if (!keepPassword) return;
+                updateServer(serverId, { savePassword: true });
+                // (never holds the sign-in up for long: a vault that doesn't answer counts as not kept)
+                const saved = await Promise.race([
+                    savePassword(serverId, values.password).catch(() => false),
+                    new Promise<false>((resolve) => setTimeout(() => resolve(false), 5000)),
+                ]);
+                if (!saved) {
+                    toast.error({
+                        message: t('form.addServer.error', {
+                            context: 'savePassword',
+                        }),
+                    });
+                }
+            };
+
             if (existingServer) {
                 const updates: Partial<ServerListItemWithCredential> = {
                     credential: data.credential,
@@ -251,6 +273,7 @@ const LoginRoute = () => {
                     updates.ndCredential = data.ndCredential;
                 }
                 updateServer(existingServer.id, updates);
+                await keep();
                 const updated = getServerById(existingServer.id);
                 if (updated) setCurrentServer(updated);
             } else {
@@ -258,7 +281,8 @@ const LoginRoute = () => {
                     serverItem.ndCredential = data.ndCredential;
                 }
                 addServer(serverItem);
-                setCurrentServer(serverItem);
+                await keep();
+                setCurrentServer(getServerById(serverId) ?? serverItem);
             }
 
             if (serverLock) {
@@ -272,20 +296,6 @@ const LoginRoute = () => {
             toast.success({
                 message: t('form.addServer.success'),
             });
-
-            // (0.17) kept in the vault (src/renderer/auth/vault.ts): the app signs in again by itself when the
-            // music server's token runs out. savePassword is what every quiet sign-in checks.
-            if (values.password && canKeepPassword()) {
-                updateServer(serverId, { savePassword: true });
-                const saved = await savePassword(serverId, values.password);
-                if (!saved) {
-                    toast.error({
-                        message: t('form.addServer.error', {
-                            context: 'savePassword',
-                        }),
-                    });
-                }
-            }
         } catch (err: any) {
             setIsLoading(false);
             return toast.error({ message: err?.message });
