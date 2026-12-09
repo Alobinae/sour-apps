@@ -103,6 +103,7 @@ export const toAccelerator = (hotkey: string): string =>
         .join('+');
 
 let bindingKeys: string[] = [];
+let mediaKeys: string[] = [];
 let mediaKeysOn = false;
 let quickRequestOn = false;
 // one at a time: registering and unregistering the same keys must not overlap
@@ -145,17 +146,28 @@ const wantMediaKeys = async () => {
 
 const applyMediaKeys = async (on: boolean) => {
     if (mediaKeysOn) {
-        await unregister(Object.keys(MEDIA_KEYS)).catch(() => undefined);
+        await unregister(mediaKeys).catch(() => undefined);
+        mediaKeys = [];
         mediaKeysOn = false;
     }
     if (!on || !(await wantMediaKeys())) {
         return;
     }
     for (const [key, channel] of Object.entries(MEDIA_KEYS)) {
-        await tryRegister(key, pressed(channel));
+        if (await tryRegister(key, pressed(channel))) {
+            mediaKeys.push(key);
+        }
     }
     mediaKeysOn = true;
 };
+
+// which global shortcuts this app holds now (the CI start-up check reports them)
+export const heldShortcuts = () =>
+    serial(async () => undefined).then(() => ({
+        bindings: [...bindingKeys],
+        media: [...mediaKeys],
+        quickRequest: quickRequestOn,
+    }));
 
 export const setMediaKeys = (on: boolean) => serial(() => applyMediaKeys(on));
 

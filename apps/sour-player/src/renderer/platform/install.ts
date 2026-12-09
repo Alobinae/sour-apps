@@ -7,7 +7,7 @@ import { desktopInfo } from './desktop-info';
 import { startUpdates } from './desktop-updates';
 import { startDragAreas } from './drag';
 import isDesktop from './is-desktop';
-import { setMediaKeys } from './shortcuts';
+import { heldShortcuts, setMediaKeys } from './shortcuts';
 import { tauriApi } from './tauri-api';
 import { sourVault } from './vault';
 
@@ -105,6 +105,15 @@ const startDeepLinks = () => {
     onOpenUrl((links) => links.forEach(openLink)).catch(() => undefined);
 };
 
+const dragAreaCount = () =>
+    Array.from(document.querySelectorAll('body *')).filter((el) => {
+        const own = getComputedStyle(el).getPropertyValue('--sour-drag').trim();
+        const parent = el.parentElement
+            ? getComputedStyle(el.parentElement).getPropertyValue('--sour-drag').trim()
+            : '';
+        return own === 'drag' && parent !== 'drag';
+    }).length;
+
 // CI (SOUR_SMOKE=1): once React has drawn the app, report what the page sees and let the app close
 const startSmokeCheck = () => {
     const errors: string[] = [];
@@ -120,15 +129,29 @@ const startSmokeCheck = () => {
         const barStyle = await api.localSettings.get('window_window_bar_style').catch(() => null);
         const lyrics = await invoke('settings_get', { property: 'lyrics' }).catch(() => null);
         await new Promise((resolve) => setTimeout(resolve, 3000));
+        // the http plugin and its allowed addresses, through the lyrics search (lrclib.net, NetEase)
+        const lyricsSearch = await Promise.race([
+            api.lyrics
+                .searchRemoteLyrics({ artist: 'Rick Astley', name: 'Never Gonna Give You Up' })
+                .then((found) =>
+                    Object.fromEntries(Object.entries(found).map(([k, v]) => [k, v.length])),
+                )
+                .catch((error) => `failed: ${String(error)}`),
+            new Promise((resolve) => setTimeout(() => resolve('no answer in 15 s'), 15000)),
+        ]);
         await invoke('smoke_ready', {
             report: {
                 apiParts: Object.keys(api).sort(),
                 desktopClass: document.documentElement.classList.contains('sour-desktop-app'),
+                // window drag areas the page has (the --sour-drag copies of -webkit-app-region)
+                dragAreas: dragAreaCount(),
                 errors: errors.slice(0, 10),
                 isDesktop: isDesktop(),
+                lyricsSearch,
                 lyricsSources: lyrics,
                 mountMs: Date.now() - started,
                 platform: info.platform,
+                shortcuts: await heldShortcuts(),
                 textSample: (document.body.innerText || '').slice(0, 200),
                 title: document.title,
                 url: location.href,

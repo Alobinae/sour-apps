@@ -3,11 +3,12 @@
 //! Windows shortcuts (desktop, Start menu, taskbar pins) and the Linux launcher icon. A port of sour-icon.ts.
 
 use base64::Engine;
+#[cfg(windows)]
+use std::path::Path;
 use std::{
     collections::hash_map::DefaultHasher,
     fs,
     hash::{Hash, Hasher},
-    path::Path,
 };
 use tauri::{image::Image, AppHandle, Manager};
 
