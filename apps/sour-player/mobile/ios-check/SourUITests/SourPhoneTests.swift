@@ -586,8 +586,12 @@ final class SourPhoneTests: XCTestCase {
         shot("update-line")
         if line.exists {
             lineLeavesTopFree(line)
-            if let x = lineCloseButton(line) { tap(x) }
-            check(gone(line, 10), "the line closes")
+            let x = lineCloseButton(line)
+            note("the line at \(line.frame), its Close at \(x.map { "\($0.frame)" } ?? "none")")
+            if let x { tap(x) }
+            let closed = gone(line, 10)
+            if !closed { tree("line-stays"); shot("line-stays") }
+            check(closed, "the line closes")
         }
 
         // started again: straight into the app, still signed in (log in once)
