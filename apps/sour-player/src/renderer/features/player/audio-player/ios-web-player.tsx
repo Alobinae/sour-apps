@@ -118,6 +118,8 @@ export function IosWebPlayer() {
     // has the address the element holds now made a sound yet? (a version that never did can't be read here; one
     // that already played and broke off is the network's doing)
     const heard = useRef(false);
+    // the queue item the element was last given (a new item can bring the same address)
+    const lastUid = useRef<string | undefined>(undefined);
 
     useEffect(() => {
         setPlayerElement(1, audio.current);
@@ -160,6 +162,15 @@ export function IosWebPlayer() {
         // the element took this song itself when the last one ended
         const taken = !!uid && started.current === uid;
         started.current = null;
+        const newItem = uid !== lastUid.current;
+        lastUid.current = uid;
+        if (!taken && newItem && !firstLoad.current && a.src === url && a.currentTime > 0.5) {
+            // (0.17) a new queue item with the song the element already holds (Play all on an album whose first
+            // song was the one loaded, paused half way): it starts at the beginning, not where the old one was.
+            // (Continue where you left off seeks afterwards)
+            ours.current = Date.now();
+            a.currentTime = 0;
+        }
         if (!taken && a.src !== url) {
             ours.current = Date.now();
             a.src = url;

@@ -531,6 +531,24 @@ export function WebPlayer() {
     const player1Url = useSongUrl(player1, num === 1, transcode);
     const player2Url = useSongUrl(player2, num === 2, transcode);
 
+    // (0.17) a new queue item with the song the playing slot already holds (Play on an album whose first song was
+    // the one loaded, paused half way): an unchanged address isn't loaded again, so the song carried on where the
+    // old one was. It starts at the beginning instead. Not at the app's start (that carries on where the last
+    // session stopped) and not when the other slot takes over (the next song, already at its start)
+    const activeSong = num === 1 ? player1 : player2;
+    const activeUrl = num === 1 ? player1Url : player2Url;
+    const lastActive = useRef<null | { num: number; uid: string; url: string }>(null);
+    useEffect(() => {
+        if (!activeSong || !activeUrl) return;
+        const was = lastActive.current;
+        lastActive.current = { num, uid: activeSong._uniqueId, url: activeUrl };
+        if (!was || was.num !== num || was.uid === activeSong._uniqueId || was.url !== activeUrl)
+            return;
+        const slot = num === 1 ? playerRef.current?.player1() : playerRef.current?.player2();
+        const element = slot?.ref?.getInternalPlayer() as HTMLMediaElement | undefined;
+        if (element && element.currentTime > 0.5) slot?.ref?.seekTo(0, 'seconds');
+    }, [activeSong, activeUrl, num]);
+
     const applyPendingSeekIfNeeded = useCallback(
         (reactPlayer: ReactPlayer, activeSlot: 1 | 2) => {
             if (pendingLocalSeekRef.current <= 0) return;
