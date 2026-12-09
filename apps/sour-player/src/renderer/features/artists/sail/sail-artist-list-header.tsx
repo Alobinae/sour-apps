@@ -110,13 +110,13 @@ const RolePill = () => {
     const server = useCurrentServer();
     const roles = useQuery(sharedQueries.roles({ query: {}, serverId: server.id }));
     const { setValue, value } = useSelectFilter(FILTER_KEYS.ARTIST.ROLE, '', ItemListKey.ARTIST);
-    if (!roles.data?.length) return null;
-    const options = [
-        { label: 'All roles', value: '' },
-        ...roles.data.map((role) =>
-            typeof role === 'string' ? { label: role, value: role } : role,
-        ),
-    ];
+    // the server's own "all artists" choice is left out: 'All roles' stands for it
+    const named = (roles.data ?? [])
+        .map((role) => (typeof role === 'string' ? { label: role, value: role } : role))
+        .filter((role) => role.value !== '');
+    // no roles on this server: no pill (unless a role from another server is still picked, so it can be cleared)
+    if (!roles.data || (!named.length && !value)) return null;
+    const options = [{ label: 'All roles', value: '' }, ...named];
     return (
         <SailMenuPill
             icon="user"

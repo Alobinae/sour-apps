@@ -1,6 +1,16 @@
-import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { QueryFunction, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { Fragment, KeyboardEvent, MouseEvent, Suspense, useEffect, useRef, useState } from 'react';
+import {
+    Fragment,
+    KeyboardEvent,
+    memo,
+    MouseEvent,
+    Suspense,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { queryKeys } from '/@/renderer/api/query-keys';
@@ -35,8 +45,9 @@ import { ItemListKey, ListDisplayType, Play } from '/@/shared/types/types';
 /*
  * (0.17) Library > Folders in the Sail look: where you are as a row of pills (All folders > Artist > Album),
  * the folders here as rows (a folder icon, the name, what's inside), and the songs of the folder under them
- * in the songs table. Same data, sorting, search, drag and drop and right-click menus as the old page
- * (folder-list-content.tsx); the old tree column isn't shown (the pills and rows take its place).
+ * in the songs table. Same data, sorting, search, drag and drop, picking several (Ctrl / Shift click) and
+ * right-click menus as the old page (folder-list-content.tsx); the old tree column isn't shown (the pills and
+ * rows take its place).
  */
 
 // the folder query, as the old page asks it (sorted and searched the same way)
@@ -246,21 +257,16 @@ const SailFolderBody = () => {
     return (
         <div className={styles.folderBody}>
             {folders.length > 0 && (
-                <div
-                    className={clsx(styles.folderList, {
-                        [styles.folderListWithSongs]: songs.length > 0,
-                    })}
-                >
-                    <div className={styles.folderGrid}>
-                        {folders.map((folder) => (
-                            <FolderRow
-                                folder={folder}
-                                key={folder.id}
-                                onOpen={() => navigateToFolder(folder.id, folder.name)}
-                            />
-                        ))}
-                    </div>
-                </div>
+                <FolderGrid
+                    folders={folders}
+                    // a new folder starts at the top with nothing picked
+                    key={currentFolderId}
+                    onOpen={(folder) => {
+                        hurry(folder.id);
+                        navigateToFolder(folder.id, folder.name);
+                    }}
+                    withSongs={songs.length > 0}
+                />
             )}
             {songs.length > 0 && (
                 <section className={styles.folderSongs}>
@@ -274,26 +280,254 @@ const SailFolderBody = () => {
     );
 };
 
+// ---------- the folders as rows: only the rows near the screen are drawn (a server's top folder can hold
+// thousands of artists), and only a few of their counts are asked for at a time ----------
+
+const ROW_H = 56; // .folder height
+const ROW_GAP = 8; // .folder-grid gap
+const STRIDE = ROW_H + ROW_GAP;
+const PAD_TOP = 4; // .folder-list padding
+const PAD_BOTTOM = 12;
+const OVERSCAN = 4; // rows drawn above and below the ones on screen
+
+const rowAtScroll = (scrollTop: number) => Math.max(0, Math.floor((scrollTop - PAD_TOP) / STRIDE));
+
+// Click opens a folder; Ctrl (or Cmd) click picks it, Shift click picks a run of them. Dragging or right-clicking
+// a picked folder takes all the picked ones. Arrow keys move between rows (with Shift they pick too), Ctrl+A
+// picks them all, Esc lets go.
+const FolderGrid = ({
+    folders,
+    onOpen,
+    withSongs,
+}: {
+    folders: Folder[];
+    onOpen: (folder: Folder) => void;
+    withSongs: boolean;
+}) => {
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const gridRef = useRef<HTMLDivElement>(null);
+    const focusLater = useRef<null | number>(null);
+    const [cols, setCols] = useState(1);
+    const [viewH, setViewH] = useState(0);
+    const [topRow, setTopRow] = useState(0);
+    const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
+    const [anchor, setAnchor] = useState<null | number>(null);
+
+    // how many columns the CSS gives the grid, and how tall the scrolling window is
+    useLayoutEffect(() => {
+        const scroller = scrollRef.current;
+        const grid = gridRef.current;
+        if (!scroller || !grid) return undefined;
+        const measure = () => {
+            const tracks = getComputedStyle(grid)
+                .gridTemplateColumns.split(' ')
+                .filter(Boolean).length;
+            setCols(Math.max(1, tracks));
+            setViewH(scroller.clientHeight);
+        };
+        measure();
+        window.addEventListener('resize', measure);
+        const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+        resize?.observe(scroller);
+        return () => {
+            window.removeEventListener('resize', measure);
+            resize?.disconnect();
+        };
+    }, []);
+
+    // a row asked for by the keyboard that wasn't drawn yet: focus it once it is
+    useEffect(() => {
+        const index = focusLater.current;
+        if (index === null) return;
+        const row = gridRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`);
+        if (row) {
+            focusLater.current = null;
+            row.focus();
+        }
+    });
+
+    const count = folders.length;
+    const rows = Math.ceil(count / cols);
+    const onScreen = viewH ? Math.ceil(viewH / STRIDE) + 1 : 12;
+    const top = Math.min(topRow, Math.max(0, rows - onScreen));
+    const first = Math.max(0, top - OVERSCAN);
+    const last = Math.min(rows, top + onScreen + OVERSCAN);
+    const shown = folders.slice(first * cols, last * cols);
+    const pickedFolders = picked.size ? folders.filter((folder) => picked.has(folder.id)) : [];
+
+    const pickRun = (from: number, to: number) => {
+        const [a, b] = from < to ? [from, to] : [to, from];
+        setPicked(new Set(folders.slice(a, b + 1).map((folder) => folder.id)));
+    };
+
+    const toggle = (index: number) => {
+        const id = folders[index].id;
+        const next = new Set(picked);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        setPicked(next);
+        setAnchor(index);
+    };
+
+    const pickOnly = (index: number) => {
+        setPicked(new Set([folders[index].id]));
+        setAnchor(index);
+    };
+
+    const onClick = (index: number, e: MouseEvent<HTMLDivElement>) => {
+        if (e.ctrlKey || e.metaKey) toggle(index);
+        else if (e.shiftKey) {
+            pickRun(anchor ?? index, index);
+            if (anchor === null) setAnchor(index);
+        } else onOpen(folders[index]);
+    };
+
+    const focusRow = (index: number) => {
+        const scroller = scrollRef.current;
+        if (!scroller) return;
+        const rowTop = PAD_TOP + Math.floor(index / cols) * STRIDE;
+        if (rowTop - PAD_TOP < scroller.scrollTop) scroller.scrollTop = rowTop - PAD_TOP;
+        else if (rowTop + ROW_H + PAD_BOTTOM > scroller.scrollTop + scroller.clientHeight) {
+            scroller.scrollTop = rowTop + ROW_H + PAD_BOTTOM - scroller.clientHeight;
+        }
+        const row = gridRef.current?.querySelector<HTMLElement>(`[data-index="${index}"]`);
+        if (row) {
+            row.focus();
+            return;
+        }
+        focusLater.current = index;
+        setTopRow(rowAtScroll(scroller.scrollTop));
+    };
+
+    const onKeyDown = (index: number, e: KeyboardEvent<HTMLDivElement>) => {
+        if (e.target !== e.currentTarget) return;
+        const mod = e.ctrlKey || e.metaKey;
+        if (e.key === ' ' && mod) {
+            e.preventDefault();
+            toggle(index);
+            return;
+        }
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onOpen(folders[index]);
+            return;
+        }
+        if (e.key === 'Escape' && picked.size) {
+            e.preventDefault();
+            setPicked(new Set());
+            setAnchor(null);
+            return;
+        }
+        if (mod && e.key.toLowerCase() === 'a') {
+            e.preventDefault();
+            setPicked(new Set(folders.map((folder) => folder.id)));
+            return;
+        }
+        const row = Math.floor(index / cols);
+        let next: number | undefined;
+        if (e.key === 'ArrowLeft') next = Math.max(0, index - 1);
+        else if (e.key === 'ArrowRight') next = Math.min(count - 1, index + 1);
+        else if (e.key === 'ArrowUp') next = index - cols >= 0 ? index - cols : index;
+        else if (e.key === 'ArrowDown') {
+            next =
+                index + cols < count
+                    ? index + cols
+                    : Math.floor((count - 1) / cols) > row
+                      ? count - 1
+                      : index;
+        } else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = count - 1;
+        if (next === undefined) return;
+        e.preventDefault();
+        if (e.shiftKey) {
+            pickRun(anchor ?? index, next);
+            if (anchor === null) setAnchor(index);
+        }
+        focusRow(next);
+    };
+
+    return (
+        <div
+            className={clsx(styles.folderList, { [styles.folderListWithSongs]: withSongs })}
+            onScroll={(e) => setTopRow(rowAtScroll(e.currentTarget.scrollTop))}
+            ref={scrollRef}
+        >
+            <div style={{ height: rows * STRIDE - (rows ? ROW_GAP : 0) }}>
+                <div
+                    aria-label="Folders"
+                    aria-multiselectable
+                    className={styles.folderGrid}
+                    ref={gridRef}
+                    role="listbox"
+                    style={{ transform: `translateY(${first * STRIDE}px)` }}
+                >
+                    {shown.map((folder, i) => {
+                        const index = first * cols + i;
+                        const on = picked.has(folder.id);
+                        return (
+                            <FolderRow
+                                folder={folder}
+                                group={on ? pickedFolders : undefined}
+                                index={index}
+                                key={folder.id}
+                                onClick={onClick}
+                                onKeyDown={onKeyDown}
+                                onPickOnly={pickOnly}
+                                picked={on}
+                                total={count}
+                            />
+                        );
+                    })}
+                </div>
+            </div>
+        </div>
+    );
+};
+
 // one folder: click to open it, the play button plays everything in it, right-click for the menu, drag it
-// onto a playlist or the queue. What's inside shows once the row has been on screen for a moment.
-const FolderRow = ({ folder, onOpen }: { folder: Folder; onOpen: () => void }) => {
+// onto a playlist or the queue (with the other picked folders, if it is picked). What's inside shows once the
+// row has been on screen for a moment. (memo: scrolling the list doesn't redraw the rows already there)
+const FolderRow = memo(function FolderRow({
+    folder,
+    group,
+    index,
+    onClick,
+    onKeyDown,
+    onPickOnly,
+    picked,
+    total,
+}: {
+    folder: Folder;
+    group?: Folder[];
+    index: number;
+    onClick: (index: number, e: MouseEvent<HTMLDivElement>) => void;
+    onKeyDown: (index: number, e: KeyboardEvent<HTMLDivElement>) => void;
+    onPickOnly: (index: number) => void;
+    picked: boolean;
+    total: number;
+}) {
     const serverId = useCurrentServerId();
     const player = usePlayer();
     const options = useFolderOptions();
     const { ref: seenRef, seen } = useSeen();
-    const known = folder.children;
+    // Never trust the contents a folder came with in its parent's listing: Subsonic and Navidrome list every
+    // folder with empty placeholder contents, which read as "Empty". Ask for the folder itself.
+    const base = options(folder.id);
+    const fetchFolder = base.queryFn as QueryFunction<Folder>;
     const inside = useQuery({
-        ...options(folder.id),
-        enabled: seen && !known,
+        ...base,
+        enabled: seen,
+        queryFn: (context) => countInTurn(folder.id, context.signal, () => fetchFolder(context)),
         retry: false,
         staleTime: 1000 * 60 * 5,
     });
-    const children = known ?? inside.data?.children;
+    const children = inside.data?.children;
+    const items = group?.length ? group : [folder];
 
     const { isDragging, ref: dragRef } = useDragDrop<HTMLDivElement>({
         drag: {
-            getId: () => [folder.id],
-            getItem: () => [folder],
+            getId: () => items.map((item) => item.id),
+            getItem: () => items,
             itemType: LibraryItem.FOLDER,
             operation: [DragOperation.ADD],
             target: DragTarget.FOLDER,
@@ -305,25 +539,29 @@ const FolderRow = ({ folder, onOpen }: { folder: Folder; onOpen: () => void }) =
     const openMenu = (e: MouseEvent<HTMLDivElement>) => {
         e.preventDefault();
         e.stopPropagation();
+        // a folder that isn't picked: the menu is for it alone
+        if (!picked) onPickOnly(index);
         ContextMenuController.call({
-            cmd: { items: [folder], type: LibraryItem.FOLDER },
+            cmd: { items: picked ? items : [folder], type: LibraryItem.FOLDER },
             event: e,
         });
     };
 
     return (
         <div
-            className={clsx(styles.folder, { [styles.folderDragging]: isDragging })}
-            onClick={onOpen}
+            aria-posinset={index + 1}
+            aria-selected={picked}
+            aria-setsize={total}
+            className={clsx(styles.folder, {
+                [styles.folderDragging]: isDragging,
+                [styles.folderPicked]: picked,
+            })}
+            data-index={index}
+            onClick={(e) => onClick(index, e)}
             onContextMenu={openMenu}
-            onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
-                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
-                    e.preventDefault();
-                    onOpen();
-                }
-            }}
+            onKeyDown={(e) => onKeyDown(index, e)}
             ref={ref}
-            role="button"
+            role="option"
             tabIndex={0}
             title={folder.name}
         >
@@ -355,6 +593,65 @@ const FolderRow = ({ folder, onOpen }: { folder: Folder; onOpen: () => void }) =
             </button>
         </div>
     );
+});
+
+// ---------- what's inside each row: at most a few folders asked for at once ----------
+
+const COUNTS_AT_ONCE = 4;
+let counting = 0;
+const waiting: { go: () => void; id: string }[] = [];
+
+// a count finished: its turn passes straight to the next one waiting
+const nextTurn = () => {
+    const next = waiting.shift();
+    if (next) next.go();
+    else counting -= 1;
+};
+
+// wait for a turn; a row that leaves the screen (its query is cancelled) drops out of the line
+const takeTurn = (id: string, signal: AbortSignal) =>
+    new Promise<void>((resolve, reject) => {
+        if (signal.aborted) {
+            reject(signal.reason ?? new Error('Cancelled'));
+            return;
+        }
+        if (counting < COUNTS_AT_ONCE) {
+            counting += 1;
+            resolve();
+            return;
+        }
+        const entry = {
+            go: () => {
+                signal.removeEventListener('abort', leave);
+                resolve();
+            },
+            id,
+        };
+        const leave = () => {
+            const at = waiting.indexOf(entry);
+            if (at >= 0) waiting.splice(at, 1);
+            reject(signal.reason ?? new Error('Cancelled'));
+        };
+        waiting.push(entry);
+        signal.addEventListener('abort', leave, { once: true });
+    });
+
+const countInTurn = async <T,>(id: string, signal: AbortSignal, task: () => Promise<T> | T) => {
+    await takeTurn(id, signal);
+    try {
+        return await task();
+    } finally {
+        nextTurn();
+    }
+};
+
+// opening a folder whose count is still waiting in line: ask for it now (the open folder uses the same answer)
+const hurry = (id: string) => {
+    const at = waiting.findIndex((entry) => entry.id === id);
+    if (at < 0) return;
+    const [entry] = waiting.splice(at, 1);
+    counting += 1;
+    entry.go();
 };
 
 // ---------- "has this row been on screen for a moment?" (one shared watcher for all the rows) ----------

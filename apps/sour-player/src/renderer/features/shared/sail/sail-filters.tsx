@@ -13,6 +13,7 @@ import { SaveAsCollectionButton } from '/@/renderer/features/shared/components/s
 import { FILTER_KEYS } from '/@/renderer/features/shared/utils';
 import { useSongListFilters } from '/@/renderer/features/songs/hooks/use-song-list-filters';
 import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
+import { useAppStoreActions, useSidebarRightExpanded } from '/@/renderer/store';
 import { Icon } from '/@/shared/components/icon/icon';
 import { LibraryItem } from '/@/shared/types/domain-types';
 import { ItemListKey } from '/@/shared/types/types';
@@ -56,13 +57,22 @@ const useFiltersOn = (itemType: FilterItem) => {
 export const SailFilters = ({ itemType }: { itemType: FilterItem }) => {
     const [open, setOpen] = useState(false);
     const on = useFiltersOn(itemType);
+    // the queue opens in the same spot: opening it closes the filters, and opening the filters closes it
+    const queueOpen = useSidebarRightExpanded();
+    const { setSideBar } = useAppStoreActions();
+    useEffect(() => {
+        if (queueOpen) setOpen(false);
+    }, [queueOpen]);
     return (
         <>
             <button
                 aria-expanded={open}
                 aria-pressed={on}
                 className={clsx(styles.tool, { [styles.toolOn]: on || open })}
-                onClick={() => setOpen((was) => !was)}
+                onClick={() => {
+                    if (!open && queueOpen) setSideBar({ rightExpanded: false });
+                    setOpen(!open);
+                }}
                 title={on ? 'Filters (some are on)' : 'Filters'}
                 type="button"
             >
