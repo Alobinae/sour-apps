@@ -1,0 +1,135 @@
+/* The Sail tokens (docs/sail.md) under short local names, with the theme behind each one, so the Sail Home and
+   Favorites pages look right whether or not the Sail shell has defined them yet. Skins and Customize colors
+   still apply: everything comes from the theme variables. */
+.tokens {
+    --s-bg: var(--sail-bg, var(--theme-colors-background));
+    --s-fg: var(--sail-fg, var(--theme-colors-foreground));
+    --s-muted: var(--sail-muted, var(--theme-colors-foreground-muted));
+    --s-accent: var(--sail-accent, var(--theme-colors-primary-filled, var(--theme-colors-primary)));
+    --s-on-accent: var(--sail-on-accent, var(--theme-colors-primary-contrast, #fff));
+    --s-surface: var(
+        --sail-surface,
+        color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent)
+    );
+    --s-surface-2: var(
+        --sail-surface-2,
+        color-mix(in srgb, var(--theme-colors-foreground) 10%, transparent)
+    );
+    --s-line: var(--sail-line, color-mix(in srgb, var(--theme-colors-foreground) 12%, transparent));
+    --s-glass: var(
+        --sail-glass,
+        color-mix(in srgb, var(--theme-colors-background) 72%, transparent)
+    );
+    --s-r-s: var(--sail-r-s, 10px);
+    --s-r-m: var(--sail-r-m, 16px);
+    --s-r-l: var(--sail-r-l, 24px);
+    --s-shadow: var(--sail-shadow, 0 12px 40px rgb(0 0 0 / 35%));
+    --s-ease: var(--sail-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+
+    color: var(--s-fg);
+}
+
+/* the page frame: centered content, room under the mast and above the floating deck */
+.page {
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+    width: 100%;
+    max-width: 1440px;
+    padding: 32px 40px calc(76px + 32px);
+    margin: 0 auto;
+}
+
+@media (width <= 700px) {
+    .page {
+        gap: 28px;
+        padding: 8px 16px 32px;
+    }
+}
+
+/* buttons: pill shaped; primary = accent, secondary = surface-2 */
+.pill {
+    display: inline-flex;
+    flex: none;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--s-fg);
+    white-space: nowrap;
+    cursor: pointer;
+    background: var(--s-surface-2);
+    border: 0;
+    border-radius: 999px;
+    transition: background-color 180ms var(--s-ease);
+}
+
+.pill:hover {
+    background: color-mix(in srgb, var(--s-fg) 16%, transparent);
+}
+
+.pill:focus-visible,
+.icon-button:focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: 2px;
+}
+
+.primary {
+    height: 40px;
+    padding: 0 20px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--s-on-accent);
+    background: var(--s-accent);
+}
+
+.primary:hover {
+    background: color-mix(in srgb, var(--s-accent) 86%, white);
+}
+
+.icon-button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--s-fg);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    transition: background-color 180ms var(--s-ease);
+}
+
+.icon-button:hover {
+    background: var(--s-surface-2);
+}
+
+/* a section: title 22px / 800 and a "See all" pill on the right */
+.section-head {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 32px;
+    margin-bottom: 16px;
+}
+
+.section-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+}
+
+.section-note {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--s-muted);
+}

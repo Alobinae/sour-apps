@@ -8,6 +8,8 @@ import { YourMostPlayed } from '/@/renderer/features/hermes-plays/components/you
 import { AlbumInfiniteFeatureCarousel } from '/@/renderer/features/home/components/album-infinite-feature-carousel';
 import { AlbumInfiniteSingleFeatureCarousel } from '/@/renderer/features/home/components/album-infinite-single-feature-carousel';
 import { PlaylistInfiniteCarousel } from '/@/renderer/features/home/components/playlist-infinite-carousel';
+import { SailHome } from '/@/renderer/features/home/sail/sail-home';
+import { useIsSail } from '/@/renderer/features/home/sail/use-sail';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { LibraryContainer } from '/@/renderer/features/shared/components/library-container';
 import { LibraryHeaderBar } from '/@/renderer/features/shared/components/library-header-bar';
@@ -202,10 +204,12 @@ const HomeRoute = () => {
 };
 
 const HomeRouteWithBoundary = () => {
+    // 0.17: the Sail look has its own Home
+    const sail = useIsSail();
     return (
         <PageErrorBoundary>
             <Suspense fallback={<Spinner container />}>
-                <HomeRoute />
+                {sail ? <SailHome /> : <HomeRoute />}
             </Suspense>
         </PageErrorBoundary>
     );
