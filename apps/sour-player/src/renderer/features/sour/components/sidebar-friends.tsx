@@ -119,6 +119,7 @@ export const SidebarSour = () => {
             </Accordion.Control>
             <Accordion.Panel>
                 {row('partyPopper', 'Sour Hub', () => navigate(AppRoute.SOUR_HUB))}
+                {row('gift', 'Shop', () => navigate(AppRoute.SOUR_SHOP))}
                 {row('grid', 'Sour Library', () => navigate(AppRoute.SOUR_LIBRARY))}
                 {row('sparkles', 'Sour Stage', () => toggleStage(true))}
                 {row('palette', 'Sour Studio', () => window.setTimeout(openSourStudio, 320))}

@@ -12,7 +12,6 @@ import {
     ProfileName,
     SongCover,
 } from '/@/renderer/features/sour/components/profile-bits';
-import { ProfileEditor } from '/@/renderer/features/sour/components/profile-editor';
 import { NowPlayingRing } from '/@/renderer/features/sour/components/profile-extras';
 import { ProfileView } from '/@/renderer/features/sour/components/profile-view';
 import {
@@ -21,6 +20,7 @@ import {
     openRecap,
     openYearInReview,
 } from '/@/renderer/features/sour/components/social';
+import { ProfileEditor } from '/@/renderer/features/sour/edit-profile/edit-profile';
 import {
     useMyProfile,
     useSourProfiles,
@@ -35,10 +35,18 @@ import { Text } from '/@/shared/components/text/text';
 export { ProfileAvatar, SongCover };
 
 // a profile that switches between viewing and editing (editing only for your own)
-const ProfileScreen = ({ id, onBack }: { id: string; onBack?: () => void }) => {
+const ProfileScreen = ({
+    edit = false,
+    id,
+    onBack,
+}: {
+    edit?: boolean;
+    id: string;
+    onBack?: () => void;
+}) => {
     const profiles = useSourProfiles().data ?? [];
     const own = useMyProfile().data;
-    const [editing, setEditing] = useState(false);
+    const [editing, setEditing] = useState(edit);
     const listed = profiles.find((p) => p.id === id);
     // your own profile comes with everything, even when it is private to others (so editing it
     // never starts from the hidden version)
@@ -213,3 +221,11 @@ export const openPeople = () =>
 // Opens one person's profile (from Group Play, the sidebar, search...).
 export const openProfile = (profile: Pick<SourProfile, 'id' | 'name'>) =>
     openModal({ children: <ProfileScreen id={profile.id} />, size: 'xl', title: profile.name });
+
+// Opens your own profile straight in Edit profile (the Shop's "Edit profile")
+export const openProfileEditor = (profile: Pick<SourProfile, 'id' | 'name'>) =>
+    openModal({
+        children: <ProfileScreen edit id={profile.id} />,
+        size: 'xl',
+        title: profile.name,
+    });

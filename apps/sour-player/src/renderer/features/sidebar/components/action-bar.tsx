@@ -84,7 +84,7 @@ const NavigateButtons = () => {
                 <Button
                     onClick={() => navigate(AppRoute.SOUR_HUB)}
                     p="0"
-                    title="Sour Hub (friends, shop, duels)"
+                    title="Sour Hub (friends, games, duels)"
                 >
                     <Icon icon="group" size="lg" />
                 </Button>

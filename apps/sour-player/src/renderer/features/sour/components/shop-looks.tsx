@@ -5,7 +5,8 @@ import styles from './shop-looks.module.css';
 
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 
-// How the Sour Shop's items look. Hermes Music keeps who owns and wears what; this draws them.
+// How the looks are drawn (sold in the Sour Shop up to 0.16, free in Edit profile since 0.17).
+// Hermes Music keeps who wears what; this draws them.
 
 // ---------- avatar decorations ----------
 const EMOJI: Record<
@@ -76,6 +77,24 @@ export const ShopDecoration = ({ kind, size }: { kind?: null | string; size: num
                     opacity="0.9"
                 />
                 <path d="M7 14 L9.5 5 L13 13 Z M27 13 L30.5 5 L33 14 Z" fill="#f7a8c4" />
+            </svg>
+        );
+    }
+    // (0.17) the group crown (the old group fund's look, everyone's now): it had no drawing, so it showed nothing
+    if (kind === 'group-crown') {
+        return (
+            <svg
+                aria-hidden
+                className={styles.deco}
+                style={{ left: '50%', top: -s * 0.62, transform: 'translateX(-50%)' }}
+                viewBox="0 0 40 26"
+                width={s * 1.1}
+            >
+                <path d="M3 24 L5 7 L13 15 L20 3 L27 15 L35 7 L37 24 Z" fill="#f4d03f" />
+                <rect fill="#d9a21b" height="4" rx="1.5" width="34" x="3" y="21" />
+                <circle cx="20" cy="15" fill="#9be15d" r="3" />
+                <circle cx="11" cy="18" fill="#9be15d" r="2" />
+                <circle cx="29" cy="18" fill="#9be15d" r="2" />
             </svg>
         );
     }

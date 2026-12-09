@@ -149,12 +149,16 @@ export interface SourProfile {
         nameStyle?: string;
         sidebar?: string;
     };
+    // (0.17, Hermes Music 3.18+) every look is free (an older Hermes Music sells them)
+    looksFree?: boolean;
     name: string;
     nicknames: Nickname[];
     // where they're listening (Hermes Music 3.5.1+)
     on?: 'computer' | 'phone' | 'tv';
     online: boolean;
     owned?: string[];
+    // (0.17) the Game Styles they have (your own profile)
+    ownedStyles?: string[];
     partyHat?: boolean;
     perks?: string[];
     playing: boolean;
@@ -169,10 +173,15 @@ export interface SourProfile {
     riders?: { id: string; name: string }[];
     // Hermes Music's clock when it answered
     serverNow?: number;
+    // (0.17) 2: Hermes Music has free looks and sells Game Styles
+    shopVersion?: number;
     shopWish?: string[];
     speed?: number;
     stats?: ProfileStats;
     status: string;
+    // (0.17) the Game Style they use, and the ones they have (shown on their profile)
+    style?: null | string;
+    styles?: string[];
     // at a Sour Player TV party: nobody can join or listen along
     // code and hosting: only on your own profile
     tv?: null | { code?: string; event: string; host: string; hosting?: boolean };
@@ -377,12 +386,13 @@ export const sourApi = {
             profile: me.id,
             remove: String(artist),
         }),
+    // looks and style (Hermes Music 3.18+): the looks to change ({ slot: id or null }) and the Game Style
     update: (
         base: string,
         me: Me,
         changes: Partial<
             Pick<SourProfile, 'away' | 'bio' | 'color' | 'custom' | 'favorites' | 'name' | 'status'>
-        >,
+        > & { looks?: Record<string, null | string>; style?: null | string },
     ) => call<SourProfile>(`${base}/api/profiles/${me.id}`, { as: me.as, key: me.key, ...changes }),
     wall: (
         base: string,
