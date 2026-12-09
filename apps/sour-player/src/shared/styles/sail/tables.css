@@ -21,6 +21,7 @@
 html.sour-sail:not(.sour-phone, .sour-ios)
     .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row {
     --sail-row-cover: 40px;
+    --skeleton-border-radius: var(--sail-r-pill);
 }
 
 html.sour-sail:not(.sour-phone, .sour-ios)
@@ -232,6 +233,8 @@ html.sour-sail:not(.sour-phone, .sour-ios)
 html.sour-sail:not(.sour-phone, .sour-ios)
     .fs-item-table-list-column-module-data-row
     :is(.fs-title-combined-column-module-image-container, .fs-image-column-module-image-container) {
+    --skeleton-border-radius: 8px;
+
     flex: none;
     width: var(--sail-row-cover);
     height: var(--sail-row-cover);
