@@ -154,3 +154,14 @@ img.size-5xl {
         opacity: 0.5;
     }
 }
+
+/* Sour pixel icons: a white PNG used as a mask, painted in the current text color */
+.pixel {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.125em;
+    background-color: currentcolor;
+    mask: var(--pixel-icon) center / contain no-repeat;
+}
