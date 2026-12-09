@@ -1,0 +1,635 @@
+/*
+ * (0.17) The Sail library list pages (Albums, Artists, Songs, Playlists, Folders): a page title with a count
+ * and Play / Shuffle, one row of pills (sort, view, search, filters), and the list under them. The list
+ * scrolls by itself between the title and the floating player. Colours, radii and motion: the --s-* names
+ * from home/sail/sail-tokens.module.css.
+ */
+
+/* ---------- the page frame ---------- */
+.frame {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+.head {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    max-width: var(--sail-page-max, 1440px);
+    padding: 28px 40px 18px;
+    margin: 0 auto;
+}
+
+/* the list: as wide as the page; grid cards bring 12px of their own on each side (so their edges line up
+   with the title), lists and tables get the page's 40px */
+.body {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    max-width: var(--sail-page-max, 1440px);
+    min-height: 0;
+    padding: 0 40px 6px;
+    margin: 0 auto;
+}
+
+.body[data-display='grid'] {
+    padding-inline: 28px;
+}
+
+.body > * {
+    flex: 1;
+    min-height: 0;
+}
+
+/* short windows (down to 640px tall): a smaller title so the list keeps its room */
+@media (height < 760px) {
+    .head {
+        gap: 12px;
+        padding-top: 18px;
+        padding-bottom: 14px;
+    }
+
+    .title {
+        font-size: 28px;
+    }
+}
+
+/* ---------- the title row ---------- */
+.top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+}
+
+.heading {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    align-items: baseline;
+    min-width: 0;
+}
+
+.title {
+    max-width: 100%;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 34px;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+}
+
+.note {
+    font-size: 14px;
+    color: var(--s-muted);
+    white-space: nowrap;
+}
+
+.actions {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+/* Play / Shuffle: a matched pair of 40px pills, and a round "more" */
+.actions .big {
+    height: 40px;
+    padding: 0 18px;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.actions .round-big {
+    width: 40px;
+    height: 40px;
+}
+
+.actions button:disabled,
+.tool:disabled,
+.round:disabled {
+    cursor: default;
+    opacity: 0.55;
+}
+
+/* Albums / Tools */
+.tabs {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+    padding: 3px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: 999px;
+}
+
+/* ---------- the row of pills ---------- */
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+}
+
+.toolbar-end {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-left: auto;
+}
+
+.tool {
+    display: inline-flex;
+    flex: none;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    max-width: 260px;
+    height: 36px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--s-fg);
+    white-space: nowrap;
+    cursor: pointer;
+    background: var(--s-surface-2);
+    border: 0;
+    border-radius: 999px;
+    transition:
+        background-color 160ms var(--s-ease),
+        color 160ms var(--s-ease);
+}
+
+.tool:hover {
+    background: color-mix(in srgb, var(--s-fg) 16%, transparent);
+}
+
+.tool:focus-visible,
+.round:focus-visible,
+.segment:focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: 2px;
+}
+
+.tool-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tool-muted {
+    font-weight: 500;
+    color: var(--s-muted);
+}
+
+.chevron {
+    flex: none;
+    margin-right: -4px;
+    color: var(--s-muted);
+}
+
+/* a pill whose filter is in use */
+.tool-on {
+    color: var(--s-accent);
+    background: color-mix(in srgb, var(--s-accent) 16%, transparent);
+}
+
+.tool-on:hover {
+    background: color-mix(in srgb, var(--s-accent) 24%, transparent);
+}
+
+.round {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--s-fg);
+    cursor: pointer;
+    background: var(--s-surface-2);
+    border: 0;
+    border-radius: 50%;
+    transition: background-color 160ms var(--s-ease);
+}
+
+.round:hover {
+    background: color-mix(in srgb, var(--s-fg) 16%, transparent);
+}
+
+/* grid / list (/ details): a segmented pill */
+.segmented {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+    align-items: center;
+    height: 36px;
+    padding: 3px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: 999px;
+}
+
+.segment {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    height: 28px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--s-muted);
+    white-space: nowrap;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    transition:
+        background-color 160ms var(--s-ease),
+        color 160ms var(--s-ease);
+}
+
+.tabs .segment {
+    height: 30px;
+    padding: 0 14px;
+}
+
+.segment:hover {
+    color: var(--s-fg);
+}
+
+.segment-on,
+.segment-on:hover {
+    color: var(--s-on-accent);
+    background: var(--s-accent);
+}
+
+/* search: a pill with the box inside */
+.search {
+    display: inline-flex;
+    flex: 0 1 auto;
+    gap: 8px;
+    align-items: center;
+    width: clamp(200px, 20vw, 340px);
+    min-width: 160px;
+    height: 36px;
+    padding: 0 6px 0 12px;
+    color: var(--s-muted);
+    cursor: text;
+    background: var(--s-surface-2);
+    border: 1px solid transparent;
+    border-radius: 999px;
+    transition:
+        border-color 160ms var(--s-ease),
+        box-shadow 160ms var(--s-ease);
+}
+
+.search:focus-within {
+    border-color: var(--s-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--s-accent) 22%, transparent);
+}
+
+.search input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    font: inherit;
+    font-size: 13px;
+    color: var(--s-fg);
+    outline: 0;
+    background: transparent;
+    border: 0;
+}
+
+.search input::placeholder {
+    color: var(--s-muted);
+}
+
+.clear {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    color: var(--s-muted);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+}
+
+.clear:hover {
+    color: var(--s-fg);
+    background: var(--s-surface-2);
+}
+
+/* ---------- Filters: a drawer on the right, between the top bar and the player ---------- */
+.drawer {
+    position: absolute;
+    top: calc(var(--sail-mast-h, 56px) + 2px);
+    right: 12px;
+    bottom: calc(var(--sail-deck-space, 104px) - 4px);
+    z-index: 125;
+    display: flex;
+    flex-direction: column;
+    width: min(400px, calc(100% - 24px));
+    overflow: hidden;
+    color: var(--s-fg);
+    background: var(--sail-pop, var(--s-glass));
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+    box-shadow: var(--s-shadow);
+    backdrop-filter: blur(26px) saturate(1.4);
+}
+
+.drawer-head {
+    display: flex;
+    flex: none;
+    gap: 10px;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 18px 14px 10px 20px;
+}
+
+.drawer-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.drawer-title {
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+}
+
+.drawer-sub {
+    font-size: 12px;
+    color: var(--s-muted);
+}
+
+.drawer-buttons {
+    display: flex;
+    flex: none;
+    gap: 6px;
+    align-items: center;
+}
+
+.small {
+    height: 32px;
+    padding: 0 12px;
+}
+
+.close {
+    width: 32px;
+    height: 32px;
+    color: var(--s-muted);
+    background: transparent;
+}
+
+.close:hover {
+    color: var(--s-fg);
+}
+
+.drawer-body {
+    flex: 1;
+    min-height: 0;
+    padding: 0 6px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+}
+
+.drawer-foot {
+    flex: none;
+    padding: 12px 16px 16px;
+    border-top: 1px solid var(--s-line);
+}
+
+/* ---------- Folders ---------- */
+
+/* where you are: Home > Artist > Album, as pills (the row scrolls sideways when it's long) */
+.crumbs {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+    align-items: center;
+    min-width: 0;
+    padding: 2px;
+    margin: -2px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+}
+
+.crumbs::-webkit-scrollbar {
+    display: none;
+}
+
+.crumb {
+    flex: none;
+    max-width: 260px;
+}
+
+.crumb-here,
+.crumb-here:hover {
+    color: var(--s-accent);
+    cursor: default;
+    background: color-mix(in srgb, var(--s-accent) 16%, transparent);
+}
+
+.crumb-gap {
+    flex: none;
+    color: var(--s-muted);
+}
+
+/* the folders and the songs of the folder you are in */
+.folder-body {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-height: 0;
+}
+
+.folder-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 4px 4px 12px;
+    margin: -4px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+}
+
+/* with songs under them, the folders take at most a bit under half the room */
+.folder-list-with-songs {
+    flex: 0 1 auto;
+    max-height: 42%;
+}
+
+.folder-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(clamp(260px, 17vw, 380px), 1fr));
+    gap: 8px;
+}
+
+.folder {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+    height: 56px;
+    padding: 0 8px;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: var(--s-r-m);
+    transition: background-color 160ms var(--s-ease);
+}
+
+.folder:hover {
+    background: var(--s-surface);
+}
+
+.folder:focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: 1px;
+}
+
+.folder-dragging {
+    opacity: 0.5;
+}
+
+.folder-icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    color: var(--s-accent);
+    background: color-mix(in srgb, var(--s-accent) 14%, transparent);
+    border-radius: 12px;
+}
+
+.folder-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.folder-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.folder-count {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    color: var(--s-muted);
+    white-space: nowrap;
+}
+
+.folder-play {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    color: var(--s-on-accent);
+    cursor: pointer;
+    background: var(--s-accent);
+    border: 0;
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity 160ms var(--s-ease);
+}
+
+.folder:hover .folder-play,
+.folder:focus-within .folder-play {
+    opacity: 1;
+}
+
+.folder-play:focus-visible {
+    outline: 2px solid var(--s-fg);
+    outline-offset: 2px;
+}
+
+.folder-songs {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 220px;
+}
+
+.folder-table {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.folder-table > * {
+    flex: 1;
+    min-height: 0;
+}
+
+.section-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--s-muted);
+}
+
+.empty {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+    padding: 56px 24px;
+    color: var(--s-muted);
+    text-align: center;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.empty-title {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--s-fg);
+}
+
+/* touch screens have no hover: the folder play button stays */
+@media (hover: none) {
+    .folder-play {
+        opacity: 1;
+    }
+}

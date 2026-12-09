@@ -976,3 +976,10 @@ const FILTERS: Partial<Record<LibraryItem, any>> = {
     [LibraryItem.RADIO_STATION]: RADIO_LIST_FILTERS,
     [LibraryItem.SONG]: SONG_LIST_FILTERS,
 };
+
+// (0.17) the sorts a list offers on this server (the Sail sort pill shows the picked one's name)
+export const getListSortOptions = (
+    itemType: LibraryItem,
+    serverType: ServerType,
+): Array<{ defaultOrder: SortOrder; name: string; value: string }> =>
+    FILTERS[itemType]?.[serverType] ?? [];
