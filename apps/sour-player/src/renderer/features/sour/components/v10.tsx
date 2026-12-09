@@ -4,15 +4,14 @@ import styles from './v10.module.css';
 
 import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import { ShopDecoration } from '/@/renderer/features/sour/components/shop-looks';
-import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
+import { useUi } from '/@/renderer/features/sour/store/sour.store';
 import { useFastAverageColor } from '/@/renderer/hooks';
 import { usePlayerSong } from '/@/renderer/store';
-import { toast } from '/@/shared/components/toast/toast';
 import { LibraryItem } from '/@/shared/types/domain-types';
 
 // ---------- the v0.10 look: the whole app takes on the colour of the song that's playing ----------
 export const LiquidTint = () => {
-    const ui = useSourStore((s) => s.look.ui ?? 'bubble');
+    const ui = useUi();
     const tinted = ui === 'liquid' || ui === 'bubble';
     const song = usePlayerSong();
     const cover = useItemImageUrl({
@@ -36,26 +35,7 @@ export const LiquidTint = () => {
     return null;
 };
 
-// ---------- 0.13: everyone on v2, v0.10 or a 0.12 layout moves to Bubble once (Classic stays) ----------
-export const TenthUpdate = () => {
-    useEffect(() => {
-        const { celebrated = [], look, set } = useSourStore.getState();
-        if (celebrated.includes('0.13')) return;
-        const ui = look.ui as string;
-        const move = ui !== 'classic' && ui !== 'bubble';
-        set({
-            celebrated: [...new Set(['0.10', '0.13', ...celebrated])],
-            ...(move ? { look: { ...look, ui: 'bubble' as const } } : {}),
-        });
-        if (move && celebrated.length)
-            toast.info({
-                autoClose: 9000,
-                message:
-                    'Sour Player 0.13 has a new look, Bubble. The older looks are in Sour Studio > Layout.',
-            });
-    }, []);
-    return null;
-};
+// (0.17: the one-time move to a new look is LookMigration in sour/sail/look-migration.ts)
 
 // ---------- avatar decorations: the party hat (accounts from before 0.10) ----------
 export const AvatarDecoration = ({ kind, size }: { kind?: null | string; size: number }) => {

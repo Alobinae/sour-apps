@@ -8,7 +8,7 @@ import { openRequestWindow } from '/@/renderer/features/hermes-request/component
 import { useCustom } from '/@/renderer/features/sour/components/customize';
 import { openSourStudio } from '/@/renderer/features/sour/components/sour-studio';
 import { toggleStage, useStage } from '/@/renderer/features/sour/stage/sour-stage';
-import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
+import { useSourStore, useUi } from '/@/renderer/features/sour/store/sour.store';
 import { AppRoute } from '/@/renderer/router/routes';
 import { Icon } from '/@/shared/components/icon/icon';
 
@@ -27,7 +27,8 @@ const daypart = () => {
 
 export const UiTen = () => {
     const c = useCustom();
-    const ui = useSourStore((s) => s.look.ui ?? 'bubble');
+    const ui = useUi();
+    // the dock, poster pages and morphing belong to v0.10 and Bubble (Sail has its own top bar)
     const modern = ui === 'liquid' || ui === 'bubble';
     const focus = useSourStore((s) => !!s.focusMode);
     const location = useLocation();
@@ -67,7 +68,7 @@ export const UiTen = () => {
         let raf = 0;
         const onScroll = (e: Event) => {
             const el = e.target as HTMLElement;
-            if (!el?.closest?.('#main-content')) return;
+            if (!el?.closest?.('#main-content, #sail-main')) return;
             cancelAnimationFrame(raf);
             raf = requestAnimationFrame(() =>
                 document.documentElement.style.setProperty(

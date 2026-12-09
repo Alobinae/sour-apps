@@ -39,7 +39,7 @@ import '/@/shared/styles/sour-phone.css';
 import '/@/renderer/features/sour/mobile/ios-look';
 import { PlayerProvider } from '/@/renderer/features/player/context/player-context';
 import { loadLookStyles } from '/@/renderer/features/sour/skins/look-styles';
-import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
+import { useSourStore, useUi } from '/@/renderer/features/sour/store/sour.store';
 import { isIosApp } from '/@/renderer/features/sour/mobile/android';
 import { IosWelcome } from '/@/renderer/features/sour/mobile/ios-welcome';
 import { AudioPlayers } from '/@/renderer/features/player/components/audio-players';
@@ -98,13 +98,15 @@ const AppShell = memo(function AppShell() {
 
     // phones: notifications drop from the top (the mini player and tab bar are at the bottom)
     const phone = useIsMobile();
+    // computers: above the player (Sail's floating player sits a little higher than the old bar)
+    const sail = useUi() === 'sail';
     const notificationStyles = useMemo(
         () => ({
             root: phone
                 ? { marginTop: 'calc(env(safe-area-inset-top, 0px) + 6px)', paddingInline: 8 }
-                : { marginBottom: 90 },
+                : { marginBottom: sail ? 108 : 90 },
         }),
-        [phone],
+        [phone, sail],
     );
 
     // the iPhone app's own page (before it moves to your Hermes Music, or when it can't reach it):

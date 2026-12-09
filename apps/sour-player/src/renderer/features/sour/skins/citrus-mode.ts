@@ -49,7 +49,7 @@ const FULL: Kept = {
         lemonLoader: true,
         pressFx: true,
         reducedMotion: false,
-        ui: 'bubble',
+        ui: 'sail',
     },
     pictures: { fullScreenPlayer: 0, header: 1000, itemCard: 600, sidebar: 600, table: 160 },
 };
@@ -62,6 +62,21 @@ const read = (citrus: boolean): Kept | null => {
         return raw?.look && raw.pictures ? raw : null;
     } catch {
         return null;
+    }
+};
+
+// (0.17) the look the other mode comes back with: Citrus Player keeps its own look, but the Sour Player
+// look it remembers moves to Sail like everyone else's (LookMigration)
+export const keptSourLookToSail = () => {
+    const kept = read(false);
+    if (!kept || kept.look.ui === 'sail') return;
+    try {
+        localStorage.setItem(
+            keptKey(false),
+            JSON.stringify({ ...kept, look: { ...kept.look, ui: 'sail' } }),
+        );
+    } catch {
+        // nowhere to keep it (private browsing)
     }
 };
 

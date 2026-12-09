@@ -1,0 +1,363 @@
+/* stylelint-disable selector-class-pattern, no-descending-specificity */
+
+/* Sour Studio > Layout's look cards. The Studio opens in every look, so these use the theme's variables
+   directly (the --sail-* tokens only exist while Sail is on). */
+.picker {
+    --lp-fg: var(--theme-colors-foreground);
+    --lp-muted: var(--theme-colors-foreground-muted);
+    --lp-accent: var(--theme-colors-primary-filled, var(--theme-colors-primary));
+    --lp-surface: color-mix(in srgb, var(--theme-colors-foreground) 5%, transparent);
+    --lp-surface-2: color-mix(in srgb, var(--theme-colors-foreground) 9%, transparent);
+    --lp-line: color-mix(in srgb, var(--theme-colors-foreground) 12%, transparent);
+    --lp-ink: color-mix(in srgb, var(--theme-colors-foreground) 22%, transparent);
+    --lp-ink-soft: color-mix(in srgb, var(--theme-colors-foreground) 12%, transparent);
+    --lp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.heading {
+    padding: 6px 2px 0;
+    font-size: 11.5px;
+    font-weight: 750;
+    color: var(--lp-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.older {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 10px;
+}
+
+/* ---------- a card ---------- */
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 10px;
+    font: inherit;
+    color: var(--lp-fg);
+    text-align: left;
+    cursor: pointer;
+    background: var(--lp-surface);
+    border: 1px solid var(--lp-line);
+    border-radius: 18px;
+    transition:
+        background-color 160ms var(--lp-ease),
+        border-color 160ms var(--lp-ease),
+        box-shadow 160ms var(--lp-ease),
+        transform 160ms var(--lp-ease);
+}
+
+.card:hover {
+    background: var(--lp-surface-2);
+}
+
+.card:focus-visible {
+    outline: 2px solid var(--lp-accent);
+    outline-offset: 2px;
+}
+
+.card.on {
+    border-color: var(--lp-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--lp-accent) 22%, transparent);
+}
+
+.big {
+    flex-direction: row;
+    gap: 16px;
+    align-items: center;
+    padding: 12px;
+    border-radius: 22px;
+}
+
+.text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.name {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: baseline;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.big .name {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+.version {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--lp-muted);
+}
+
+.using {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--lp-accent);
+}
+
+.note {
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--lp-muted);
+}
+
+/* ---------- the little drawings ---------- */
+.sketch {
+    position: relative;
+    display: block;
+    flex-shrink: 0;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background: color-mix(
+        in srgb,
+        var(--theme-colors-background) 85%,
+        var(--theme-colors-foreground) 4%
+    );
+    border: 1px solid var(--lp-line);
+    border-radius: 12px;
+}
+
+.big .sketch {
+    width: 210px;
+    border-radius: 14px;
+}
+
+.sketch i {
+    display: block;
+}
+
+/* Sail: a mast with pills, cards, a floating deck */
+.sail {
+    background:
+        radial-gradient(
+            120% 70% at 10% -10%,
+            color-mix(in srgb, var(--lp-accent) 18%, transparent),
+            transparent 70%
+        ),
+        color-mix(in srgb, var(--theme-colors-background) 85%, var(--theme-colors-foreground) 4%);
+}
+
+.mast {
+    position: absolute;
+    top: 7%;
+    right: 6%;
+    left: 6%;
+    display: flex;
+    gap: 5%;
+    align-items: center;
+    justify-content: center;
+    height: 10%;
+}
+
+.mast .dot {
+    position: absolute;
+    left: 0;
+}
+
+.dot {
+    width: 9%;
+    aspect-ratio: 1;
+    background: var(--lp-accent);
+    border-radius: 30%;
+}
+
+.pill {
+    width: 14%;
+    height: 70%;
+    background: var(--lp-ink-soft);
+    border-radius: 999px;
+}
+
+.pill:first-of-type {
+    background: var(--lp-accent);
+}
+
+.cards {
+    position: absolute;
+    top: 28%;
+    right: 8%;
+    left: 8%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6%;
+}
+
+.cards i {
+    aspect-ratio: 1;
+    background: var(--lp-ink-soft);
+    border-radius: 22%;
+}
+
+.deck {
+    position: absolute;
+    right: 16%;
+    bottom: 8%;
+    left: 16%;
+    display: flex;
+    gap: 6%;
+    align-items: center;
+    justify-content: center;
+    height: 15%;
+    background: var(--lp-surface-2);
+    border: 1px solid var(--lp-line);
+    border-radius: 999px;
+    box-shadow: 0 4px 10px -4px rgb(0 0 0 / 45%);
+}
+
+.deck .dot {
+    position: absolute;
+    left: 5%;
+    width: auto;
+    height: 64%;
+}
+
+.play {
+    height: 70%;
+    aspect-ratio: 1;
+    background: var(--lp-accent);
+    border-radius: 50%;
+}
+
+/* the older looks: a sidebar, a page and a bar at the bottom, each in its own style */
+.side {
+    position: absolute;
+    top: 6%;
+    bottom: 22%;
+    left: 4%;
+    width: 22%;
+    background: var(--lp-ink-soft);
+}
+
+.page {
+    position: absolute;
+    top: 6%;
+    right: 4%;
+    bottom: 22%;
+    left: 30%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8%;
+    place-content: start;
+    padding: 6%;
+    background: var(--lp-surface);
+}
+
+.page i {
+    aspect-ratio: 1;
+    background: var(--lp-ink-soft);
+}
+
+.bar {
+    position: absolute;
+    right: 4%;
+    bottom: 5%;
+    left: 4%;
+    height: 12%;
+    background: var(--lp-ink-soft);
+}
+
+.bubble .side,
+.bubble .page {
+    border-radius: 14%/22%;
+}
+
+.bubble .page i {
+    border-radius: 24%;
+}
+
+.bubble .bar {
+    right: 14%;
+    left: 14%;
+    background: color-mix(in srgb, var(--lp-accent) 30%, transparent);
+    border-radius: 999px;
+}
+
+.bubble {
+    background:
+        radial-gradient(
+            90% 70% at 0% 0%,
+            color-mix(in srgb, var(--lp-accent) 22%, transparent),
+            transparent 70%
+        ),
+        color-mix(in srgb, var(--theme-colors-background) 85%, var(--theme-colors-foreground) 4%);
+}
+
+.liquid .side,
+.liquid .page,
+.liquid .bar {
+    background: color-mix(in srgb, var(--lp-accent) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--theme-colors-foreground) 16%, transparent);
+    border-radius: 8px;
+}
+
+.liquid .page i {
+    border-radius: 4px;
+}
+
+.new .side,
+.new .page,
+.new .bar {
+    border-radius: 6px;
+}
+
+.new .page i {
+    border-radius: 3px;
+}
+
+.classic .side {
+    top: 0;
+    bottom: 18%;
+    left: 0;
+    width: 25%;
+}
+
+.classic .page {
+    top: 0;
+    right: 0;
+    bottom: 18%;
+    left: 25%;
+    background: transparent;
+}
+
+.classic .bar {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 18%;
+    background: var(--lp-ink-soft);
+    border-top: 1px solid var(--lp-line);
+}
+
+/* ---------- the icon set ---------- */
+.icons {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+@media (width < 640px) {
+    .big {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .big .sketch {
+        width: 100%;
+    }
+}

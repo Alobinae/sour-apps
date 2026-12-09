@@ -7,7 +7,8 @@ import { AlbumListHeader } from '/@/renderer/features/albums/components/album-li
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { ListWithSidebarContainer } from '/@/renderer/features/shared/components/list-with-sidebar-container';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
-import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
+import { isModern } from '/@/renderer/features/sour/skins/look-kind';
+import { useUi } from '/@/renderer/features/sour/store/sour.store';
 import { usePageSidebar } from '/@/renderer/store/app.store';
 import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
 import { AlbumListQuery } from '/@/shared/types/domain-types';
@@ -54,8 +55,7 @@ const AlbumListRoute = () => {
     const [itemCount, setItemCount] = useState<number | undefined>(undefined);
     const [isSidebarOpen, setIsSidebarOpen] = usePageSidebar(pageKey);
     // the v0.10 look: Sour Library's wall, timeline, folders and tools live in an Albums > Tools tab
-    const ui = useSourStore((state) => state.look.ui ?? 'bubble');
-    const canTools = (ui === 'liquid' || ui === 'bubble') && pageKey === ItemListKey.ALBUM;
+    const canTools = isModern(useUi()) && pageKey === ItemListKey.ALBUM;
     const [tools, setTools] = useState<'albums' | 'tools'>(() =>
         window.location.hash.includes('tab=tools') ? 'tools' : 'albums',
     );

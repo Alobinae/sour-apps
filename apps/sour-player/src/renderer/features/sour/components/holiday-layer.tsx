@@ -183,7 +183,14 @@ const ParticleCanvas = ({ kind }: { kind: Particles }) => {
             });
             if (now - zonesAt > 1000) {
                 zonesAt = now;
-                zones = ['#sidebar', '#player-bar', '#sidebar-queue']
+                zones = [
+                    '#sidebar',
+                    '#player-bar',
+                    '#sidebar-queue',
+                    '#sail-deck',
+                    '#sail-queue',
+                    '#sail-shelf',
+                ]
                     .map((sel) => document.querySelector(sel)?.getBoundingClientRect())
                     .filter((r): r is DOMRect => !!r && r.width > 0);
             }

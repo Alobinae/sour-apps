@@ -2,7 +2,6 @@ import clsx from 'clsx';
 import isElectron from 'is-electron';
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RiCheckboxBlankLine, RiCloseLine, RiSubtractLine } from 'react-icons/ri';
 
 import appIcon from '../../../assets/icons/32x32.png';
 import macCloseHover from './assets/close-mac-hover.png';
@@ -22,6 +21,7 @@ import {
     useWindowSettings,
 } from '/@/renderer/store';
 import { APP_NAME } from '/@/shared/citrus';
+import { Icon } from '/@/shared/components/icon/icon';
 import { Text } from '/@/shared/components/text/text';
 import { Platform, PlayerStatus } from '/@/shared/types/types';
 
@@ -55,17 +55,17 @@ const WindowsControls = ({ controls, title }: WindowBarControlsProps) => {
             </div>
             <div className={styles.windowsButtonGroup}>
                 <div className={styles.windowsButton} onClick={handleMinimize} role="button">
-                    <RiSubtractLine size={19} />
+                    <Icon icon="minus" pixel="minimize" size={17} />
                 </div>
                 <div className={styles.windowsButton} onClick={handleMaximize} role="button">
-                    <RiCheckboxBlankLine size={13} />
+                    <Icon icon="square" pixel="maximize" size={13} />
                 </div>
                 <div
                     className={clsx(styles.windowsButton, styles.exit)}
                     onClick={handleClose}
                     role="button"
                 >
-                    <RiCloseLine size={19} />
+                    <Icon icon="x" pixel="close" size={17} />
                 </div>
             </div>
         </div>
@@ -152,21 +152,9 @@ const useTitlebarHeight = (bar: RefObject<HTMLDivElement | null>, style: Platfor
     }, [bar, style]);
 };
 
-export const WindowBar = () => {
-    const { t } = useTranslation();
-    const { windowBarStyle } = useWindowSettings();
-    const windowBarTrackinfo = useWindowBarTrackinfo();
-
-    const playerStatus = usePlayerStatus();
-    const privateMode = useAppStore((state) => state.privateMode);
-    const handleMinimize = () => minimize();
-
-    const { currentSong, index, queueLength } = usePlayerData();
-    const { isPlaying: isRadioPlaying, metadata, stationName } = useRadioPlayer();
-    const isRadioActive = Boolean(stationName || metadata);
+// The window's buttons (desktop app): minimise, maximise / restore and close. Sail's top bar uses them too.
+export const useWindowButtons = () => {
     const [max, setMax] = useState(localSettings?.env.START_MAXIMIZED || false);
-    const bar = useRef<HTMLDivElement>(null);
-    useTitlebarHeight(bar, windowBarStyle);
 
     const handleMaximize = useCallback(() => {
         if (max) {
@@ -178,6 +166,22 @@ export const WindowBar = () => {
     }, [max]);
 
     const handleClose = useCallback(() => close(), []);
+    const handleMinimize = useCallback(() => minimize(), []);
+
+    return { handleClose, handleMaximize, handleMinimize, maximized: max };
+};
+
+// The window's title (what's playing), also set as the page title. Sail has no window bar but keeps it.
+export const useWindowTitle = () => {
+    const { t } = useTranslation();
+    const windowBarTrackinfo = useWindowBarTrackinfo();
+
+    const playerStatus = usePlayerStatus();
+    const privateMode = useAppStore((state) => state.privateMode);
+
+    const { currentSong, index, queueLength } = usePlayerData();
+    const { isPlaying: isRadioPlaying, metadata, stationName } = useRadioPlayer();
+    const isRadioActive = Boolean(stationName || metadata);
 
     const title = useMemo(() => {
         const privateModeString = privateMode ? t('page.windowBar.privateMode') : '';
@@ -233,6 +237,16 @@ export const WindowBar = () => {
     useEffect(() => {
         document.title = title;
     }, [title]);
+
+    return title;
+};
+
+export const WindowBar = () => {
+    const { windowBarStyle } = useWindowSettings();
+    const { handleClose, handleMaximize, handleMinimize } = useWindowButtons();
+    const title = useWindowTitle();
+    const bar = useRef<HTMLDivElement>(null);
+    useTitlebarHeight(bar, windowBarStyle);
 
     if (windowBarStyle === Platform.WEB) {
         return null;
