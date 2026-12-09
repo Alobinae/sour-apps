@@ -35,12 +35,18 @@ export enum AppRoute {
     PLAYLISTS = '/playlists',
     PLAYLISTS_DETAIL_SONGS = '/playlists/:playlistId/songs',
     RADIO = '/radio',
+    // 0.17: Request music is a page (desktop also keeps a quick pop-up)
+    REQUEST = '/request',
     SEARCH = '/search/:itemType',
     SERVERS = '/servers',
     SETTINGS = '/settings',
+    // 0.17: the Discord bot is called Sour Box; the old address redirects here
+    SOUR_BOX = '/sour/box',
     SOUR_DISCORD_BOT = '/sour/discord-bot',
     SOUR_HUB = '/sour/hub',
     SOUR_LIBRARY = '/sour/library',
     SOUR_PEOPLE = '/sour/people',
     SOUR_PODCASTS = '/sour/podcasts',
+    // 0.17: the shop (Game Styles) moved out of Sour Hub
+    SOUR_SHOP = '/sour/shop',
 }
