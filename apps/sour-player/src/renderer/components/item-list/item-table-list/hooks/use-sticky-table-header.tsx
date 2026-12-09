@@ -1,6 +1,10 @@
 import { useInView } from 'motion/react';
 import { RefObject, useEffect, useMemo, useRef } from 'react';
 
+import {
+    SAIL_STICKY_HEADER_TOP,
+    useIsSailTable,
+} from '/@/renderer/components/item-list/item-table-list/sail-table';
 import { useWindowSettings } from '/@/renderer/store/settings.store';
 import { Platform } from '/@/shared/types/types';
 
@@ -22,6 +26,8 @@ export const useStickyTableHeader = ({
     stickyHeaderMainRef?: RefObject<HTMLDivElement | null>;
 }) => {
     const { windowBarStyle } = useWindowSettings();
+    // (0.17) Sail: no window bar; the sticky header goes under the mast and the page's glass strip
+    const sail = useIsSailTable();
     const isScrollingRef = useRef({
         main: false,
         pinnedLeft: false,
@@ -29,10 +35,11 @@ export const useStickyTableHeader = ({
         stickyHeader: false,
     });
 
-    const topMargin =
-        windowBarStyle === Platform.WINDOWS || windowBarStyle === Platform.MACOS
-            ? '-130px'
-            : '-100px';
+    const topMargin = sail
+        ? `-${SAIL_STICKY_HEADER_TOP}px`
+        : windowBarStyle === Platform.WINDOWS || windowBarStyle === Platform.MACOS
+          ? '-130px'
+          : '-100px';
 
     const isTableHeaderInView = useInView(headerRef, {
         margin: `${topMargin} 0px 0px 0px`,
@@ -47,8 +54,9 @@ export const useStickyTableHeader = ({
     }, [enabled, isTableHeaderInView, isTableInView]);
 
     const stickyTop = useMemo(() => {
+        if (sail) return SAIL_STICKY_HEADER_TOP;
         return windowBarStyle === Platform.WINDOWS || windowBarStyle === Platform.MACOS ? 95 : 65;
-    }, [windowBarStyle]);
+    }, [sail, windowBarStyle]);
 
     // Sync scroll between sticky header and main grid/pinned columns
     useEffect(() => {

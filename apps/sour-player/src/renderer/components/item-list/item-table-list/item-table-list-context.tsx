@@ -19,6 +19,8 @@ import { PlayerContext } from '/@/renderer/features/player/context/player-contex
 import { LibraryItem } from '/@/shared/types/domain-types';
 
 export type ItemTableListConfig = {
+    // an ordinary row's height (the size's, or the table's fixed rowHeight: Sail, phones)
+    baseRowHeight: number;
     cellPadding: 'lg' | 'md' | 'sm' | 'xl' | 'xs';
     columns: ItemTableListColumnConfig[];
     controls: ItemControls;

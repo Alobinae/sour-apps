@@ -154,7 +154,8 @@ const Config = ({
     }
 
     return (
-        <Stack gap="sm">
+        // sour-list-config: the Sail look dresses this pop-up (src/shared/styles/sail/tables.css)
+        <Stack className="sour-list-config" gap="sm">
             {(displayTypeSelector || general) && (
                 <Fieldset p="md">
                     <Stack>

@@ -108,6 +108,7 @@ export const AlbumGroupColumn = (props: ItemTableListInnerColumn) => {
                 groupRowCount={groupRowCount}
                 metadata={metadata}
                 onPlay={handlePlay}
+                rowHeight={props.baseRowHeight}
                 setAlbumGroupContentHeight={props.setAlbumGroupContentHeight}
                 size={props.size === 'default' ? 'normal' : props.size}
                 song={item}

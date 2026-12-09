@@ -69,6 +69,12 @@ import {
     phoneTableColumns,
 } from '/@/renderer/components/item-list/item-table-list/phone-columns';
 import {
+    SAIL_HEADER_HEIGHT,
+    SAIL_ROW_HEIGHT,
+    SAIL_STICKY_HEADER_TOP_CSS,
+    useIsSailTable,
+} from '/@/renderer/components/item-list/item-table-list/sail-table';
+import {
     createTableScrollShadowStore,
     type TableScrollShadowStore,
 } from '/@/renderer/components/item-list/item-table-list/table-scroll-shadow-store';
@@ -390,6 +396,7 @@ const VirtualizedTableGrid = ({
             albumGroupContentHeights,
             albumGroupImageSize,
             albumGroupVerticalLayout,
+            baseRowHeight: tableConfig.baseRowHeight,
             calculatedColumnWidths,
             cellPadding: tableConfig.cellPadding,
             columns: tableConfig.columns,
@@ -771,6 +778,8 @@ export interface TableItemProps {
     albumGroupContentHeights?: Map<string, number>;
     albumGroupImageSize?: number;
     albumGroupVerticalLayout?: boolean;
+    // the height of an ordinary row (the size's height, or the table's fixed rowHeight: Sail, phones)
+    baseRowHeight?: number;
     calculatedColumnWidths?: number[];
     cellPadding?: ItemTableListProps['cellPadding'];
     columns: ItemTableListColumnConfig[];
@@ -912,6 +921,7 @@ const ItemTableListStickyUI = memo(
     }) => {
         const stickyHeaderRef = useRef<HTMLDivElement | null>(null);
         const stickyGroupRowRef = useRef<HTMLDivElement | null>(null);
+        const sail = useIsSailTable();
         const stickyHeaderLeftRef = useRef<HTMLDivElement | null>(null);
         const stickyHeaderMainRef = useRef<HTMLDivElement | null>(null);
         const stickyHeaderRightRef = useRef<HTMLDivElement | null>(null);
@@ -975,7 +985,7 @@ const ItemTableListStickyUI = memo(
                     className={styles.stickyHeader}
                     ref={stickyHeaderRef}
                     style={{
-                        top: `${stickyTop}px`,
+                        top: sail ? SAIL_STICKY_HEADER_TOP_CSS : `${stickyTop}px`,
                     }}
                 >
                     <div className={styles.stickyHeaderRow}>
@@ -1107,6 +1117,7 @@ const ItemTableListStickyUI = memo(
         }, [
             shouldShowStickyHeader,
             enableHeader,
+            sail,
             stickyTop,
             calculatedColumnWidths,
             pinnedLeftColumnCount,
@@ -1432,6 +1443,16 @@ const BaseItemTableList = ({
         [parsedColumns],
     );
 
+    // an ordinary row's height: the size's, unless the table has a fixed one (Sail, phones)
+    const baseRowHeight =
+        typeof rowHeight === 'number'
+            ? rowHeight
+            : size === 'compact'
+              ? TableItemSize.COMPACT
+              : size === 'large'
+                ? TableItemSize.LARGE
+                : TableItemSize.DEFAULT;
+
     const getRowHeight = useCallback(
         (index: number, cellProps: TableItemProps) => {
             const height =
@@ -1516,6 +1537,7 @@ const BaseItemTableList = ({
             albumGroupContentHeights,
             albumGroupImageSize,
             albumGroupVerticalLayout,
+            baseRowHeight,
             cellPadding,
             columns: parsedColumns,
             controls: {} as ItemControls,
@@ -1552,6 +1574,7 @@ const BaseItemTableList = ({
             albumGroupContentHeights,
             albumGroupImageSize,
             albumGroupVerticalLayout,
+            baseRowHeight,
             cellPadding,
             dataWithGroups,
             enableAlternateRowColors,
@@ -1721,6 +1744,7 @@ const BaseItemTableList = ({
     // Create itemProps for sticky header
     const stickyHeaderItemProps: TableItemProps = useMemo(
         () => ({
+            baseRowHeight,
             calculatedColumnWidths: displayColumnWidths,
             cellPadding,
             columns: parsedColumns,
@@ -1752,6 +1776,7 @@ const BaseItemTableList = ({
             tableId,
         }),
         [
+            baseRowHeight,
             displayColumnWidths,
             cellPadding,
             controls,
@@ -1801,6 +1826,7 @@ const BaseItemTableList = ({
 
     const tableConfigValue = useMemo<ItemTableListConfig>(
         () => ({
+            baseRowHeight,
             cellPadding,
             columns: parsedColumns,
             controls,
@@ -1825,6 +1851,7 @@ const BaseItemTableList = ({
             tableId,
         }),
         [
+            baseRowHeight,
             cellPadding,
             parsedColumns,
             controls,
@@ -1953,13 +1980,29 @@ const BaseItemTableList = ({
 };
 
 // phones: one clean row per song (cover, title, artist and a ... button), no header, nothing to drag
+// (0.17) Sail on a computer: the same table with Sail's row heights and a quiet header; no zebra stripes or
+// grid lines (the look is src/shared/styles/sail/tables.css)
 const PhoneAwareItemTableList = (props: ItemTableListProps) => {
     const phone = useIsMobile();
+    const sail = useIsSailTable();
     const { columns, itemType, phoneLayout } = props;
     const phoneColumns = useMemo(
         () => (phone ? phoneTableColumns(columns, itemType, phoneLayout) : null),
         [columns, itemType, phone, phoneLayout],
     );
+
+    if (!phoneColumns && sail) {
+        return (
+            <BaseItemTableList
+                {...props}
+                enableAlternateRowColors={false}
+                enableHorizontalBorders={false}
+                enableVerticalBorders={false}
+                headerHeight={props.headerHeight ?? SAIL_HEADER_HEIGHT}
+                rowHeight={props.rowHeight ?? SAIL_ROW_HEIGHT[props.size ?? 'default']}
+            />
+        );
+    }
 
     if (!phoneColumns) return <BaseItemTableList {...props} />;
 

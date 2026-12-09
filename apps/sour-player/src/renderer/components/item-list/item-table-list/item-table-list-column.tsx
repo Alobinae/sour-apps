@@ -61,7 +61,10 @@ import {
     TableItemProps,
     TableItemSize,
 } from '/@/renderer/components/item-list/item-table-list/item-table-list';
-import { useItemTableListColumnResizeLive } from '/@/renderer/components/item-list/item-table-list/item-table-list-context';
+import {
+    useIsActiveRow,
+    useItemTableListColumnResizeLive,
+} from '/@/renderer/components/item-list/item-table-list/item-table-list-context';
 import { isPhoneUi } from '/@/renderer/components/item-list/item-table-list/phone-columns';
 import { ItemControls, ItemListItem } from '/@/renderer/components/item-list/types';
 import { Flex } from '/@/shared/components/flex/flex';
@@ -599,7 +602,7 @@ function getAlbumGroupClampHeight(props: ItemTableListInnerColumn): null | numbe
 
     const albumImageSize = props.albumGroupImageSize ?? 0;
     const isVertical = props.albumGroupVerticalLayout ?? false;
-    const baseHeight = baseRowHeightForSize(props.size);
+    const baseHeight = props.baseRowHeight ?? baseRowHeightForSize(props.size);
     const groupRowCount = getAlbumGroupRowCount(
         props.rowIndex,
         props.getRowItem,
@@ -634,6 +637,19 @@ function getAlbumGroupClampHeight(props: ItemTableListInnerColumn): null | numbe
     return baseHeight;
 }
 
+// (0.17) Sail draws each row as one rounded strip (src/shared/styles/sail/tables.css): every cell of a row
+// (and of the header, so the labels line up) says whether it starts or ends the row, and a row's cells say
+// whether it is the song playing now. The album-group column (the cover beside an album's songs) isn't part
+// of the strip.
+function rowEdgeAttributes(props: ItemTableListColumn & { type: TableColumn }) {
+    if (props.type === TableColumn.ALBUM_GROUP) return {};
+    const firstColumn = props.columns.findIndex((column) => column.id !== TableColumn.ALBUM_GROUP);
+    return {
+        'data-row-end': props.columnIndex === props.columns.length - 1 ? true : undefined,
+        'data-row-start': props.columnIndex === firstColumn ? true : undefined,
+    };
+}
+
 function showHorizontalBorderFor(props: ItemTableListInnerColumn, isLastRow: boolean): boolean {
     if (!props.enableHorizontalBorders || !props.enableHeader || props.rowIndex <= 0) {
         return false;
@@ -649,6 +665,20 @@ function showHorizontalBorderFor(props: ItemTableListInnerColumn, isLastRow: boo
         );
     }
     return props.rowIndex === 1 || !isLastRow;
+}
+
+function useRowCellAttributes(
+    props: ItemTableListColumn & { type: TableColumn },
+    item: unknown,
+    isDataRow: boolean,
+) {
+    const row = (item ?? undefined) as undefined | { _uniqueId?: string; id?: string };
+    const isPlayingRow = useIsActiveRow(row?.id, row?._uniqueId);
+    if (!isDataRow || props.type === TableColumn.ALBUM_GROUP) return {};
+    return {
+        ...rowEdgeAttributes(props),
+        'data-row-playing': isPlayingRow ? true : undefined,
+    };
 }
 
 export const TableColumnTextContainer = (
@@ -674,6 +704,7 @@ export const TableColumnTextContainer = (
             ? props.internalState.extractRowId(item)
             : undefined;
     const isSelected = useItemSelectionState(props.internalState, itemRowId || undefined);
+    const rowCellAttributes = useRowCellAttributes(props, item, isDataRow);
     const clampHeight = getAlbumGroupClampHeight(props);
 
     const isDragging = props.isDragging ?? false;
@@ -801,6 +832,7 @@ export const TableColumnTextContainer = (
                 [styles.withVerticalBorder]: showVerticalBorder,
             })}
             data-row-index={isDataRow ? `${props.tableId}-${props.rowIndex}` : undefined}
+            {...rowCellAttributes}
             onClick={handleClick}
             onContextMenu={handleContextMenu}
             ref={mergedRef}
@@ -853,6 +885,7 @@ export const TableColumnContainer = (
             ? props.internalState.extractRowId(item)
             : undefined;
     const isSelected = useItemSelectionState(props.internalState, itemRowId || undefined);
+    const rowCellAttributes = useRowCellAttributes(props, item, isDataRow);
     const clampHeight = getAlbumGroupClampHeight(props);
 
     const isDragging = props.isDragging ?? false;
@@ -986,6 +1019,7 @@ export const TableColumnContainer = (
             })}
             data-exclude-row-drag-border={props.type === TableColumn.ALBUM_GROUP ? true : undefined}
             data-row-index={isDataRow ? `${props.tableId}-${props.rowIndex}` : undefined}
+            {...rowCellAttributes}
             onClick={handleClick}
             onContextMenu={handleContextMenu}
             ref={mergedRef}
@@ -1241,6 +1275,7 @@ export const TableColumnHeaderContainer = (
             })}
             ref={containerRef}
             style={props.style}
+            {...rowEdgeAttributes(props)}
         >
             <Text
                 className={clsx(styles.headerContent, props.className, {

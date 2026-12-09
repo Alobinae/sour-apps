@@ -16,6 +16,10 @@ import { useTranslation } from 'react-i18next';
 
 import styles from './table-config.module.css';
 
+import {
+    SAIL_HIDDEN_TABLE_OPTIONS,
+    useIsSailTable,
+} from '/@/renderer/components/item-list/item-table-list/sail-table';
 import { ItemTableListColumnConfig } from '/@/renderer/components/item-list/types';
 import { AlbumGroupMetadataConfig } from '/@/renderer/features/shared/components/album-group-metadata-config';
 import {
@@ -84,6 +88,8 @@ export const TableConfig = ({
     );
     const { setList, setSettings } = useSettingsStoreActions();
     const [albumGroupOpen, setAlbumGroupOpen] = useState(false);
+    // (0.17) Sail tables have no zebra stripes or grid lines, so those switches would do nothing there
+    const sailTable = useIsSailTable() && tableKey === 'main';
 
     const table = tableKey === 'detail' ? (list?.detail ?? list?.table) : list?.table;
 
@@ -365,6 +371,9 @@ export const TableConfig = ({
                 if (config?.hidden) {
                     return null;
                 }
+                if (sailTable && SAIL_HIDDEN_TABLE_OPTIONS.has(option.id)) {
+                    return null;
+                }
                 return option;
             })
             .filter((option): option is NonNullable<typeof option> => option !== null);
@@ -379,6 +388,7 @@ export const TableConfig = ({
         listKey,
         setTableUpdate,
         optionsConfig,
+        sailTable,
         hasAlbumGroupColumn,
         albumGroupOpen,
         albumGroupImageSize,
