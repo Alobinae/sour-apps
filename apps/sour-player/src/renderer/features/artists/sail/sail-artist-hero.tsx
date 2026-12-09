@@ -12,7 +12,7 @@ import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import { getArtistAlbumsGrouped } from '/@/renderer/features/artists/hooks/use-artist-albums-grouped';
 import { useDeleteArtistImage } from '/@/renderer/features/artists/mutations/delete-artist-image-mutation';
 import { useUploadArtistImage } from '/@/renderer/features/artists/mutations/upload-artist-image-mutation';
-import { plural } from '/@/renderer/features/artists/sail/sail-artist-bits';
+import { plural, SectionPlay } from '/@/renderer/features/artists/sail/sail-artist-bits';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import tokens from '/@/renderer/features/home/sail/sail-tokens.module.css';
 import { useIsPlayerFetching, usePlayer } from '/@/renderer/features/player/context/player-context';
@@ -413,6 +413,8 @@ export const SailArtistHero = forwardRef<HTMLDivElement, HeroProps>(
                             <Icon icon="mediaShuffle" size="sm" />
                             Shuffle
                         </button>
+                        {/* Play next and Add to queue, in the page's order too */}
+                        <SectionPlay disabled={fetching} nextAndLast onPlay={play} />
                         {showFavorites && (
                             <button
                                 aria-label={

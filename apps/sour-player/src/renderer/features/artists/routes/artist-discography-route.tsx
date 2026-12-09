@@ -3,12 +3,13 @@ import { useSailArtist } from '/@/renderer/features/artists/sail/sail-artist-bit
 import { SailArtistSubPage } from '/@/renderer/features/artists/sail/sail-artist-sub-page';
 
 // An artist's Discography is the Albums list filtered to them. (0.17) In the Sail look it gets the artist's
-// back pill and a title above the list; the older looks and phones show the list as before.
+// back pill above the list (whose title is the artist's name); the older looks and phones show the list as
+// before.
 const ArtistDiscographyRoute = () => {
     const sail = useSailArtist();
     if (!sail) return <AlbumListRoute />;
     return (
-        <SailArtistSubPage title="Discography">
+        <SailArtistSubPage>
             <AlbumListRoute />
         </SailArtistSubPage>
     );

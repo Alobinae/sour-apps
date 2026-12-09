@@ -165,6 +165,15 @@ export const ArtistCard = ({ artist }: { artist: AlbumArtist }) => {
                     />
                 </Link>
                 <button
+                    aria-label={`More for ${artist.name}`}
+                    className={styles.cardMore}
+                    onClick={openMenu}
+                    title="More"
+                    type="button"
+                >
+                    <Icon icon="ellipsisHorizontal" size="md" />
+                </button>
+                <button
                     aria-label={`Play ${artist.name}`}
                     className={styles.play}
                     onClick={() =>

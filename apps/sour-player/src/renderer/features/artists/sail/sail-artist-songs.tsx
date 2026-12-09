@@ -15,6 +15,10 @@ import {
 import { RowPlaceholders, SongRows } from '/@/renderer/features/artists/sail/sail-artist-cards';
 import tokens from '/@/renderer/features/home/sail/sail-tokens.module.css';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
+import {
+    CLIENT_SIDE_SONG_FILTERS,
+    ListSortByDropdownControlled,
+} from '/@/renderer/features/shared/components/list-sort-by-dropdown';
 import { searchLibraryItems } from '/@/renderer/features/shared/utils';
 import { AppRoute } from '/@/renderer/router/routes';
 import {
@@ -25,15 +29,22 @@ import {
     useShowRatings,
 } from '/@/renderer/store';
 import { sortSongList } from '/@/shared/api/utils';
+import { Icon } from '/@/shared/components/icon/icon';
 import { useDebouncedValue } from '/@/shared/hooks/use-debounced-value';
 import { useLocalStorage } from '/@/shared/hooks/use-local-storage';
-import { LibraryItem, ServerType, Song } from '/@/shared/types/domain-types';
+import {
+    LibraryItem,
+    ServerType,
+    Song,
+    SongListSort,
+    SortOrder,
+} from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
 
 const SHORT = 5;
 const LONG = 10;
 
-// the rows of a song section: five, ten with "Show more", or the first ten matches while searching
+// the rows of a song section: five, ten with "Show more", or every match while searching
 const SectionRows = ({
     emptyNote,
     loading,
@@ -50,7 +61,7 @@ const SectionRows = ({
     const [more, setMore] = useState(false);
     if (loading) return <RowPlaceholders />;
     if (!queue.length) return <p className={styles.note}>{emptyNote}</p>;
-    const shown = queue.slice(0, searching || more ? LONG : SHORT);
+    const shown = searching ? queue : queue.slice(0, more ? LONG : SHORT);
     return (
         <>
             <SongRows
@@ -148,7 +159,8 @@ export const SailTopSongs = ({ artistName, routeId }: { artistName: string; rout
                     ]}
                     value={kind}
                 />
-                {songs.length > SHORT && (
+                {/* (kept while a search is typed, so a shorter list can still be cleared) */}
+                {(songs.length > SHORT || !!search) && (
                     <SearchPill label="Search top songs" onChange={setSearch} value={search} />
                 )}
             </div>
@@ -185,6 +197,7 @@ export const SailFavoriteSongs = ({ routeId }: { routeId: string }) => {
         key: 'album-artist-favorite-songs-query-type',
     });
     const sort = useAppStore((state) => state.albumArtistDetailFavoriteSongsSort);
+    const setSort = useAppStore((state) => state.actions.setAlbumArtistDetailFavoriteSongsSort);
 
     let shownKind = kind;
     if (canShowRatings && !showFavorites) shownKind = 'rating';
@@ -223,6 +236,10 @@ export const SailFavoriteSongs = ({ routeId }: { routeId: string }) => {
     if (!showFavorites && !canShowRatings) return null;
     if (!checking && !any) return null;
 
+    const sortLabel =
+        CLIENT_SIDE_SONG_FILTERS.find((filter) => filter.value === sort.sortBy)?.name || 'Sort';
+    const ascending = sort.sortOrder === SortOrder.ASC;
+
     return (
         <section aria-label={t('page.albumArtistDetail.favoriteSongs')} className={styles.section}>
             <div className={styles.head}>
@@ -246,7 +263,7 @@ export const SailFavoriteSongs = ({ routeId }: { routeId: string }) => {
                     )}
                 </div>
             </div>
-            {(showFavorites && canShowRatings) || songs.length > SHORT ? (
+            {(showFavorites && canShowRatings) || songs.length > 1 || !!search ? (
                 <div className={styles.subRow}>
                     {showFavorites && canShowRatings && (
                         <Choice
@@ -259,7 +276,37 @@ export const SailFavoriteSongs = ({ routeId }: { routeId: string }) => {
                             value={kind}
                         />
                     )}
-                    {songs.length > SHORT && (
+                    {songs.length > 1 && (
+                        <>
+                            <ListSortByDropdownControlled
+                                filters={CLIENT_SIDE_SONG_FILTERS}
+                                itemType={LibraryItem.SONG}
+                                setSortBy={(value) =>
+                                    setSort(value as SongListSort, sort.sortOrder)
+                                }
+                                sortBy={sort.sortBy}
+                                target={
+                                    <button className={tokens.pill} title="Sort by" type="button">
+                                        <Icon icon="sort" size="sm" />
+                                        {sortLabel}
+                                    </button>
+                                }
+                            />
+                            <button
+                                aria-label={ascending ? 'Ascending order' : 'Descending order'}
+                                className={tokens.iconButton}
+                                onClick={() =>
+                                    setSort(sort.sortBy, ascending ? SortOrder.DESC : SortOrder.ASC)
+                                }
+                                title={ascending ? 'Ascending order' : 'Descending order'}
+                                type="button"
+                            >
+                                <Icon icon={ascending ? 'sortAsc' : 'sortDesc'} size="md" />
+                            </button>
+                        </>
+                    )}
+                    {/* (kept while a search is typed, so a shorter list can still be cleared) */}
+                    {(songs.length > SHORT || !!search) && (
                         <SearchPill
                             label="Search favorite songs"
                             onChange={setSearch}
