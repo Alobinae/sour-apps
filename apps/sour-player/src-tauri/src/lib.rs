@@ -2,6 +2,7 @@
 //! through `window.api` (src/renderer/platform/tauri-api.ts turns those calls into the commands below), and
 //! hears back through the "sour-bus" event (bus.rs) and "hermes-update" (updater.rs).
 
+mod appimage;
 mod bus;
 mod discord;
 mod dlna;

@@ -107,6 +107,8 @@ pub fn audio_filter(speed: f64, preserve_pitch: bool) -> String {
     parts.join(",")
 }
 
+/// how FFmpeg is started: no console window on Windows, and not with the AppImage's own libraries on Linux
+/// (appimage.rs: a system FFmpeg would load them and fail, and casting at speed would act as if it were missing)
 fn hidden(command: &mut Command) -> &mut Command {
     #[cfg(windows)]
     {
@@ -114,7 +116,7 @@ fn hidden(command: &mut Command) -> &mut Command {
         // no console window flashing up
         command.creation_flags(0x0800_0000);
     }
-    command
+    crate::appimage::without_appimage_env(command)
 }
 
 fn has_ffmpeg() -> bool {
