@@ -156,6 +156,20 @@ final class SourPhoneTests: XCTestCase {
         tap(el)
         sleep(1)
         el.typeText(text)
+        // a slow GitHub Mac can drop letters (the old app's user name once arrived as "t", so it never signed
+        // in): what arrived is checked, and typed again one letter at a time (a password box shows dots, so
+        // only their number is compared)
+        let secure = el.elementType == .secureTextField
+        let got = (el.value as? String) ?? ""
+        if got.count != text.count || (!secure && got != text) {
+            note("typing again (\(secure ? "\(got.count) of \(text.count) letters" : "'\(got)' instead of '\(text)'"))")
+            el.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
+            sleep(1)
+            el.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: got.count + 2))
+            for letter in text {
+                el.typeText(String(letter))
+            }
+        }
         keyboardDone()
     }
 
