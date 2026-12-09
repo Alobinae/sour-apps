@@ -9,7 +9,12 @@
     isolation: isolate;
 }
 
-/* ---- the glow: the cover blurred far out, fading into the page's own colour ---- */
+/*
+ * ---- the glow: the cover blurred far out, fading into the page's own colour ----
+ * How strong it is was worked out for the words over it: with a pure white cover on a dark page (or a black
+ * one on a light page) the top's quieter words still read at about 4.5:1 in the default themes. The extra
+ * saturation keeps colourful covers vivid without making white or black ones any stronger.
+ */
 .glow {
     position: absolute;
     top: 0;
@@ -19,22 +24,22 @@
     height: clamp(420px, 72vh, 860px);
     overflow: hidden;
     pointer-events: none;
-    opacity: 0.5;
+    opacity: 0.36;
     mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 55%) 50%, transparent 100%);
     animation: glow-in 700ms var(--s-ease) both;
 
     /* on a light page a quieter glow, so dark text stays easy to read */
     @mixin light {
-        opacity: 0.34;
+        opacity: 0.28;
     }
 }
 
-/* a thin veil of the page colour: very bright covers don't shout */
+/* a veil of the page colour: very bright (or very dark) covers don't shout */
 .glow::after {
     position: absolute;
     inset: 0;
     content: '';
-    background: color-mix(in srgb, var(--s-bg) 22%, transparent);
+    background: color-mix(in srgb, var(--s-bg) 45%, transparent);
 }
 
 .glow .glow-frame {
@@ -50,7 +55,14 @@
     height: 100%;
     object-fit: cover;
     border-radius: 0;
-    filter: blur(80px) saturate(1.4);
+    filter: blur(var(--glow-blur, 80px)) saturate(1.6);
+}
+
+/* the cover's colour instead of the picture (the album background setting off) */
+.glow .wash {
+    position: absolute;
+    inset: 0;
+    background: var(--wash);
 }
 
 @keyframes glow-in {
@@ -67,6 +79,9 @@
 /* ---- the top: cover on the left, the words and the buttons beside it ---- */
 .top {
     --cover: clamp(200px, 16vw, 360px);
+
+    /* the quieter words (kind, facts, description) sit on the glow: a touch stronger than --s-muted */
+    --top-muted: color-mix(in srgb, var(--s-muted) 75%, var(--s-fg));
 
     display: grid;
     grid-template-areas:
@@ -201,7 +216,7 @@
     align-items: center;
     font-size: 12px;
     font-weight: 700;
-    color: var(--s-muted);
+    color: var(--top-muted);
     text-transform: uppercase;
     letter-spacing: 0.08em;
 }
@@ -262,7 +277,7 @@
     row-gap: 2px;
     font-size: 14px;
     font-variant-numeric: tabular-nums;
-    color: var(--s-muted);
+    color: var(--top-muted);
 }
 
 .meta-item:not(:first-child)::before {
@@ -274,7 +289,7 @@
     max-width: 75ch;
     font-size: 14px;
     line-height: 1.55;
-    color: var(--s-muted);
+    color: var(--top-muted);
     overflow-wrap: anywhere;
     white-space: pre-wrap;
 }
