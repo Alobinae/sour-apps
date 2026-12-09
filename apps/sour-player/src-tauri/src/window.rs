@@ -128,6 +128,13 @@ fn browser_args(settings: &Settings) -> String {
     if settings.bool("disable_gpu") {
         args.push_str(" --disable-gpu");
     }
+    // the server form's "Ignore CORS" / "Ignore SSL" switches (from the next start, as in Electron)
+    if settings.bool("ignore_cors") {
+        args.push_str(" --disable-web-security");
+    }
+    if settings.bool("ignore_ssl") {
+        args.push_str(" --ignore-certificate-errors");
+    }
     args
 }
 
