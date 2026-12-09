@@ -1,5 +1,6 @@
 import type { Song } from '/@/shared/types/domain-types';
 
+import { useEffect } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
@@ -100,4 +101,28 @@ export const phoneTranscode = <T extends { bitrate?: number; enabled?: boolean; 
     const { dataSaver } = usePhoneStore.getState().settings;
     if (!dataSaver || phoneNet.type !== 'cellular') return transcode;
     return { ...transcode, bitrate: 128, enabled: true, format: 'mp3' };
+};
+
+// ---------- (0.17) Sail on phones: the shell's own state (not saved) ----------
+interface PhoneShellState {
+    // Sail's Now Playing screen is open
+    nowPlaying: boolean;
+    // what a page asked the top bar to call it (null: the shell names it from the address)
+    title: null | string;
+}
+
+export const usePhoneShell = create<PhoneShellState>(() => ({ nowPlaying: false, title: null }));
+
+export const setNowPlaying = (open: boolean) => usePhoneShell.setState({ nowPlaying: open });
+
+// a page names itself in the phone's top bar while it shows (an album's or a playlist's name, say);
+// usePhoneTitle(undefined) leaves the shell's own name for the page
+export const usePhoneTitle = (title?: null | string) => {
+    useEffect(() => {
+        if (!title) return undefined;
+        usePhoneShell.setState({ title });
+        return () => {
+            if (usePhoneShell.getState().title === title) usePhoneShell.setState({ title: null });
+        };
+    }, [title]);
 };

@@ -22,3 +22,121 @@
     border: 0;
     border-radius: 10px;
 }
+
+/* ---------- (0.17) Sail ---------- */
+
+/* inner pages: a slim glass bar floating over the top of the page (the page starts under it, then scrolls
+   under it), with a round back button and the page's name */
+.sail-bar {
+    position: relative;
+    z-index: 120;
+    display: flex;
+    grid-area: main-content;
+    gap: 10px;
+    align-items: center;
+    align-self: start;
+    min-height: 50px;
+    padding: 4px 16px 4px 5px;
+    margin: 6px 10px 0;
+    background: linear-gradient(var(--sail-surface), var(--sail-surface)), var(--sail-glass);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-pill, 999px);
+    box-shadow:
+        0 8px 24px -10px rgb(0 0 0 / 45%),
+        inset 0 1px 0 rgb(255 255 255 / 6%);
+    backdrop-filter: blur(24px) saturate(1.5);
+}
+
+.sail-back {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    color: var(--sail-fg);
+    cursor: pointer;
+    background: var(--sail-surface-2);
+    border: 0;
+    border-radius: 50%;
+}
+
+.sail-back:focus-visible {
+    outline: 2px solid var(--sail-accent);
+    outline-offset: 2px;
+}
+
+.sail-title {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+}
+
+/* the first page of a tab: its name big, your picture on the right (it scrolls away with the page) */
+.root-title {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 64px;
+    padding: 14px 16px 6px;
+}
+
+.root-title h1 {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+}
+
+.me {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    color: var(--sail-fg);
+    cursor: pointer;
+    background: var(--sail-surface-2);
+    border: 0;
+    border-radius: 50%;
+}
+
+.me:focus-visible {
+    outline: 2px solid var(--sail-accent);
+    outline-offset: 2px;
+}
+
+/* a phone on its side: everything a little shorter */
+@media (orientation: landscape) and (height <= 540px) {
+    .sail-bar {
+        min-height: 44px;
+        margin-top: 4px;
+    }
+
+    .sail-back {
+        width: 34px;
+        height: 34px;
+    }
+
+    .root-title {
+        min-height: 50px;
+        padding-top: 8px;
+    }
+
+    .root-title h1 {
+        font-size: 24px;
+    }
+}

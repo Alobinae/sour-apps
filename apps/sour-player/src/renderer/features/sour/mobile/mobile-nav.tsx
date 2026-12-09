@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router';
 import styles from './mobile-nav.module.css';
 
 import { useGroupPlayStore } from '/@/renderer/features/group-play/store/group-play.store';
+import { useIsSail } from '/@/renderer/features/home/sail/use-sail';
 import { useInbox } from '/@/renderer/features/sour/components/social10';
 import { useSourProfiles, useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { AppRoute } from '/@/renderer/router/routes';
@@ -68,17 +69,23 @@ export const isTabRoot = (path: string) =>
     path === '/' || PHONE_TABS.some((t) => !!t.to && t.to !== '/' && path === t.to);
 
 // Phones: the tab bar at the bottom, like any music app. Tapping the tab you're on takes its page
-// back to the top.
+// back to the top. (0.17) In Sail it is a floating glass pill: the place you're in is an accent pill
+// with its name, the others are icons (their names are still read out).
 export const MobileNav = () => {
     const navigate = useNavigate();
     const { pathname } = useLocation();
+    const sail = useIsSail();
     const unread = (useInbox().data ?? []).filter((m) => !m.read).length;
     const me = useSourStore((s) => s.me);
     const online = (useSourProfiles().data ?? []).filter((p) => p.online && p.id !== me?.id).length;
     // in a group: Friends (where Group Play lives) shows its dot
     const grouped = useGroupPlayStore((s) => !!s.code);
     return (
-        <nav className={styles.nav}>
+        <nav
+            aria-label={sail ? 'Places' : undefined}
+            className={clsx(styles.nav, { [styles.sail]: sail })}
+            data-phone-float={sail ? '' : undefined}
+        >
             {PHONE_TABS.map((tab) => {
                 const active = tab.match(pathname);
                 const badge =
@@ -90,7 +97,11 @@ export const MobileNav = () => {
                 return (
                     <button
                         aria-current={active ? 'page' : undefined}
-                        aria-label={tab.label}
+                        aria-label={
+                            sail && tab.label === 'Sour' && unread
+                                ? `Sour, ${unread} unread`
+                                : tab.label
+                        }
                         className={clsx(styles.item, { [styles.active]: active })}
                         key={tab.label}
                         onClick={() => {
@@ -113,14 +124,18 @@ export const MobileNav = () => {
                         type="button"
                     >
                         <span className={styles.iconWrap}>
-                            <Icon icon={tab.icon} size="lg" />
+                            <Icon icon={tab.icon} size={sail ? 22 : 'lg'} />
                             {!!badge && (
                                 <span className={tab.label === 'Sour' ? styles.badge : styles.dot}>
                                     {tab.label === 'Sour' ? (badge > 9 ? '9+' : badge) : ''}
                                 </span>
                             )}
                         </span>
-                        <span>{tab.label}</span>
+                        {/* Sail: only the place you're in shows its name (the button's label says it for
+                            screen readers) */}
+                        <span aria-hidden={sail || undefined} className={styles.label}>
+                            {tab.label}
+                        </span>
                     </button>
                 );
             })}

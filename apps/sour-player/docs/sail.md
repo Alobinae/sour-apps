@@ -33,7 +33,43 @@ Classic) stay selectable in Sour Studio > Layout and keep their own code untouch
 - **Content**: centered, `max-width: 1440px`, padding 32px 40px, 40px between sections. Pages scroll under
   the mast and above the deck (bottom padding = deck height + 32px).
 
-Phones keep their own tab layout in 0.17; Sail on phones is a later step.
+## Phones
+
+Sail reaches the phone shell when `<html>` has both `sour-sail` and `sour-phone` (the Android app, the iPhone
+app, narrow windows; `sour-phone` comes from `PhoneShell`). The other looks on phones are untouched.
+
+- **Tab bar** (`mobile-nav`): a floating glass pill above the bottom edge (safe area respected), five places.
+  The current place is an accent pill with its name; the others are icons only (named for screen readers).
+  Tapping the current place scrolls to the top. A phone on its side gets a narrower bar on the left.
+- **Mini player** (`mobile-playerbar`): a glass bubble above the tab bar: the spinning record with its
+  progress ring (`layouts/mobile-layout/sail-disc.tsx`), title / artist (or the version), play / pause, next.
+  A tap or a swipe up opens Now Playing.
+- **Now Playing** (`mobile-fullscreen-player-sail*.tsx`, open state `usePhoneShell().nowPlaying` /
+  `setNowPlaying()` in `phone-store.ts`): the cover big (or the record with "Spinning vinyl"), the cover's
+  colours blurred behind everything, the version pill, title / artist, seek line with times, a big round
+  accent play button between previous and next, then bubbles: heart, lyrics (the Stage's), queue (swaps in
+  for the cover) and "more" (a sheet: Group Play, Sour Stage, music video, shuffle, repeat, jump back / ahead,
+  sleep timer, speed, volume, rating). Swipe down, the grabber, the arrow, Back or Escape close it; on the
+  cover, swipe sideways to skip and up for the queue. The Sour Stage opens over it (z 250 over 240).
+- **Top bar** (`PhoneTopBar`): inner pages get a slim glass bar with a round back button and the page's name.
+  Tab roots get a big title with your avatar instead (`PhoneRootTitle`), so **a tab's first page shouldn't
+  draw its own big title** (the old phone tab pages' `<h1>` is hidden there; `#mobile-layout[data-phone-root]`
+  marks those pages).
+- **Room for the floating bars**: measured and put on `<html>` while the Sail phone shell shows
+  (`sail-phone-space.tsx`):
+  - `--phone-top-space`: under the top bar (0 on a tab root);
+  - `--phone-bottom-space`: above the mini player and tab bar, safe area included;
+  - `--phone-page-h`: the height left between the two (scroll areas of their own use it).
+  The layout's `<main>` is already padded by the first two, so pages scroll under the bars. Something sticky
+  in a page uses `top: var(--phone-top-space)`. A page can name itself in the top bar with
+  `usePhoneTitle('Name')` (`phone-store.ts`).
+- **Sheets, menus, panels**: `src/shared/styles/sail/phone.css` (under `html.sour-sail.sour-phone`): sheets
+  and the long-press menu on `--sail-pop` with 28px top corners and a grab handle, Sail menus and toasts,
+  drawers clear of the notch, pill buttons and inputs. `sour-phone.css` still does the phone behaviour (sheets
+  from the bottom, finger sizes); `sour-ios.css` keeps only its behaviour rules in Sail (`:where()` scoped).
+- Sizes: 320px to about 900px wide, phones on their side (two columns in Now Playing), large text (heights
+  are minimums, the bars are measured). `html.sour-calm` fades instead of sliding; `sour-lowpower` drops the
+  blurs.
 
 ## Tokens
 
