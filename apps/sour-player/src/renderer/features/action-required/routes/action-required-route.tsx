@@ -65,7 +65,7 @@ const ActionRequiredRoute = () => {
     }
 
     // (shown only when a credential is required)
-    const manageServers = isCredentialRequired && !isServerLock && (
+    const manageServers = isCredentialRequired && !isServerLock() && (
         <Group justify="center" wrap="nowrap">
             <Button
                 fullWidth
