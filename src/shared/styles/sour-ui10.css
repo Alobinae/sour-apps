@@ -1,0 +1,264 @@
+/* stylelint-disable selector-class-pattern, no-descending-specificity */
+
+/* The rest of the v0.10 look (Sour Studio > Customize switches each on or off) */
+
+/* pages morph in */
+.sour-morph #main-content > div:not(#sidebar, #sidebar-queue, [class*='resize']) > * {
+    animation: sour-morph-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* opacity only: a transform or filter would break sticky headers and menus inside the page while it runs */
+@keyframes sour-morph-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+/* parallax headers */
+.sour-parallax [class*='library-header-module-image-section'] {
+    opacity: max(0, calc(1 - var(--sour-scroll, 0) / 380));
+    transform: translateY(calc(var(--sour-scroll, 0) * 0.35px));
+}
+
+.sour-parallax [class*='library-header-module-metadata-section'] {
+    opacity: calc(1 - var(--sour-scroll, 0) / 500);
+    transform: translateY(calc(var(--sour-scroll, 0) * 0.18px));
+}
+
+/* poster album pages: a huge cover and a huge title */
+
+/* (only the header: its button row's class starts the same way and used to get this too, leaving a big gap) */
+.sour-poster[data-route='album']
+    [class*='library-header-module-library-header']:not([class*='menu']) {
+    min-height: 460px;
+}
+
+/* the big cover gets a column as wide as it is (it used to spill over the album's title) */
+@media (width >= 1000px) {
+    .sour-poster:not(.sour-phone)[data-route='album']
+        [class*='library-header-module-library-header']:not([class*='menu']) {
+        grid-template-columns: 320px minmax(0, 1fr);
+    }
+}
+
+.sour-poster[data-route='album'] [class*='library-header-module-image'] {
+    width: 320px !important;
+    height: 320px !important;
+    border-radius: 18px;
+    box-shadow: 0 30px 80px rgb(0 0 0 / 55%);
+}
+
+.sour-poster[data-route='album'] [class*='library-header-module-title'] {
+    font-size: clamp(2.5rem, 6dvw, 5.5rem);
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+}
+
+/* light that follows the time of day (when nothing is playing) */
+.sour-daylight[data-daypart='dawn'] {
+    --liquid: var(--liquid-tint, #f0a46b);
+}
+
+.sour-daylight[data-daypart='day'] {
+    --liquid: var(--liquid-tint, #6bb8f0);
+}
+
+.sour-daylight[data-daypart='dusk'] {
+    --liquid: var(--liquid-tint, #c46bf0);
+}
+
+.sour-daylight[data-daypart='night'] {
+    --liquid: var(--liquid-tint, #3c4fa8);
+}
+
+/* gallery library: covers only, the name shows on hover */
+.sour-gallery[data-route='albums'] [class*='item-card-module-container'] {
+    position: relative;
+    padding: 0;
+    overflow: hidden;
+    background: none;
+}
+
+.sour-gallery[data-route='albums'] [class*='item-card-module-image-container'] img {
+    border-radius: 14px;
+}
+
+.sour-gallery[data-route='albums'] [class*='item-card-module-container'] > div:last-child {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 24px 10px 8px;
+    background: linear-gradient(transparent, rgb(0 0 0 / 80%));
+    opacity: 0;
+    transition: opacity 150ms ease;
+}
+
+.sour-gallery[data-route='albums'] [class*='item-card-module-container']:hover > div:last-child {
+    opacity: 1;
+}
+
+/* focus mode: just the page and the player */
+.sour-focus #sidebar,
+.sour-focus #sidebar-queue,
+.sour-focus [class*='resize'] {
+    display: none !important;
+}
+
+.sour-focus #main-content {
+    grid-template-columns: 1fr !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sour-morph #main-content > div > * {
+        animation: none;
+    }
+
+    /* (0.16) the cover and the titles still fade as the page scrolls (fading isn't movement); they only stop
+       drifting. On computers that ask for less motion (many Linux desktops do) nothing faded at all. */
+    .sour-parallax [class*='library-header-module-image-section'],
+    .sour-parallax [class*='library-header-module-metadata-section'] {
+        transform: none;
+    }
+}
+
+/* colourful icons */
+html[data-icons='colour'] svg[stroke-width] {
+    color: var(--liquid, var(--theme-colors-primary));
+}
+
+/* profile layouts */
+[data-profile-layout='centered'] [class*='people-module-profile-head'] {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+[data-profile-layout='centered'] [class*='people-module-profile'] {
+    max-width: 760px;
+    margin-inline: auto;
+}
+
+[data-profile-layout='compact'] [class*='people-module-profile'] {
+    max-width: 560px;
+    margin-inline: auto;
+    font-size: 0.92em;
+}
+
+[data-profile-layout='compact'] [class*='banner'] {
+    max-height: 110px;
+}
+
+/* sidebar on the right: its resize handle would drag backwards, so it keeps its width there */
+.sour-sidebar-right #sidebar [class*='resize-handle'] {
+    display: none;
+}
+
+/* ---------- 0.10.4 ---------- */
+
+/* low-power mode: no animations, transitions or blur */
+.sour-lowpower *,
+.sour-lowpower *::before,
+.sour-lowpower *::after {
+    backdrop-filter: none !important;
+    transition: none !important;
+    animation: none !important;
+}
+
+/* high contrast */
+.sour-contrast {
+    --theme-colors-foreground: #fff !important;
+    --theme-colors-border: #fff !important;
+}
+
+.sour-contrast body,
+.sour-contrast #default-layout {
+    background: #000 !important;
+}
+
+.sour-contrast a,
+.sour-contrast button {
+    text-decoration-thickness: 2px;
+}
+
+/* duet: lines alternate colours */
+.sour-duet [class*='sour-stage-module-line']:nth-child(odd) {
+    color: #7ad7ff;
+}
+
+.sour-duet [class*='sour-stage-module-line']:nth-child(even) {
+    color: #ff8fd0;
+}
+
+/* Stage layouts */
+[data-stage-layout='lyrics'] [class*='sour-stage-module-left'] {
+    display: none;
+}
+
+[data-stage-layout='lyrics'] [class*='sour-stage-module-lyrics-column'] {
+    flex: 1;
+    max-width: 1100px;
+    margin-inline: auto;
+}
+
+[data-stage-layout='cover'] [class*='sour-stage-module-lyrics-column'] {
+    display: none;
+}
+
+[data-stage-layout='cover'] [class*='sour-stage-module-left'] {
+    flex: 1;
+    align-items: center;
+}
+
+/* sidebar skins from the shop. (0.16) The newer looks (Bubble, Liquid) draw the sidebar as a panel of
+   their own with its border and shadow, and that drew over the skins: only a slightly different dark was
+   left of them. These now win in every look, and are plain to see. */
+html[data-sidebar-skin='sidebar-glass']:not(.sour-phone, .sour-ios) #sidebar {
+    background: linear-gradient(160deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 5%)) !important;
+    border: 1px solid rgb(255 255 255 / 30%) !important;
+    box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 38%),
+        0 14px 34px rgb(0 0 0 / 38%) !important;
+    backdrop-filter: blur(30px) saturate(1.8);
+}
+
+html[data-sidebar-skin='sidebar-wood']:not(.sour-phone, .sour-ios) #sidebar {
+    background:
+        repeating-linear-gradient(90deg, rgb(0 0 0 / 10%) 0 2px, transparent 2px 9px),
+        repeating-linear-gradient(0deg, rgb(255 255 255 / 3%) 0 1px, transparent 1px 46px),
+        linear-gradient(180deg, #6b4526, #3b2414) !important;
+    border: 1px solid #8a5e36 !important;
+    box-shadow:
+        inset 0 0 0 2px rgb(0 0 0 / 28%),
+        inset 0 0 46px rgb(0 0 0 / 38%),
+        0 12px 28px rgb(0 0 0 / 40%) !important;
+}
+
+html[data-sidebar-skin='sidebar-neon']:not(.sour-phone, .sour-ios) #sidebar {
+    background: linear-gradient(180deg, #1a0738, #0d0420 55%, #06021a) !important;
+    border: 1px solid #ff5c8a !important;
+    box-shadow:
+        inset 0 0 26px rgb(255 92 138 / 24%),
+        0 0 24px rgb(255 92 138 / 50%),
+        0 0 3px #36e0ff !important;
+}
+
+html[data-sidebar-skin='sidebar-neon']:not(.sour-phone, .sour-ios) #sidebar a[aria-current='page'],
+html[data-sidebar-skin='sidebar-neon']:not(.sour-phone, .sour-ios) #sidebar a[class*='active'] {
+    text-shadow: 0 0 10px rgb(54 224 255 / 80%);
+}
+
+html[data-sidebar-skin='sidebar-pixel']:not(.sour-phone, .sour-ios) #sidebar {
+    font-family: ui-monospace, Consolas, monospace;
+    background:
+        repeating-linear-gradient(0deg, rgb(255 255 255 / 4%) 0 2px, transparent 2px 4px), #1d1d2b !important;
+    border: 3px solid #eee !important;
+    border-radius: 0 !important;
+    box-shadow: 6px 6px 0 rgb(0 0 0 / 55%) !important;
+}
+
+html[data-sidebar-skin='sidebar-pixel']:not(.sour-phone, .sour-ios) #sidebar * {
+    border-radius: 0 !important;
+}

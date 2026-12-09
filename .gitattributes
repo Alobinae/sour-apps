@@ -1,0 +1,19 @@
+*       text    eol=lf
+*.exe   binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.ico   binary
+*.icns  binary
+*.webp  binary
+*.eot   binary
+*.otf   binary
+*.ttf   binary
+*.woff  binary
+*.woff2 binary
+*.aac   binary
+*.mp3   binary
+*.m4a   binary
+*.ogg   binary
+*.wav   binary
+*.flac  binary

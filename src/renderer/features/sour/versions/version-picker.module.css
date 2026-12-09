@@ -1,0 +1,197 @@
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 4px 6px 4px 4px;
+    border-radius: 12px;
+    transition: background 0.18s ease;
+}
+
+.row:hover {
+    background: color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent);
+}
+
+.on {
+    background: color-mix(in srgb, var(--theme-colors-primary) 16%, transparent);
+}
+
+.on:hover {
+    background: color-mix(in srgb, var(--theme-colors-primary) 22%, transparent);
+}
+
+.main {
+    display: flex;
+    flex: 1;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+    padding: 4px;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: 0;
+}
+
+.play {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    color: var(--theme-colors-primary);
+    background: color-mix(in srgb, var(--theme-colors-primary) 14%, transparent);
+    border-radius: 50%;
+}
+
+.text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    color: var(--theme-colors-foreground-muted);
+    white-space: nowrap;
+}
+
+.chip {
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--theme-colors-primary-contrast, #fff);
+    background: var(--theme-colors-primary);
+    border-radius: 999px;
+}
+
+/* the tab in front of the song's name in the player bar */
+.pill {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 4px;
+    align-items: center;
+    max-width: 180px;
+    padding: 1px 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 18px;
+    color: var(--theme-colors-primary);
+    white-space: nowrap;
+    cursor: pointer;
+    background: color-mix(in srgb, var(--theme-colors-primary) 14%, transparent);
+    border: 0;
+    border-radius: 999px;
+    transition:
+        background 0.18s ease,
+        transform 0.18s ease;
+}
+
+.pill:hover {
+    background: color-mix(in srgb, var(--theme-colors-primary) 24%, transparent);
+    transform: translateY(-1px);
+}
+
+.pill span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* (0.15.1) hearts on versions */
+.heart {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    color: var(--theme-colors-foreground-muted);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 50%;
+    transition:
+        background 0.18s ease,
+        transform 0.18s ease;
+}
+
+.heart:hover {
+    background: color-mix(in srgb, var(--theme-colors-foreground) 8%, transparent);
+}
+
+.heart:active {
+    transform: scale(0.88);
+}
+
+.hearted {
+    color: var(--theme-colors-primary);
+}
+
+/* the Favorites page: hearted versions */
+.hearted-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px 16px 12px;
+}
+
+.hearted-title {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.hearted-row {
+    display: flex;
+    gap: 8px;
+    padding-bottom: 4px;
+    overflow-x: auto;
+}
+
+.hearted-item {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+    align-items: center;
+    max-width: 240px;
+    padding: 8px 12px;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent);
+    border: 0;
+    border-radius: 12px;
+    transition: background 0.18s ease;
+}
+
+.hearted-item:hover {
+    background: color-mix(in srgb, var(--theme-colors-primary) 16%, transparent);
+}
+
+.hearted-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}

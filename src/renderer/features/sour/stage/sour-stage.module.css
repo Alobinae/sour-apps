@@ -1,0 +1,784 @@
+.stage {
+    position: fixed;
+    inset: 0 0 90px;
+    z-index: 190;
+
+    /* the window's title bar is draggable underneath: without this its drag area swallowed clicks on
+       the top of the Stage's menus */
+    -webkit-app-region: no-drag;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    overflow: hidden;
+    line-height: 1.35;
+    color: #fff;
+    background:
+        radial-gradient(circle at 25% 30%, var(--stage-color) 0%, transparent 65%),
+        linear-gradient(160deg, var(--stage-color) -40%, #0b0b0d 75%);
+    animation: stage-in 0.35s ease-out;
+}
+
+.glow {
+    position: absolute;
+    inset: -6%;
+    z-index: 0;
+    width: 112%;
+    height: 112%;
+    pointer-events: none;
+    opacity: 0.3;
+}
+
+/* a themed playlist's own picture, shown sharp with a soft dark veil so the lyrics stay readable */
+.backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background-position: center;
+    background-size: cover;
+}
+
+.backdrop::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: rgb(0 0 0 / 45%);
+}
+
+.scene {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.toolbar {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 54px;
+    padding: 12px 16px;
+    -webkit-app-region: no-drag;
+}
+
+.tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    height: 30px;
+    padding: 0 8px;
+    font: inherit;
+    font-weight: 700;
+    color: #fff;
+    cursor: pointer;
+    background: rgb(255 255 255 / 10%);
+    border: 0;
+    border-radius: 999px;
+}
+
+.tool:hover {
+    background: rgb(255 255 255 / 20%);
+}
+
+.on {
+    color: #151515;
+    background: var(--theme-colors-primary);
+}
+
+.main {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.1fr);
+    gap: 4vw;
+    align-items: center;
+    min-height: 0;
+    padding: 0 5vw;
+}
+
+/* Video view: the music video big in the middle, the song under it */
+.video-main {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding: 0 4vw;
+    overflow: hidden;
+}
+
+.video-box {
+    /* as big as fits between the toolbar and the visualizer, with room for the controls and the title
+       (the Stage leaves 90px for the player bar, 60px for its toolbar and about 160px for the visualizer) */
+    width: min(100%, calc((100dvh - 440px) * 16 / 9), 1600px);
+}
+
+.left {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    align-items: center;
+    min-width: 0;
+}
+
+.cover-wrap {
+    --beat: 0;
+
+    width: min(42vh, 30vw);
+    aspect-ratio: 1;
+    transform: scale(calc(1 + var(--beat) * 0.025));
+    perspective: 900px;
+}
+
+.card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    transform-style: preserve-3d;
+    transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* the cover before, peeling off (peel-off.tsx) */
+.peel {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    transform: translateZ(2px);
+}
+
+.peel-stuck {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 14px;
+}
+
+.peel-stuck img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation: none !important;
+}
+
+.peel-shadow {
+    position: absolute;
+    inset: -100%;
+    filter: drop-shadow(5px 7px 9px rgb(0 0 0 / 45%));
+}
+
+.peel-flap {
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(0 0, 0 0, 0 0);
+}
+
+.flipped {
+    transform: rotateY(180deg) !important;
+}
+
+.front,
+.back {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 14px;
+    box-shadow: 0 24px 60px rgb(0 0 0 / 55%);
+    backface-visibility: hidden;
+}
+
+.front {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgb(255 255 255 / 8%);
+}
+
+.front img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.vinyl {
+    background: repeating-radial-gradient(circle, #111 0 2px, #1c1c1c 2px 4px);
+    border-radius: 50%;
+}
+
+.vinyl img {
+    width: 42%;
+    height: 42%;
+    border-radius: 50%;
+}
+
+.spinning {
+    animation: spin 4s linear infinite;
+}
+
+.hole {
+    position: absolute;
+    width: 3%;
+    height: 3%;
+    background: #0b0b0d;
+    border-radius: 50%;
+}
+
+.back {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 20px;
+    overflow: auto;
+    text-align: left;
+    background: rgb(20 20 24 / 92%);
+    transform: rotateY(180deg);
+}
+
+.back-title {
+    font-size: 1.3rem;
+    font-weight: 800;
+}
+
+.muted {
+    font-size: 0.85rem;
+    color: rgb(255 255 255 / 60%);
+}
+
+.facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 14px;
+    margin: 10px 0;
+    font-size: 0.9rem;
+}
+
+.facts dt {
+    color: rgb(255 255 255 / 60%);
+}
+
+.facts dd {
+    margin: 0;
+}
+
+.fans {
+    margin-bottom: 8px;
+    font-size: 0.85rem;
+}
+
+.titles {
+    max-width: 100%;
+    text-align: center;
+}
+
+/* (0.15) the song's version, over any album colour */
+.titles .stage-pill {
+    margin-bottom: 4px;
+    color: #fff;
+    background: rgb(0 0 0 / 30%);
+    backdrop-filter: blur(6px);
+}
+
+.titles .stage-pill:hover {
+    background: rgb(0 0 0 / 42%);
+}
+
+/* (0.16.2) phones: a tab a finger can hit (it was 20 px tall) */
+.phone .titles .stage-pill {
+    min-height: 34px;
+    padding: 6px 14px;
+    margin-bottom: 8px;
+    font-size: 13px;
+}
+
+.title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: clamp(1.4rem, 2.6vw, 2.4rem);
+    font-weight: 800;
+    white-space: nowrap;
+    text-shadow: 0 2px 14px rgb(0 0 0 / 50%);
+}
+
+.artist {
+    font-size: 1.1rem;
+    color: rgb(255 255 255 / 75%);
+}
+
+.why {
+    display: inline-block;
+    padding: 2px 12px;
+    margin-top: 8px;
+    font-size: 0.8rem;
+    background: rgb(255 255 255 / 12%);
+    border-radius: 999px;
+}
+
+.loop-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+}
+
+/* lyrics with their tools on top (the old separate lyrics view lives here now) */
+.lyrics-column {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+    max-height: 100%;
+}
+
+.lyric-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    justify-content: flex-end;
+    opacity: 0.55;
+    transition: opacity 0.2s;
+}
+
+.lyric-tools:hover {
+    opacity: 1;
+}
+
+.text-tool {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    height: 26px;
+    padding: 0 10px;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #fff;
+    cursor: pointer;
+    background: rgb(255 255 255 / 10%);
+    border: 0;
+    border-radius: 999px;
+}
+
+.text-tool:hover {
+    background: rgb(255 255 255 / 22%);
+}
+
+.offset {
+    min-width: 3.4em;
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+    color: rgb(255 255 255 / 70%);
+    text-align: center;
+}
+
+/* karaoke: each word fills with colour as it's sung */
+.word {
+    color: transparent;
+    text-shadow: none;
+    background: linear-gradient(
+        90deg,
+        var(--theme-colors-primary) var(--fill, 0%),
+        rgb(255 255 255 / 55%) var(--fill, 0%)
+    );
+    background-clip: text;
+}
+
+.lyrics {
+    flex: 1;
+    min-height: 0;
+    max-height: 100%;
+    padding: 30vh 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(transparent 0%, #000 22%, #000 78%, transparent 100%);
+}
+
+.line {
+    padding: 8px 0;
+    font-size: clamp(1.1rem, 1.8vw, 1.7rem);
+    font-weight: 700;
+    color: rgb(255 255 255 / 45%);
+    transform-origin: left center;
+    transition:
+        color 0.3s,
+        transform 0.3s;
+}
+
+.centered .line {
+    text-align: center;
+    transform-origin: center;
+}
+
+.past {
+    color: rgb(255 255 255 / 25%);
+}
+
+.current {
+    color: #fff;
+    text-shadow: 0 0 22px rgb(255 255 255 / 25%);
+    transform: scale(1.06);
+}
+
+.karaoke .current {
+    color: rgb(255 255 255 / 45%);
+    text-shadow: none;
+}
+
+.huge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    mask-image: none;
+}
+
+.huge-line {
+    font-size: clamp(2rem, 5vw, 4.6rem);
+    font-weight: 900;
+    line-height: 1.15;
+    text-align: center;
+    filter: drop-shadow(0 4px 18px rgb(0 0 0 / 50%));
+}
+
+.no-lyrics {
+    font-size: 1.2rem;
+    color: rgb(255 255 255 / 50%);
+    text-align: center;
+}
+
+.bottom {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0 5vw 12px;
+}
+
+.viz {
+    height: 110px;
+}
+
+/* the Soul's battle box needs more room than a strip */
+.viz-tall {
+    height: min(190px, 24vh);
+}
+
+.info {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 30px;
+}
+
+.friends {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.friend {
+    padding: 0;
+    cursor: pointer;
+    background: none;
+    border: 0;
+}
+
+.countdown {
+    padding: 4px 14px;
+    font-size: 0.85rem;
+    background: rgb(255 255 255 / 12%);
+    border-radius: 999px;
+    animation: stage-in 0.4s ease-out;
+}
+
+@media (width < 900px) {
+    .main {
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-columns: 1fr;
+    }
+
+    .cover-wrap {
+        width: min(28vh, 60vw);
+    }
+}
+
+@keyframes stage-in {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.toolbar * {
+    -webkit-app-region: no-drag;
+}
+
+/* Phones: the Stage is the full screen player - one column (cover, song, controls, lyrics) over the
+   whole screen, with the player's buttons at the bottom */
+.phone {
+    inset: 0;
+    z-index: 250;
+    padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
+}
+
+.phone .toolbar {
+    /* one row you can swipe sideways (it used to wrap into three rows and cover the album art) */
+    flex-wrap: nowrap;
+    gap: 6px;
+    justify-content: flex-start;
+    min-height: 0;
+    padding: 8px 12px 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+}
+
+.phone .toolbar::-webkit-scrollbar {
+    display: none;
+}
+
+.phone .toolbar > * {
+    flex-shrink: 0;
+}
+
+.phone .toolbar > button:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+}
+
+.phone .main {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: stretch;
+    padding: 10px 18px 0;
+    overflow: hidden;
+}
+
+.phone .left {
+    flex: none;
+    gap: 8px;
+}
+
+.phone .cover-wrap {
+    width: min(56vw, 28vh);
+}
+
+.phone-no-lyrics .cover-wrap {
+    width: min(82vw, 46vh);
+}
+
+.phone .title {
+    font-size: 1.35rem;
+}
+
+.phone .artist {
+    font-size: 1rem;
+}
+
+.phone .loop-row {
+    gap: 6px;
+    margin-top: 2px;
+}
+
+/* phones: speed and rain, no A-B loop (it needs a steady hand on a tiny progress bar) */
+.phone .loop-row > button,
+.phone .loop-row > span {
+    display: none;
+}
+
+.phone-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+}
+
+.phone .lyrics-column {
+    flex: 1;
+    width: 100%;
+}
+
+.phone-no-lyrics .lyrics-column {
+    display: none;
+}
+
+.phone .lyrics {
+    padding: 10vh 0;
+}
+
+.phone .line {
+    padding: 6px 0;
+    font-size: 1.1rem;
+}
+
+.phone .huge-line {
+    font-size: 1.9rem;
+}
+
+.phone .bottom {
+    gap: 2px;
+    padding: 0 8px 6px;
+}
+
+.phone .viz {
+    height: 52px;
+}
+
+.phone .viz-tall {
+    height: min(130px, 16vh);
+}
+
+/* a translated line under the original (Translate in the lyrics tools) */
+.translation {
+    margin-top: 2px;
+    font-size: 0.55em;
+    font-weight: 500;
+    opacity: 0.7;
+}
+
+/* Stormy night: a faint flash of far-away lightning */
+.lightning {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+        radial-gradient(
+            circle at var(--x, 70%) 4%,
+            rgb(225 235 255 / calc(var(--power, 0.6) * 90%)),
+            transparent 62%
+        ),
+        rgb(205 220 255 / calc(var(--power, 0.6) * 24%));
+    opacity: 0;
+    animation: lightning 1.3s linear;
+}
+
+@keyframes lightning {
+    0% {
+        opacity: 0;
+    }
+
+    3% {
+        opacity: 1;
+    }
+
+    7% {
+        opacity: 0.15;
+    }
+
+    11% {
+        opacity: 0.95;
+    }
+
+    17% {
+        opacity: 0.1;
+    }
+
+    23% {
+        opacity: 0.55;
+    }
+
+    60% {
+        opacity: 0;
+    }
+
+    100% {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lightning {
+        display: none;
+    }
+}
+
+/* a phone turned sideways: the cover and the buttons on the left, the lyrics on the right */
+@media (orientation: landscape) and (height <= 540px) {
+    .phone .main {
+        flex-direction: row;
+        gap: 16px;
+        padding: 6px 16px 0;
+    }
+
+    /* a small cover next to the song's name, then the progress and the buttons, then speed and rain */
+    .phone .left {
+        display: grid;
+        flex: 0 0 46%;
+        grid-template-areas:
+            'cover titles'
+            'controls controls'
+            'loop loop';
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 4px 14px;
+        place-content: start stretch;
+        align-items: center;
+        min-width: 0;
+        overflow-y: auto;
+    }
+
+    .phone .left > .cover-wrap,
+    .phone-no-lyrics .left > .cover-wrap {
+        grid-area: cover;
+        width: min(22vh, 18vw);
+    }
+
+    .phone .left > .titles {
+        grid-area: titles;
+        min-width: 0;
+        text-align: left;
+    }
+
+    .phone .left > .phone-controls {
+        grid-area: controls;
+    }
+
+    .phone .left > .loop-row {
+        grid-area: loop;
+    }
+
+    .phone .lyrics-column {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .phone .lyrics {
+        padding: 4vh 0;
+    }
+
+    .phone .viz,
+    .phone .viz-tall {
+        display: none;
+    }
+}

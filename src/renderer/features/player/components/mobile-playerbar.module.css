@@ -1,0 +1,134 @@
+.container {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 6px 8px;
+}
+
+.empty {
+    height: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+.card {
+    position: relative;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    height: 60px;
+    padding: 0 6px 0 8px;
+    overflow: hidden;
+    cursor: pointer;
+
+    /* the song's colour (the v0.10 look), on the app's own background */
+    background: color-mix(
+        in srgb,
+        var(--liquid-tint, var(--theme-colors-primary)) 28%,
+        var(--theme-colors-background)
+    );
+    border-radius: 14px;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 30%);
+    transition: background 0.8s ease;
+}
+
+.cover {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    overflow: hidden;
+    border-radius: 8px;
+}
+
+.cover-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.meta {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.title,
+.artist {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.title {
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+/* (0.16.2) the version tab in front of the song's name */
+.title-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+}
+
+.version-tab {
+    max-width: 104px;
+    min-height: 24px;
+    padding: 2px 9px;
+}
+
+.artist {
+    font-size: 12.5px;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.button {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    color: var(--theme-colors-foreground);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 50%;
+}
+
+.progress {
+    position: absolute;
+    right: 10px;
+    bottom: 0;
+    left: 10px;
+    height: 2px;
+    overflow: hidden;
+    background: rgb(255 255 255 / 15%);
+    border-radius: 2px;
+}
+
+.progress div {
+    width: 100%;
+    height: 100%;
+    background: var(--theme-colors-foreground);
+    transform-origin: left center;
+    transition: transform 0.25s linear;
+}
+
+/* "Listening along with ..." sits just above the player on phones */
+.listen-along {
+    position: absolute;
+    top: -34px;
+    left: 0.75rem;
+    z-index: 5;
+}
+
+.listen-along:empty {
+    display: none;
+}

@@ -1,0 +1,49 @@
+.layout {
+    position: relative;
+    display: grid;
+    grid-template-areas:
+        'window-bar'
+        'top'
+        'main-content'
+        'player'
+        'nav';
+    grid-template-rows: 0 auto minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    width: 100%;
+    max-width: 100vw;
+
+    /* the screen minus the phone's notch and gesture bar (body is padded by those) */
+    height: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+    background: var(--theme-colors-background);
+}
+
+.layout > * {
+    min-width: 0;
+}
+
+.windows,
+.macos {
+    grid-template-rows: 30px auto minmax(0, 1fr) auto auto;
+}
+
+.main-content {
+    position: relative;
+    grid-area: main-content;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+.full-screen-player-overlay {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 200;
+    overflow: hidden;
+}

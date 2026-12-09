@@ -1,0 +1,208 @@
+/* Sour Player look switches, applied as classes on <html> by the Sour look effects
+   (src/renderer/features/sour/components/look.tsx). */
+
+/* corners */
+:root.sour-corners-sharp {
+    --mantine-radius-default: 0;
+    --mantine-radius-xs: 0;
+    --mantine-radius-sm: 0;
+    --mantine-radius-md: 0;
+    --mantine-radius-lg: 0;
+    --mantine-radius-xl: 0;
+    --theme-radius-xs: 0;
+    --theme-radius-sm: 0;
+    --theme-radius-md: 0;
+    --theme-radius-lg: 0;
+    --theme-radius-xl: 0;
+}
+
+:root.sour-corners-round {
+    --mantine-radius-default: 14px;
+    --mantine-radius-xs: 6px;
+    --mantine-radius-sm: 10px;
+    --mantine-radius-md: 14px;
+    --mantine-radius-lg: 20px;
+    --mantine-radius-xl: 28px;
+    --theme-radius-xs: 6px;
+    --theme-radius-sm: 10px;
+    --theme-radius-md: 14px;
+    --theme-radius-lg: 20px;
+    --theme-radius-xl: 28px;
+}
+
+/* little press animation on buttons */
+.sour-press button:not(:disabled) {
+    transition: transform 0.08s ease-out;
+}
+
+.sour-press button:not(:disabled):active {
+    transform: scale(0.95);
+}
+
+/* lemon cursor */
+.sour-cursor,
+.sour-cursor body {
+    cursor:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cellipse cx='13' cy='14' rx='9' ry='7' transform='rotate(-35 13 14)' fill='%23F2C14E' stroke='%23856b10' stroke-width='1.5'/%3E%3Cpath d='M19 6 l3 -3' stroke='%2365a30d' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='4' cy='4' r='2.5' fill='%23fff' stroke='%23333'/%3E%3C/svg%3E")
+            3 3,
+        auto;
+}
+
+.sour-cursor a,
+.sour-cursor button,
+.sour-cursor [role='button'] {
+    cursor:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cellipse cx='13' cy='14' rx='9' ry='7' transform='rotate(-35 13 14)' fill='%239BD06B' stroke='%23365314' stroke-width='1.5'/%3E%3Cpath d='M19 6 l3 -3' stroke='%2365a30d' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='4' cy='4' r='2.5' fill='%23fff' stroke='%23333'/%3E%3C/svg%3E")
+            3 3,
+        pointer;
+}
+
+/* floating player bar: rounded and lifted off the bottom edge */
+.sour-bar-floating #player-bar {
+    padding: 0 12px 10px;
+    background: transparent !important;
+}
+
+.sour-bar-floating #player-bar > div {
+    /* the bar is normally as wide as the window; floating it needs room for the margins */
+    width: auto;
+    overflow: hidden;
+    background: var(--theme-colors-surface);
+    border: 1px solid alpha(var(--theme-colors-border), 0.8);
+    border-radius: 16px;
+    box-shadow: 0 8px 28px rgb(0 0 0 / 35%);
+}
+
+/* glass: see-through menus and popups */
+.sour-glass [class*='mantine-Popover-dropdown'],
+.sour-glass [class*='mantine-Menu-dropdown'],
+.sour-glass [class*='mantine-Modal-content'],
+.sour-glass [class*='mantine-Drawer-content'] {
+    background: alpha(var(--theme-colors-surface), 0.72) !important;
+    backdrop-filter: blur(18px) saturate(1.4);
+}
+
+/* sidebar on the right (its width stays as it is; drag it back on the left to resize) */
+.sour-sidebar-right #main-content {
+    direction: rtl;
+}
+
+.sour-sidebar-right #main-content > * {
+    direction: ltr;
+}
+
+.sour-sidebar-right #left-sidebar [class*='resize'] {
+    display: none;
+}
+
+/* the mini player covers the whole (small) window */
+.sour-mini #default-layout {
+    visibility: hidden;
+}
+
+/* Group Play blind round: listeners can't see what's playing */
+.sour-blind #player-bar [class*='left-grid-item'],
+.sour-blind [class*='mini-player-module-cover'],
+.sour-blind [class*='mini-player-module-titles'],
+.sour-blind [class*='mini-player-module-backdrop'],
+.sour-blind [class*='sour-stage-module-card'],
+.sour-blind [class*='sour-stage-module-titles'],
+.sour-blind [class*='sour-stage-module-blur'] {
+    pointer-events: none;
+    filter: blur(14px);
+}
+
+/* loading spinners become a spinning lemon */
+.sour-lemon-loader svg[class*='spinner-module-icon'] {
+    color: transparent !important;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Cellipse cx='13' cy='13' rx='10' ry='7.5' transform='rotate(-35 13 13)' fill='%23F2C14E' stroke='%23856b10' stroke-width='1.2'/%3E%3Cpath d='M20 5 l2.5 -2.5' stroke='%2365a30d' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E")
+        center / contain no-repeat;
+}
+
+/* covers fade in instead of popping */
+.sour-fade-covers img {
+    animation: sour-fade-in 0.35s ease-out;
+}
+
+/* hidden app chrome while the Sour Stage is open */
+.sour-stage-open #player-bar {
+    z-index: 0;
+}
+
+.sour-banner-pan {
+    animation: sour-banner-pan 40s ease-in-out infinite alternate;
+}
+
+@keyframes sour-banner-pan {
+    from {
+        background-position: 0% 50%;
+    }
+
+    to {
+        background-position: 100% 50%;
+    }
+}
+
+@keyframes sour-fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+/* Sour Player for iPhone: cleaner, more like iOS - the system font, frosted see-through bars at the
+   bottom, and no holiday critters wandering over the screen */
+.sour-ios body {
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+.sour-ios nav[class*='mobile-nav'],
+.sour-ios #player-bar {
+    background: rgb(20 10 24 / 72%);
+    backdrop-filter: blur(24px) saturate(180%);
+}
+
+.sour-ios nav[class*='mobile-nav'] {
+    border-top-color: rgb(255 255 255 / 8%);
+}
+
+.sour-ios [class*='holiday-layer-module-canvas'] {
+    display: none;
+}
+
+/* stylelint-disable selector-class-pattern -- Mantine's own class names */
+
+/* menus, pop-ups, dialogs and notifications over the window's title bar (or a page header, which is
+   draggable too) take their clicks: without this, the window's drag area under them swallowed them */
+.mantine-Popover-dropdown,
+.mantine-Menu-dropdown,
+.mantine-Modal-inner,
+.mantine-Drawer-inner,
+.mantine-Notifications-root,
+[data-radix-popper-content-wrapper] {
+    -webkit-app-region: no-drag;
+}
+
+/* phones: side panels (Group Play) clear of the notch and the home bar, with a close button big enough to tap
+   (on iPhones it sat under the status bar, where taps don't land) */
+.sour-ios .mantine-Drawer-header,
+.sour-phone .mantine-Drawer-header {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+}
+
+.sour-ios .mantine-Drawer-close,
+.sour-phone .mantine-Drawer-close {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+}
+
+.sour-ios .mantine-Drawer-body,
+.sour-phone .mantine-Drawer-body {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+}

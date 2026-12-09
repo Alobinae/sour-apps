@@ -1,0 +1,15 @@
+{
+    "appId": "com.anjalo.sourplayer",
+    "appName": "Sour Player",
+    "webDir": "../out/web",
+    "server": {
+        "androidScheme": "http",
+        "cleartext": true
+    },
+    "android": {
+        "adjustMarginsForEdgeToEdge": "force",
+        "loggingBehavior": "production",
+        "allowMixedContent": true,
+        "backgroundColor": "#101010"
+    }
+}

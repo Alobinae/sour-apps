@@ -1,0 +1,102 @@
+.history {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 70vh;
+    overflow-y: auto;
+}
+
+.history > * {
+    flex-shrink: 0;
+}
+
+.day {
+    margin: 4px 0;
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--theme-colors-primary);
+    text-transform: uppercase;
+}
+
+.history-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    padding: 4px 6px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+}
+
+.history-row:hover {
+    background: alpha(var(--theme-colors-foreground), 0.06);
+}
+
+.grow {
+    flex: 1;
+    min-width: 0;
+}
+
+.time {
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.splash {
+    position: fixed;
+    inset: 0;
+    z-index: 20000;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    background: var(--theme-colors-background);
+    animation: splash-out 1.5s ease-in forwards;
+}
+
+.splash-lemon {
+    font-family: 'Sour Emoji', sans-serif;
+    font-size: 5rem;
+    animation: squeeze 0.9s ease-in-out;
+}
+
+.splash-name {
+    font-size: 1.6rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+}
+
+@keyframes splash-out {
+    0%,
+    70% {
+        opacity: 1;
+    }
+
+    100% {
+        visibility: hidden;
+        opacity: 0;
+    }
+}
+
+@keyframes squeeze {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+
+    40% {
+        transform: scale(1.25, 0.8);
+    }
+
+    70% {
+        transform: scale(0.9, 1.15);
+    }
+}
