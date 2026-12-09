@@ -1,0 +1,158 @@
+# Desktop builds of the Tauri app (apps/sour-player/src-tauri): Sour Player and Citrus Player for Windows
+# and Linux, kept as build artifacts (this never makes a release). On Windows the built app is also started
+# once with SOUR_SMOKE=1: it must draw the page and report back (smoke.json, plus a screenshot) or the run fails.
+name: Desktop app (Tauri)
+
+on:
+    push:
+        branches:
+            - w1/tauri
+            - sail
+            - main
+    workflow_dispatch:
+
+concurrency:
+    group: tauri-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    build:
+        name: ${{ matrix.name }}
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - name: Windows
+                      os: windows-latest
+                      bundles: nsis
+                    - name: Linux
+                      os: ubuntu-22.04
+                      bundles: appimage,deb
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 90
+        defaults:
+            run:
+                working-directory: apps/sour-player
+        env:
+            CARGO_TERM_COLOR: always
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v6
+
+            - name: Linux packages for the window and web view
+              if: runner.os == 'Linux'
+              working-directory: .
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y --no-install-recommends \
+                      libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev \
+                      libssl-dev libdbus-1-dev patchelf file \
+                      gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
+                      gstreamer1.0-libav libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+
+            - name: Install Node
+              uses: actions/setup-node@v6
+              with:
+                  node-version: 24
+
+            - name: Install PNPM
+              uses: pnpm/action-setup@v4
+              with:
+                  package_json_file: apps/sour-player/package.json
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile --ignore-scripts
+
+            - name: Install Rust
+              uses: dtolnay/rust-toolchain@stable
+
+            - name: Rust cache
+              uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: apps/sour-player/src-tauri -> target
+                  cache-on-failure: true
+
+            - name: Build Sour Player
+              shell: bash
+              run: pnpm tauri build --bundles ${{ matrix.bundles }}
+
+            - name: Keep the Sour Player installers
+              shell: bash
+              run: |
+                  mkdir -p ../../desktop-builds
+                  find src-tauri/target/release/bundle -maxdepth 2 -type f \
+                      \( -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' \) \
+                      -exec mv {} ../../desktop-builds/ \;
+                  ls -la ../../desktop-builds
+
+            # Start the built app once: it must draw the page and say so within 90 seconds
+            - name: Start-up check (Windows)
+              if: runner.os == 'Windows'
+              shell: pwsh
+              run: |
+                  $out = Join-Path (Resolve-Path '../..') 'smoke'
+                  New-Item -ItemType Directory -Force $out | Out-Null
+                  $env:SOUR_SMOKE = '1'
+                  $env:SOUR_SMOKE_OUT = Join-Path $out 'smoke.json'
+                  $exe = (Resolve-Path 'src-tauri/target/release/sour-player.exe').Path
+                  $p = Start-Process -FilePath $exe -PassThru
+                  $null = $p.Handle
+                  $deadline = (Get-Date).AddSeconds(85)
+                  while (-not (Test-Path $env:SOUR_SMOKE_OUT) -and -not $p.HasExited -and (Get-Date) -lt $deadline) {
+                      Start-Sleep -Seconds 1
+                  }
+                  Start-Sleep -Seconds 3
+                  try {
+                      Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+                      $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+                      $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+                      $g = [System.Drawing.Graphics]::FromImage($bmp)
+                      $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+                      $bmp.Save((Join-Path $out 'screenshot.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+                  } catch {
+                      Write-Warning "No screenshot: $_"
+                  }
+                  if (-not $p.WaitForExit(60000)) {
+                      Stop-Process -Id $p.Id -Force
+                      throw 'The app did not close by itself'
+                  }
+                  if (Test-Path $env:SOUR_SMOKE_OUT) { Get-Content $env:SOUR_SMOKE_OUT } else { Write-Warning 'No smoke.json' }
+                  if ($p.ExitCode -ne 0) { throw "The start-up check failed (exit code $($p.ExitCode))" }
+
+            - name: Keep the start-up check
+              if: always() && runner.os == 'Windows'
+              uses: actions/upload-artifact@v7
+              with:
+                  name: smoke-windows
+                  path: smoke
+                  if-no-files-found: ignore
+
+            - name: Build Citrus Player
+              shell: bash
+              env:
+                  SOUR_CITRUS: '1'
+              run: pnpm tauri build --bundles ${{ matrix.bundles }} --config src-tauri/tauri.citrus.conf.json
+
+            - name: Keep the Citrus Player installers
+              shell: bash
+              run: |
+                  find src-tauri/target/release/bundle -maxdepth 2 -type f \
+                      \( -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' \) \
+                      -exec mv {} ../../desktop-builds/ \;
+                  ls -la ../../desktop-builds
+
+            - name: Upload the installers
+              uses: actions/upload-artifact@v7
+              with:
+                  name: desktop-${{ runner.os }}
+                  path: desktop-builds
+                  if-no-files-found: error
+
+            # the lock file Cargo made, to commit (there is no Rust toolchain on the owner's PC yet)
+            - name: Upload Cargo.lock
+              if: always() && runner.os == 'Windows'
+              uses: actions/upload-artifact@v7
+              with:
+                  name: cargo-lock
+                  path: apps/sour-player/src-tauri/Cargo.lock
+                  if-no-files-found: ignore

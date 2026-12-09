@@ -1,0 +1,164 @@
+import { invoke } from '@tauri-apps/api/core';
+import { getCurrent as linksAtStart, onOpenUrl } from '@tauri-apps/plugin-deep-link';
+import { openUrl } from '@tauri-apps/plugin-opener';
+
+import { bus, startBus } from './bus';
+import { desktopInfo } from './desktop-info';
+import { startUpdates } from './desktop-updates';
+import { startDragAreas } from './drag';
+import isDesktop from './is-desktop';
+import { setMediaKeys } from './shortcuts';
+import { tauriApi } from './tauri-api';
+import { sourVault } from './vault';
+
+// Runs before the app (tauri.vite.config.ts puts it ahead of main.tsx): gives the page the desktop app's
+// window.api and window.sourVault, window dragging, links that open in the browser, the app's own links
+// (sourplayer://), media keys, updates, and the CI start-up check.
+
+const info = desktopInfo();
+
+// The mpv engine and DLNA speakers are not in the Tauri app yet: a saved choice of either plays through the
+// browser engine instead (before the settings store reads it).
+const SETTINGS_KEY = 'store_settings';
+const keepBrowserEngine = () => {
+    try {
+        const raw = localStorage.getItem(SETTINGS_KEY);
+        if (!raw) {
+            return;
+        }
+        const saved = JSON.parse(raw) as { state?: { playback?: { type?: string } } };
+        const playback = saved.state?.playback;
+        if (playback && (playback.type === 'local' || playback.type === 'dlna')) {
+            playback.type = 'web';
+            localStorage.setItem(SETTINGS_KEY, JSON.stringify(saved));
+        }
+    } catch {
+        // a damaged saved state is the settings store's to deal with
+    }
+};
+
+// http(s) links leave the app for the browser, as in the Electron app
+const isOutside = (href: string) => {
+    try {
+        const url = new URL(href, location.href);
+        return /^https?:$/.test(url.protocol) && url.origin !== location.origin;
+    } catch {
+        return false;
+    }
+};
+
+const openOutside = (href: string) =>
+    openUrl(new URL(href, location.href).href).catch((error) =>
+        console.warn('[desktop] could not open the link', error),
+    );
+
+const startLinks = () => {
+    document.addEventListener('click', (event) => {
+        if (event.defaultPrevented || event.button !== 0) {
+            return;
+        }
+        const anchor = (event.target as Element | null)?.closest?.('a[href]');
+        const href = anchor?.getAttribute('href');
+        if (!href || !isOutside(href)) {
+            return;
+        }
+        event.preventDefault();
+        void openOutside(href);
+    });
+    const open = window.open.bind(window);
+    window.open = (url?: string | URL, target?: string, features?: string) => {
+        const href = url === undefined ? '' : String(url);
+        if (href && isOutside(href)) {
+            void openOutside(href);
+            return null;
+        }
+        return open(url, target, features);
+    };
+};
+
+// sourplayer://listen/<friend> (Citrus Player: citrusplayer://...). The page knows the sourplayer:// form.
+let lastLink = '';
+let lastAt = 0;
+const openLink = (link: unknown) => {
+    if (typeof link !== 'string') {
+        return;
+    }
+    const normalized = link.replace(/^citrusplayer:\/\//i, 'sourplayer://');
+    if (!/^sourplayer:\/\//i.test(normalized)) {
+        return;
+    }
+    // the same link can come twice (the second start of the app and the link plugin)
+    const now = Date.now();
+    if (normalized === lastLink && now - lastAt < 3000) {
+        return;
+    }
+    lastLink = normalized;
+    lastAt = now;
+    bus.emitHeld('sour-open-url', normalized);
+};
+
+const startDeepLinks = () => {
+    bus.on('sour-deep-link', (_event, link) => openLink(link));
+    linksAtStart()
+        .then((links) => links?.forEach(openLink))
+        .catch(() => undefined);
+    onOpenUrl((links) => links.forEach(openLink)).catch(() => undefined);
+};
+
+// CI (SOUR_SMOKE=1): once React has drawn the app, report what the page sees and let the app close
+const startSmokeCheck = () => {
+    const errors: string[] = [];
+    window.addEventListener('error', (e) => errors.push(String(e.message)));
+    window.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
+    const started = Date.now();
+    const mounted = () =>
+        Array.from(document.getElementById('root')?.children ?? []).some(
+            (el) => el.tagName !== 'SCRIPT',
+        );
+    const report = async () => {
+        const api = window.api;
+        const barStyle = await api.localSettings.get('window_window_bar_style').catch(() => null);
+        const lyrics = await invoke('settings_get', { property: 'lyrics' }).catch(() => null);
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        await invoke('smoke_ready', {
+            report: {
+                apiParts: Object.keys(api).sort(),
+                desktopClass: document.documentElement.classList.contains('sour-desktop-app'),
+                errors: errors.slice(0, 10),
+                isDesktop: isDesktop(),
+                lyricsSources: lyrics,
+                mountMs: Date.now() - started,
+                platform: info.platform,
+                textSample: (document.body.innerText || '').slice(0, 200),
+                title: document.title,
+                url: location.href,
+                vault: await sourVault.available(),
+                version: info.version,
+                windowBarStyle: barStyle,
+            },
+        });
+    };
+    const wait = window.setInterval(() => {
+        if (mounted()) {
+            window.clearInterval(wait);
+            report().catch((error) => console.error('[desktop] smoke report', error));
+        }
+    }, 500);
+};
+
+if (isDesktop()) {
+    keepBrowserEngine();
+    window.api = tauriApi;
+    (window as unknown as { sourVault: typeof sourVault }).sourVault = sourVault;
+    document.documentElement.classList.add('sour-tauri');
+    startBus().catch((error) => console.error('[desktop] messages from the app', error));
+    startDragAreas();
+    startLinks();
+    startDeepLinks();
+    void setMediaKeys(true);
+    if (info.smoke) {
+        startSmokeCheck();
+    } else {
+        void startUpdates();
+    }
+}

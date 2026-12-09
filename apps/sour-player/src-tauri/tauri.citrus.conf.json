@@ -1,0 +1,22 @@
+{
+    "$schema": "https://schema.tauri.app/config/2",
+    "productName": "Citrus Player",
+    "mainBinaryName": "citrus-player",
+    "identifier": "com.urmomnumber1.citrusplayer",
+    "bundle": {
+        "icon": [
+            "icons-citrus/32x32.png",
+            "icons-citrus/128x128.png",
+            "icons-citrus/128x128@2x.png",
+            "icons-citrus/icon.icns",
+            "icons-citrus/icon.ico"
+        ]
+    },
+    "plugins": {
+        "deep-link": {
+            "desktop": {
+                "schemes": ["citrusplayer"]
+            }
+        }
+    }
+}

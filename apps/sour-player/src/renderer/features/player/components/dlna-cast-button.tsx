@@ -9,6 +9,7 @@ import { playerHandoff } from '../audio-player/engine/player-handoff';
 import { DeviceList } from '/@/renderer/features/player/components/dlna/device-list';
 import { GroupBuilder } from '/@/renderer/features/player/components/dlna/group-builder';
 import { SpeakerPropertiesButton } from '/@/renderer/features/player/components/dlna/speaker-properties-button';
+import { isTauri } from '/@/renderer/platform/is-desktop';
 import {
     usePlaybackSettings,
     usePlayerActions,
@@ -360,7 +361,8 @@ export const DlnaCastButton = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    if (!isElectron()) return null;
+    // (no DLNA in the Tauri desktop app yet)
+    if (!isElectron() || isTauri()) return null;
 
     const expandGroupDevices = devices.filter(
         (d) =>

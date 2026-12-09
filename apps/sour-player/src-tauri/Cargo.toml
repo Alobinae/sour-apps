@@ -1,0 +1,58 @@
+# Sour Player's desktop shell (Tauri v2). The page is the same React app as before; this crate is the
+# native side: the window, the tray, the mini player, updates, Discord, saved logins and the rest.
+#
+# The Tauri crates are pinned to the same minor versions as the @tauri-apps npm packages in
+# ../package.json: `tauri build` refuses to run when the two sides drift apart. Bump both together.
+
+[package]
+name = "sour-player"
+version = "0.16.2"
+description = "Sour Player, the music player of Sour Apps"
+authors = ["Alobinae"]
+license = "GPL-3.0"
+repository = "https://github.com/Alobinae/sour-apps"
+edition = "2021"
+rust-version = "1.80"
+
+[lib]
+name = "sour_player_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "~2.13", features = ["tray-icon", "image-png", "image-ico", "devtools"] }
+tauri-plugin-autostart = "~2.7"
+tauri-plugin-deep-link = "~2.6"
+tauri-plugin-dialog = "~2.9"
+tauri-plugin-global-shortcut = "~2.4"
+tauri-plugin-http = "~2.10"
+tauri-plugin-log = "~2.10"
+tauri-plugin-opener = "~2.7"
+tauri-plugin-os = "~2.4"
+tauri-plugin-process = "~2.4"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+tauri-plugin-updater = "~2.14"
+base64 = "0.22"
+keepawake = "0.5"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# saved logins (window.sourVault): the system's own password store
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
