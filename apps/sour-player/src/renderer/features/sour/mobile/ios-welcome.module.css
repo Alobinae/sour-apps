@@ -40,6 +40,9 @@
 
 .title {
     margin: 0;
+
+    /* the screen's own font, not the heading font a look or skin picks */
+    font-family: inherit;
     font-size: 34px;
     font-weight: 800;
     text-align: center;
@@ -48,6 +51,9 @@
 
 .title-small {
     margin: 0;
+
+    /* the screen's own font, not the heading font a look or skin picks */
+    font-family: inherit;
     font-size: 26px;
     font-weight: 800;
     text-align: center;
@@ -140,12 +146,13 @@
     opacity: 0.5;
 }
 
-/* a newer iPhone build is out: one line at the top until it's closed */
+/* a newer iPhone build is out: one line at the top until it's closed. Over the pages, under Now Playing (the
+   phone Stage is at 250), the full-screen player (200) and dialogs (260), so it never covers their buttons */
 .notice {
     position: fixed;
     top: calc(env(safe-area-inset-top, 0px) + 8px);
     left: 50%;
-    z-index: 400;
+    z-index: 180;
     display: flex;
     gap: 6px;
     align-items: center;
