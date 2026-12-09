@@ -37,13 +37,16 @@ const fromOldLayout = (): StageMode => {
 };
 
 export const useStageLook = create<StageLook>()(
-    persist(() => ({ behind: false, blur: true, mode: fromOldLayout() }), {
+    persist((): StageLook => ({ behind: false, blur: true, mode: fromOldLayout() }), {
         name: 'sour-stage-look',
         version: 1,
     }),
 );
 
 export const setStageMode = (mode: StageMode) => useStageLook.setState({ mode });
+
+// Soul visualizer (admins): you steer the SOUL with the arrow keys / WASD (for this time only)
+export const useSoulPlay = create<{ on: boolean }>(() => ({ on: false }));
 
 // the Stage is showing a music video right now (in Video mode, or behind): the small video window stays shut
 export const stageShowsVideo = () => {
