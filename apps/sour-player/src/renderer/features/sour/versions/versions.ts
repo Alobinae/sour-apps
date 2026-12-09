@@ -4,7 +4,13 @@ import { useHermesVideoStore } from '/@/renderer/features/hermes-video/store/her
 import { isPodcast } from '/@/renderer/features/sour/podcasts/podcast-id';
 import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { songKeysFor } from '/@/renderer/features/sour/versions/version-keys';
-import { type QueueSong, type Song } from '/@/shared/types/domain-types';
+import { useAuthStore } from '/@/renderer/store/auth.store';
+import {
+    type QueueSong,
+    type ServerListItemWithCredential,
+    ServerType,
+    type Song,
+} from '/@/shared/types/domain-types';
 
 // Sour Player 0.15, with Hermes Music 3.16: versions of a song (a Kasane Teto cover, a sped-up edit...) live under
 // the song on Hermes Music, so search and the library only show the song itself. Starting the song asks which
@@ -21,11 +27,33 @@ export interface HeartedVersion {
     song: null | string;
 }
 
+// (0.17, Hermes Music 3.18) what kind of version it is. Hermes works it out from the version's name and the title it
+// came with ("Instrumental", "off vocal", "Live at...", "Kasane Teto ver."); admins and whoever asked for it can
+// change it. null: nothing in particular. Older Hermes Music sends no kind at all (undefined).
+export type VersionKind = 'acoustic' | 'cover' | 'instrumental' | 'live' | 'other' | 'remix';
+export const VERSION_KINDS: VersionKind[] = [
+    'instrumental',
+    'live',
+    'acoustic',
+    'remix',
+    'cover',
+    'other',
+];
+export const KIND_NAMES: Record<VersionKind, string> = {
+    acoustic: 'Acoustic',
+    cover: 'Cover',
+    instrumental: 'Instrumental',
+    live: 'Live',
+    other: 'Something else',
+    remix: 'Remix',
+};
+
 export interface SongVersion {
     at?: string;
     by: null | string;
     gain: number;
     id: string;
+    kind?: null | VersionKind;
     label: string;
     // plays in step with the original (the same arrangement and tempo)
     lineUp: boolean;
@@ -56,6 +84,8 @@ export interface VersionedSong {
 }
 
 interface VersionsState {
+    // (0.17) versions I asked for (so I can rename or remove them on any computer I sign in on)
+    asked: string[];
     // when the list last changed (hooks re-read on it)
     at: number;
     byKey: Record<string, VersionedSong>;
@@ -63,6 +93,10 @@ interface VersionsState {
     favs: Record<string, HeartedVersion[]>;
     // my plays: song key -> version id ("original" too) -> plays
     mine: Record<string, Record<string, number>>;
+    // (0.17) where the list came from: "hermes:<Hermes Music address>" or "nd:<music server id>" (the Sour Versions
+    // plugin in Navidrome). A saved list only counts for the place it came from
+    source: string;
+    // the Hermes Music the versions play from (their audio is always there)
     url: string;
 }
 
@@ -78,16 +112,19 @@ const readCache = (): VersionsState => {
         const raw = JSON.parse(localStorage.getItem(CACHE) || 'null');
         if (raw && Array.isArray(raw.songs))
             return {
+                asked: Array.isArray(raw.asked) ? raw.asked : [],
                 at: 1,
                 byKey: index(raw.songs),
                 favs: raw.favs || {},
                 mine: raw.mine || {},
+                // (lists saved by 0.16 came from Hermes Music)
+                source: raw.source || (raw.url ? `hermes:${raw.url}` : ''),
                 url: raw.url || '',
             };
     } catch {
         // nothing saved
     }
-    return { at: 0, byKey: {}, favs: {}, mine: {}, url: '' };
+    return { asked: [], at: 0, byKey: {}, favs: {}, mine: {}, source: '', url: '' };
 };
 
 export const useVersions = create<VersionsState>(() => readCache());
@@ -96,36 +133,298 @@ const hermes = () => useHermesVideoStore.getState().url;
 const me = () => useSourStore.getState().me;
 
 const save = () => {
-    const { byKey, favs, mine, url } = useVersions.getState();
+    const { asked, byKey, favs, mine, source, url } = useVersions.getState();
     const songs = [...new Set(Object.values(byKey))];
     try {
-        localStorage.setItem(CACHE, JSON.stringify({ favs, mine, songs, url }));
+        localStorage.setItem(CACHE, JSON.stringify({ asked, favs, mine, songs, source, url }));
     } catch {
         // not kept then
     }
 };
 
-// (0.15.2) answers whether this Hermes Music keeps hearts (3.16.1 and newer send them with the list), null
-// when it couldn't tell
+// ---- (0.17) where versions live ----
+// Hermes Music keeps the list of versions and everyone's plays and hearts (by Navidrome account from Hermes
+// Music 3.18). One day a Navidrome plugin, "Sour Versions", may keep the list, plays and hearts instead
+// (docs/versions-plugin.md); the audio, requests and putting a song under another always stay on Hermes Music.
+// Everything goes through a VersionsBackend, so only this file knows which one answers. The plugin is only used
+// when Navidrome answers its ping.
+
+export interface VersionsBackend {
+    favorite: (key: string, version: string, on: boolean, songId?: string) => Promise<unknown>;
+    fileUrl: (id: string) => string;
+    // "hermes:<address>" or "nd:<music server id>"
+    id: string;
+    link: (
+        song: Song,
+        under: { artist: string; file?: string; title: string },
+        label?: string,
+    ) => Promise<{ id: string; label: string; under: { artist: string; title: string } }>;
+    list: () => Promise<null | VersionsList>;
+    // the version's "Hermes Music is too old" (or "the plugin is too old") message
+    oldMessage: (what: string) => string;
+    played: (key: string, version: string) => Promise<unknown>;
+    remove: (id: string) => Promise<unknown>;
+    rename: (id: string, label: string, kind?: null | VersionKind) => Promise<SongVersion>;
+    request: (song: Song, query: string, label?: string, by?: string) => Promise<unknown>;
+    unlink: (id: string) => Promise<unknown>;
+    video: (id: string, link: string) => Promise<unknown>;
+}
+
+interface VersionsList {
+    asked: string[];
+    favs: Record<string, HeartedVersion[]>;
+    // whether it keeps hearts (Hermes Music 3.16.1 and newer)
+    hearts: boolean;
+    mine: Record<string, Record<string, number>>;
+    songs: VersionedSong[];
+}
+
+// (0.17) the Hermes Music version that knows kinds and Navidrome logins for versions
+export const NEXT_HERMES = '3.18';
+const UPDATE_HERMES = 'in Umbrel: App Store → Hermes Music → Update';
+
+// The Navidrome login the app already uses ("u=..&t=..&s=.."), for Hermes Music and the plugin to know who's asking.
+// Not for Jellyfin (its token isn't a Subsonic login, and Hermes Music can't check it).
+const loginOf = (server?: null | ServerListItemWithCredential) => {
+    const credential = server?.credential || '';
+    if (!server || server.type === ServerType.JELLYFIN || !/(^|&)u=/.test(credential)) return '';
+    try {
+        return new URLSearchParams(credential).toString();
+    } catch {
+        return '';
+    }
+};
+const currentServer = () => useAuthStore.getState().currentServer;
+
+const answer = async <T>(res: Response, who: string): Promise<T> => {
+    const json = await res.json().catch(() => ({}));
+    // (Hermes Music 3.16.2 and newer mark a request it doesn't know yet: update it)
+    if (!res.ok)
+        throw Object.assign(new Error(json.error || `${who} returned ${res.status}`), {
+            oldHermes: !!json.update,
+            status: res.status,
+        });
+    return json as T;
+};
+
+// ---- Hermes Music ----
+const fileAt = (url: string, id: string) => `${url}/api/versions/file?id=${encodeURIComponent(id)}`;
+const hermesBackend = (url: string): VersionsBackend => {
+    const login = () => loginOf(currentServer());
+    // (0.17) the Navidrome login beside the profile and its key: Hermes Music 3.18 keeps plays and hearts by account
+    const auth = () => {
+        const who = me();
+        const credential = login();
+        return {
+            ...(who ? { key: who.key, profile: who.id } : {}),
+            ...(credential ? { credential } : {}),
+        };
+    };
+    const post = async <T = any>(path: string, body: Record<string, unknown>): Promise<T> =>
+        answer<T>(
+            await fetch(`${url}${path}`, {
+                body: JSON.stringify(body),
+                headers: { 'content-type': 'application/json' },
+                method: 'POST',
+            }),
+            'Hermes Music',
+        );
+    const songArtist = (song: Song) => song.artistName || song.albumArtistName || '';
+    return {
+        favorite: (key, version, on, songId) =>
+            post('/api/versions/favorite', { ...auth(), on, song: key, songId, version }),
+        fileUrl: (id) => fileAt(url, id),
+        id: `hermes:${url}`,
+        link: (song, under, label) =>
+            post('/api/versions/link', {
+                ...auth(),
+                album: song.album,
+                artist: songArtist(song),
+                file: song.path,
+                label,
+                title: song.name,
+                under,
+            }),
+        list: async () => {
+            const who = me();
+            const q = new URLSearchParams(login());
+            if (who) q.set('profile', who.id);
+            const query = q.toString();
+            const res = await fetch(`${url}/api/versions${query ? `?${query}` : ''}`);
+            if (!res.ok) return null; // an older Hermes Music: no versions
+            const json = await res.json().catch(() => null);
+            if (!json || !Array.isArray(json.songs)) return null;
+            return {
+                asked: Array.isArray(json.asked) ? json.asked : [],
+                favs: json.favs || {},
+                hearts: 'favs' in json,
+                mine: json.mine || {},
+                songs: json.songs,
+            };
+        },
+        oldMessage: (what) =>
+            `Update Hermes Music to ${what}: it needs ${NEXT_HERMES} or newer (${UPDATE_HERMES})`,
+        played: (key, version) => post('/api/versions/played', { ...auth(), song: key, version }),
+        remove: (id) => post('/api/versions/remove', { ...auth(), id }),
+        rename: (id, label, kind) =>
+            post('/api/versions/rename', {
+                ...auth(),
+                id,
+                label,
+                ...(kind !== undefined ? { kind } : {}),
+            }),
+        // "Request a version": a link, or a few words to look for
+        request: (song, query, label, by) =>
+            post('/api/requests', {
+                by,
+                label,
+                of: { artist: songArtist(song), file: song.path, title: song.name },
+                profile: me()?.id,
+                query,
+                type: 'version',
+            }),
+        unlink: (id) => post('/api/versions/unlink', { ...auth(), id }),
+        video: (id, link) => post('/api/versions/video', { ...auth(), id, link }),
+    };
+};
+
+// ---- the Sour Versions plugin in Navidrome (not out yet: Navidrome can't answer apps from a plugin so far) ----
+// It answers at <music server>/rest/ext/sour-versions/<what>, with the Subsonic login like any Navidrome call,
+// in Hermes Music's own shapes. The audio, requests and "put it under another song" stay with Hermes Music.
+const PLUGIN = 'sour-versions';
+const pluginBackend = (
+    server: ServerListItemWithCredential,
+    files: VersionsBackend,
+): VersionsBackend => {
+    const base = server.url.replace(/\/+$/, '');
+    const at = (what: string) =>
+        `${base}/rest/ext/${PLUGIN}/${what}?${loginOf(server)}&v=1.16.1&c=sour&f=json`;
+    const oldMessage = (what: string) =>
+        `Update the Sour Versions plugin in Navidrome to ${what} (an admin updates it in Navidrome's Plugins page)`;
+    const unwrap = (json: any) => json?.['subsonic-response']?.sourVersions ?? json;
+    const post = async <T = any>(what: string, body: Record<string, unknown>): Promise<T> => {
+        const res = await fetch(at(what), {
+            body: JSON.stringify(body),
+            headers: { 'content-type': 'application/json' },
+            method: 'POST',
+        });
+        // a plugin from before this request: it doesn't know the address
+        if (res.status === 404)
+            throw Object.assign(new Error(oldMessage('do that')), { oldHermes: true, status: 404 });
+        return unwrap(await answer<T>(res, 'Navidrome'));
+    };
+    return {
+        favorite: (key, version, on, songId) =>
+            post('favorite', { on, song: key, songId, version }),
+        fileUrl: files.fileUrl,
+        id: `nd:${server.id}`,
+        link: files.link,
+        list: async () => {
+            const res = await fetch(at('list'));
+            if (!res.ok) return null;
+            const json = unwrap(await res.json().catch(() => null));
+            if (!json || !Array.isArray(json.songs)) return null;
+            return {
+                asked: Array.isArray(json.asked) ? json.asked : [],
+                favs: json.favs || {},
+                hearts: true,
+                mine: json.mine || {},
+                songs: json.songs,
+            };
+        },
+        oldMessage,
+        played: (key, version) => post('played', { song: key, version }),
+        remove: (id) => post('remove', { id }),
+        rename: (id, label, kind) =>
+            post('rename', { id, label, ...(kind !== undefined ? { kind } : {}) }),
+        request: files.request,
+        unlink: (id) => post('unlink', { id }),
+        video: (id, link) => post('video', { id, link }),
+    };
+};
+
+// Which music servers have the plugin (server id -> yes / no). Asked once per session (a ping); until it answers, the
+// last list's source says.
+const placeFromCache = () => {
+    const { source } = useVersions.getState();
+    return source.startsWith('nd:') ? { [source.slice(3)]: true } : {};
+};
+const usePlace = create<{ plugin: Record<string, boolean> }>(() => ({ plugin: placeFromCache() }));
+const pinged = new Map<string, Promise<boolean>>();
+const pingPlugin = (server: null | ServerListItemWithCredential) => {
+    if (!server || server.type !== ServerType.NAVIDROME || !loginOf(server))
+        return Promise.resolve(false);
+    let p = pinged.get(server.id);
+    if (!p) {
+        const stop = new AbortController();
+        const timer = window.setTimeout(() => stop.abort(), 5000);
+        const base = server.url.replace(/\/+$/, '');
+        p = fetch(`${base}/rest/ext/${PLUGIN}/ping?${loginOf(server)}&v=1.16.1&c=sour&f=json`, {
+            signal: stop.signal,
+        })
+            .then(async (res) => {
+                if (!res.ok) return false; // 404: no plugin (or a Navidrome that can't have one)
+                const json = await res.json().catch(() => null);
+                // only our plugin says this (any other answer is Navidrome's own "not found")
+                return !!(json?.sourVersions || json?.['subsonic-response']?.sourVersions);
+            })
+            .catch(() => false)
+            .finally(() => window.clearTimeout(timer));
+        pinged.set(server.id, p);
+        void p.then((on) =>
+            usePlace.setState((s) => ({ plugin: { ...s.plugin, [server.id]: on } })),
+        );
+    }
+    return p;
+};
+
+// where versions are for this music server and Hermes Music ('' while there's no Hermes Music: versions play from it)
+const sourceFor = (hermesUrl: string, serverId: string, plugin: Record<string, boolean>) =>
+    !hermesUrl ? '' : serverId && plugin[serverId] ? `nd:${serverId}` : `hermes:${hermesUrl}`;
+export const versionsSource = () =>
+    sourceFor(hermes(), currentServer()?.id || '', usePlace.getState().plugin);
+// the same in components
+export const useVersionsSource = () => {
+    const hermesUrl = useHermesVideoStore((s) => s.url);
+    const serverId = useAuthStore((s) => s.currentServer?.id) || '';
+    const plugin = usePlace((s) => s.plugin);
+    return sourceFor(hermesUrl, serverId, plugin);
+};
+
+// the backend that answers now
+export const versionsBackend = (): VersionsBackend => {
+    const files = hermesBackend(hermes());
+    const server = currentServer();
+    return server && usePlace.getState().plugin[server.id] ? pluginBackend(server, files) : files;
+};
+
+// (0.15.2) answers whether the place versions live keeps hearts (Hermes Music 3.16.1 and newer send them with
+// the list), null when it couldn't tell
 export const loadVersions = async (): Promise<boolean | null> => {
     const url = hermes();
     if (!url) return null;
-    const who = me();
-    const res = await fetch(
-        `${url}/api/versions${who ? `?profile=${encodeURIComponent(who.id)}` : ''}`,
-    );
-    if (!res.ok) return null; // an older Hermes Music: no versions
-    const json = await res.json().catch(() => null);
-    if (!json || !Array.isArray(json.songs)) return null;
+    const server = currentServer();
+    await pingPlugin(server);
+    let backend = versionsBackend();
+    let got = await backend.list().catch(() => null);
+    // the plugin stopped answering (taken out, or turned off): Hermes Music still knows
+    if (!got && backend.id.startsWith('nd:') && server) {
+        usePlace.setState((s) => ({ plugin: { ...s.plugin, [server.id]: false } }));
+        backend = versionsBackend();
+        got = await backend.list().catch(() => null);
+    }
+    if (!got) return null;
     useVersions.setState({
+        asked: got.asked,
         at: Date.now(),
-        byKey: index(json.songs),
-        favs: json.favs || {},
-        mine: json.mine || {},
+        byKey: index(got.songs),
+        favs: got.favs,
+        mine: got.mine,
+        source: backend.id,
         url,
     });
     save();
-    return 'favs' in json;
+    return got.hearts;
 };
 
 type SongLike = Partial<Pick<Song, 'id'>> &
@@ -134,29 +433,42 @@ type SongLike = Partial<Pick<Song, 'id'>> &
 // the song's versions in a list (null when it has none)
 const entryIn = (
     byKey: Record<string, VersionedSong>,
-    listUrl: string,
-    hermesUrl: string,
+    listSource: string,
+    source: string,
     song?: null | SongLike,
 ): null | VersionedSong => {
     if (!song?.name || isPodcast(song as QueueSong)) return null;
-    if (!listUrl || listUrl !== hermesUrl) return null;
+    if (!listSource || listSource !== source) return null;
     for (const k of songKeysFor(song)) if (byKey[k]?.versions?.length) return byKey[k];
     return null;
 };
 
 // the song's versions (null when it has none)
 export const versionsOf = (song?: null | SongLike): null | VersionedSong => {
-    const { byKey, url } = useVersions.getState();
-    return entryIn(byKey, url, hermes(), song);
+    const { byKey, source } = useVersions.getState();
+    return entryIn(byKey, source, versionsSource(), song);
 };
 
 // The same in components, re-read when the list changes. (The React Compiler keeps what a component works out
 // for as long as its inputs stay the same, so everything here comes from the stores' hooks, not getState.)
 export const useSongVersions = (song?: null | SongLike) => {
     const byKey = useVersions((s) => s.byKey);
-    const listUrl = useVersions((s) => s.url);
-    const hermesUrl = useHermesVideoStore((s) => s.url);
-    return entryIn(byKey, listUrl, hermesUrl, song);
+    const listSource = useVersions((s) => s.source);
+    const source = useVersionsSource();
+    return entryIn(byKey, listSource, source, song);
+};
+// (0.17) whether the saved list belongs to this music server and Hermes Music (for pages that read the list
+// themselves)
+export const useVersionsReady = () => {
+    const listSource = useVersions((s) => s.source);
+    const source = useVersionsSource();
+    return !!listSource && listSource === source;
+};
+// (0.17) a version I asked for (I can rename or remove it): by my profile, or by my Navidrome account
+export const useAskedByMe = (v: SongVersion) => {
+    const meId = useSourStore((s) => s.me?.id);
+    const asked = useVersions((s) => s.asked);
+    return (!!meId && v.profile === meId) || asked.includes(v.id);
 };
 // my plays of each version, and the versions I hearted (in components)
 export const useMyPlays = (entry: null | VersionedSong) => {
@@ -222,9 +534,9 @@ export const favouriteVersion = (entry: VersionedSong, songFavorite = false) => 
     return best;
 };
 
-// (0.15.2) a Hermes Music too old for something: say so, instead of the error it gives
-const OLD_HERMES_HEARTS =
-    'Update Hermes Music to heart versions: it needs 3.16.1 or newer (in Umbrel: App Store → Hermes Music → Update)';
+// (0.15.2) a Hermes Music (or, 0.17, a Sour Versions plugin) too old for something: say so, instead of the error
+// it gives
+const OLD_HERMES_HEARTS = `Update Hermes Music to heart versions: it needs 3.16.1 or newer (${UPDATE_HERMES})`;
 const oldHermes = (message: string) => Object.assign(new Error(message), { oldHermes: true });
 export const isOldHermes = (e: unknown) => !!(e as null | { oldHermes?: boolean })?.oldHermes;
 
@@ -240,20 +552,15 @@ export const heartVersion = async (
     const next = on ? [...row, { at: Date.now(), id, song: songId ?? null }] : row;
     useVersions.setState({ at: Date.now(), favs: { ...before, [entry.key]: next } });
     save();
+    const backend = versionsBackend();
     try {
-        await post('/api/versions/favorite', {
-            ...auth(),
-            on,
-            song: entry.key,
-            songId,
-            version: id,
-        });
+        await backend.favorite(entry.key, id, on, songId);
     } catch (e) {
         useVersions.setState({ at: Date.now(), favs: before });
         save();
         // (0.15.2) Hermes Music before 3.16.1 doesn't know hearts (3.16.0 answers "no such version"): its list
         // comes without them. Asked again each time, so it works as soon as Hermes Music is updated
-        if ((e as { status?: number }).status === 404) {
+        if ((e as { status?: number }).status === 404 && backend.id.startsWith('hermes:')) {
             const hearts = await loadVersions().catch(() => null);
             if (hearts === false) throw oldHermes(OLD_HERMES_HEARTS);
         }
@@ -303,8 +610,8 @@ export const pickFor = (song: QueueSong): string => {
     return version;
 };
 
-export const versionFileUrl = (id: string) =>
-    `${hermes()}/api/versions/file?id=${encodeURIComponent(id)}`;
+// (the audio is always on Hermes Music, wherever the list lives)
+export const versionFileUrl = (id: string) => fileAt(hermes(), id);
 
 // what the player plays for a queue item: a version's address, or nothing (the music server's own)
 export const versionStream = (song?: QueueSong) => {
@@ -378,59 +685,28 @@ export const setReloadHeading = (uniqueId: string | undefined, seconds: null | n
 export const reloadHeading = (uniqueId?: string) =>
     heading && heading.uid === uniqueId ? heading.seconds : null;
 
-// ---- Hermes Music ----
-const post = async <T = any>(path: string, body: Record<string, unknown>): Promise<T> => {
-    const res = await fetch(`${hermes()}${path}`, {
-        body: JSON.stringify(body),
-        headers: { 'content-type': 'application/json' },
-        method: 'POST',
-    });
-    const json = await res.json().catch(() => ({}));
-    // (Hermes Music 3.16.2 and newer mark a request it doesn't know yet: update it)
-    if (!res.ok)
-        throw Object.assign(new Error(json.error || `Hermes Music returned ${res.status}`), {
-            oldHermes: !!json.update,
-            status: res.status,
-        });
-    return json as T;
-};
-const auth = () => {
-    const who = me();
-    return who ? { key: who.key, profile: who.id } : {};
-};
-const songArtist = (song: Song) => song.artistName || song.albumArtistName || '';
-
+// ---- what the app asks (through whichever backend answers now) ----
 export const versionsApi = {
+    // (0.17) what kind of version it is (null: nothing in particular). A Hermes Music from before kinds answers
+    // the rename without one: say to update it
+    kind: async (v: SongVersion, kind: null | VersionKind) => {
+        const backend = versionsBackend();
+        const out = await backend.rename(v.id, v.label, kind);
+        if (!out || !('kind' in out))
+            throw oldHermes(backend.oldMessage('say what kind of version it is'));
+        return out;
+    },
     // admins: a song in the library becomes a version of another
     link: (song: Song, under: { artist: string; file?: string; title: string }, label?: string) =>
-        post<{ id: string; label: string; under: { artist: string; title: string } }>(
-            '/api/versions/link',
-            {
-                ...auth(),
-                album: song.album,
-                artist: songArtist(song),
-                file: song.path,
-                label,
-                title: song.name,
-                under,
-            },
-        ),
-    played: (key: string, version: string) =>
-        post('/api/versions/played', { ...auth(), song: key, version }),
-    remove: (id: string) => post('/api/versions/remove', { ...auth(), id }),
-    rename: (id: string, label: string) => post('/api/versions/rename', { ...auth(), id, label }),
+        versionsBackend().link(song, under, label),
+    played: (key: string, version: string) => versionsBackend().played(key, version),
+    remove: (id: string) => versionsBackend().remove(id),
+    rename: (id: string, label: string) => versionsBackend().rename(id, label),
     // "Request a version": a link, or a few words to look for
     request: (song: Song, query: string, label?: string, by?: string) =>
-        post('/api/requests', {
-            by,
-            label,
-            of: { artist: songArtist(song), file: song.path, title: song.name },
-            profile: me()?.id,
-            query,
-            type: 'version',
-        }),
-    unlink: (id: string) => post('/api/versions/unlink', { ...auth(), id }),
-    video: (id: string, link: string) => post('/api/versions/video', { ...auth(), id, link }),
+        versionsBackend().request(song, query, label, by),
+    unlink: (id: string) => versionsBackend().unlink(id),
+    video: (id: string, link: string) => versionsBackend().video(id, link),
 };
 
 // a play counts right away here too, so the next start already knows your favourite
