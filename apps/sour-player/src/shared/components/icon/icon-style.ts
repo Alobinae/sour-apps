@@ -7,21 +7,21 @@ export type IconStyle = 'line' | 'pixel';
 let current: IconStyle = 'line';
 const listeners = new Set<() => void>();
 
+export function getIconStyle(): IconStyle {
+    return current;
+}
+
 export function setIconStyle(style: IconStyle) {
     if (style === current) return;
     current = style;
     listeners.forEach((listener) => listener());
 }
 
-export function getIconStyle(): IconStyle {
-    return current;
+export function useIconStyle(): IconStyle {
+    return useSyncExternalStore(subscribe, getIconStyle, getIconStyle);
 }
 
 function subscribe(listener: () => void) {
     listeners.add(listener);
     return () => listeners.delete(listener);
-}
-
-export function useIconStyle(): IconStyle {
-    return useSyncExternalStore(subscribe, getIconStyle, getIconStyle);
 }
