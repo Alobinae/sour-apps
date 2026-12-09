@@ -1,0 +1,315 @@
+/* The top of Sail Favorites (0.17): --s-* names from home/sail/sail-tokens.module.css. */
+
+/* ---- the hero: the newest hearts fanned out, over a soft blur of them ---- */
+.hero {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: clamp(28px, 3vw, 56px);
+    align-items: center;
+    min-height: clamp(240px, 15vw, 340px);
+    padding: clamp(28px, 2.4vw, 48px) clamp(28px, 3vw, 56px);
+    overflow: hidden;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: calc(var(--s-r-l) + 8px);
+    isolation: isolate;
+}
+
+.backdrop {
+    position: absolute;
+    inset: -30%;
+    z-index: -2;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    opacity: 0.75;
+    filter: blur(70px) saturate(1.6);
+}
+
+.backdrop-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* keeps the words readable over any cover, in dark and light themes */
+.veil {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+        radial-gradient(
+            120% 140% at 0% 50%,
+            transparent 0 30%,
+            color-mix(in srgb, var(--s-bg) 55%, transparent) 75%
+        ),
+        linear-gradient(
+            90deg,
+            color-mix(in srgb, var(--s-bg) 20%, transparent),
+            color-mix(in srgb, var(--s-bg) 62%, transparent)
+        );
+}
+
+/* the fanned covers */
+.stack {
+    --size: clamp(150px, 10.5vw, 240px);
+
+    position: relative;
+    width: calc(var(--size) * 1.25);
+    height: calc(var(--size) * 1.08);
+}
+
+.stack-cover {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--size);
+    aspect-ratio: 1;
+    overflow: hidden;
+    background: var(--s-surface-2);
+    border-radius: var(--s-r-l);
+    box-shadow:
+        0 18px 40px rgb(0 0 0 / 38%),
+        0 3px 10px rgb(0 0 0 / 24%);
+    transition: transform 320ms var(--s-ease);
+}
+
+.round .stack-cover {
+    border-radius: 50%;
+}
+
+.stack-cover[data-slot='0'] {
+    z-index: 3;
+    transform: translate(-50%, -50%);
+}
+
+.stack-cover[data-slot='1'] {
+    z-index: 2;
+    filter: brightness(0.85);
+    transform: translate(-72%, -52%) rotate(-9deg) scale(0.9);
+}
+
+.stack-cover[data-slot='2'] {
+    z-index: 1;
+    filter: brightness(0.72);
+    transform: translate(-28%, -48%) rotate(8deg) scale(0.84);
+}
+
+.hero:hover .stack-cover[data-slot='0'] {
+    transform: translate(-50%, -53%);
+}
+
+.hero:hover .stack-cover[data-slot='1'] {
+    transform: translate(-80%, -52%) rotate(-13deg) scale(0.9);
+}
+
+.hero:hover .stack-cover[data-slot='2'] {
+    transform: translate(-20%, -48%) rotate(12deg) scale(0.84);
+}
+
+.stack-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* nothing hearted yet: one big heart */
+.stack-empty {
+    display: grid;
+    place-items: center;
+}
+
+.empty-heart {
+    display: grid;
+    place-items: center;
+    width: var(--size);
+    aspect-ratio: 1;
+    color: var(--s-accent);
+    background: color-mix(in srgb, var(--s-accent) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--s-accent) 30%, transparent);
+    border-radius: var(--s-r-l);
+}
+
+.hero-text {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.eyebrow {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--s-fg);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    opacity: 0.85;
+}
+
+.title {
+    margin: 0;
+    font-size: clamp(44px, 3.6vw, 76px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.035em;
+}
+
+.stats {
+    font-size: 15px;
+    color: var(--s-fg);
+    opacity: 0.8;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-top: 10px;
+}
+
+/* ---- the toolbar ---- */
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: -12px;
+}
+
+.tabs {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: 999px;
+}
+
+.tab {
+    height: 34px;
+    padding: 0 18px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--s-muted);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    transition:
+        background-color 180ms var(--s-ease),
+        color 180ms var(--s-ease);
+}
+
+.tab:hover {
+    color: var(--s-fg);
+}
+
+.tab:focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: 2px;
+}
+
+.tab-on,
+.tab-on:hover {
+    color: var(--s-on-accent);
+    background: var(--s-accent);
+}
+
+.tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.filter {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    width: clamp(180px, 14vw, 280px);
+    height: 38px;
+    padding: 0 10px 0 14px;
+    color: var(--s-muted);
+    cursor: text;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: 999px;
+    transition: border-color 180ms var(--s-ease);
+}
+
+.filter:focus-within {
+    border-color: color-mix(in srgb, var(--s-accent) 70%, transparent);
+}
+
+.filter input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: 13px;
+    color: var(--s-fg);
+    outline: none;
+    background: transparent;
+    border: 0;
+}
+
+.filter input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.clear {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    color: var(--s-muted);
+    cursor: pointer;
+    background: var(--s-surface-2);
+    border: 0;
+    border-radius: 50%;
+}
+
+.clear:hover {
+    color: var(--s-fg);
+}
+
+/* ---- narrow windows and phones: the covers above the words ---- */
+@media (width <= 760px) {
+    .hero {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+        text-align: center;
+    }
+
+    .hero-text {
+        align-items: center;
+    }
+
+    .stack {
+        --size: 130px;
+    }
+}
+
+/* ---- reduced motion or simple mode: nothing moves ---- */
+:global(html.sour-calm) .stack-cover {
+    transition: none;
+}
+
+:global(html.sour-calm) .hero:hover .stack-cover[data-slot='0'] {
+    transform: translate(-50%, -50%);
+}
+
+:global(html.sour-calm) .hero:hover .stack-cover[data-slot='1'] {
+    transform: translate(-72%, -52%) rotate(-9deg) scale(0.9);
+}
+
+:global(html.sour-calm) .hero:hover .stack-cover[data-slot='2'] {
+    transform: translate(-28%, -48%) rotate(8deg) scale(0.84);
+}

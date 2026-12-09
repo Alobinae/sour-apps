@@ -1,6 +1,7 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { generatePath, Link, useNavigate, useSearchParams } from 'react-router';
+import { useState } from 'react';
+import { generatePath, Link, useSearchParams } from 'react-router';
 
 import styles from './sail-favorites.module.css';
 
@@ -10,6 +11,14 @@ import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
+import {
+    FavoritesFrame,
+    type FrameCover,
+    matches,
+    playLength,
+    plural,
+    type SortOption,
+} from '/@/renderer/features/favorites/sail/favorites-frame';
 import { RecordCard } from '/@/renderer/features/favorites/sail/record-card';
 import { useHermesVideoStore } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import tokens from '/@/renderer/features/home/sail/sail-tokens.module.css';
@@ -43,7 +52,30 @@ import { Play } from '/@/shared/types/types';
 const heartFailed = (e: Error) =>
     isOldHermes(e) ? toast.warn({ message: e.message }) : toast.error({ message: e.message });
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const byText =
+    <T,>(get: (item: T) => null | string | undefined) =>
+    (a: T, b: T) =>
+        (get(a) || '').localeCompare(get(b) || '', undefined, { sensitivity: 'base' });
+
+const SONG_SORTS: SortOption[] = [
+    { label: 'Recently hearted', value: 'hearted' },
+    { label: 'Title', value: 'title' },
+    { label: 'Artist', value: 'artist' },
+    { label: 'Album', value: 'album' },
+];
+
+const sortSongs = (songs: Song[], sort: string) => {
+    if (sort === 'title') return [...songs].sort(byText((s: Song) => s.name));
+    if (sort === 'artist')
+        return [...songs].sort(
+            (a, b) => byText((s: Song) => s.artistName)(a, b) || byText((s: Song) => s.album)(a, b),
+        );
+    if (sort === 'album') return [...songs].sort(byText((s: Song) => s.album));
+    return songs;
+};
+
+const coversOf = (items: FrameCover[]) =>
+    items.map(({ id, imageId, imageUrl }) => ({ id, imageId, imageUrl }));
 
 type Handlers = {
     onFavorite: (song: Song, on: boolean) => void;
@@ -103,6 +135,8 @@ const Placeholders = () => (
 // ---- songs: every favourite as a big card, the hearted versions as records under the cover ----
 const FavoriteSongs = () => {
     const serverId = useCurrentServer()?.id || '';
+    const [sort, setSort] = useState('hearted');
+    const [filter, setFilter] = useState('');
     const queryClient = useQueryClient();
     const player = usePlayer();
     const setFavorite = useSetFavorite();
@@ -161,6 +195,15 @@ const FavoriteSongs = () => {
         .map((q) => q.data)
         .filter((s): s is Song => !!s);
 
+    const shownSongs = sortSongs(
+        songs.filter((s) => matches(filter, s.name, s.artistName, s.album)),
+        sort,
+    );
+    const shownLeftovers = sortSongs(
+        leftovers.filter((s) => matches(filter, s.name, s.artistName, s.album)),
+        sort,
+    );
+
     const play = (song: Song, version: string, queue: Song[]) => {
         startWithVersion(song.id, version);
         player.addToQueueByData(queue, Play.NOW, song.id, null, false, true);
@@ -181,36 +224,40 @@ const FavoriteSongs = () => {
             });
             if (!on) toast.info({ message: `${song.name} is out of your favorites` });
         },
-        onPlay: (song, version) => play(song, version, favoriteIds.has(song.id) ? songs : [song]),
+        onPlay: (song, version) =>
+            play(song, version, favoriteIds.has(song.id) ? shownSongs : [song]),
         serverId,
     };
 
-    if (list.isLoading) return <Placeholders />;
-    if (list.isError)
-        return (
-            <Empty
-                note="Check that your music server is on."
-                title="Couldn't load your favorites"
-            />
-        );
+    const artists = new Set(songs.map((s) => s.artistName).filter(Boolean)).size;
+    const length = playLength(songs.reduce((sum, s) => sum + (s.duration || 0), 0));
+    const stats = list.isLoading
+        ? 'Loading your hearts...'
+        : [
+              plural(songs.length, 'song'),
+              artists ? plural(artists, 'artist') : '',
+              length,
+              leftovers.length
+                  ? `${plural(leftovers.length, 'more song')} with hearted versions`
+                  : '',
+          ]
+              .filter(Boolean)
+              .join(' · ');
 
     const anyRecords = Object.values(favs).some((row) => row.length > 0);
+    const total = songs.length + leftovers.length;
+    const shownTotal = shownSongs.length + shownLeftovers.length;
+
     return (
-        <>
-            <div className={styles.head}>
-                <span className={styles.pageNote}>
-                    {plural(songs.length, 'song')}
-                    {leftovers.length
-                        ? ` · ${plural(leftovers.length, 'more song')} with hearted versions`
-                        : ''}
-                </span>
-                {songs.length > 0 && (
-                    <div className={styles.actions}>
+        <FavoritesFrame
+            actions={
+                songs.length > 0 && (
+                    <>
                         <button
                             className={clsx(tokens.pill, tokens.primary)}
                             onClick={() =>
                                 player.addToQueueByData(
-                                    songs,
+                                    shownSongs.length ? shownSongs : songs,
                                     Play.NOW,
                                     undefined,
                                     null,
@@ -227,7 +274,7 @@ const FavoriteSongs = () => {
                             className={tokens.pill}
                             onClick={() =>
                                 player.addToQueueByData(
-                                    songs,
+                                    shownSongs.length ? shownSongs : songs,
                                     Play.SHUFFLE,
                                     undefined,
                                     null,
@@ -240,36 +287,58 @@ const FavoriteSongs = () => {
                             <Icon icon="mediaShuffle" size="sm" />
                             Shuffle
                         </button>
-                    </div>
-                )}
-            </div>
-            {anyRecords && songs.length + leftovers.length > 0 && (
-                <p className={styles.hint}>
-                    Songs with hearted versions have a record under the cover. Rest the pointer on
-                    one and turn the mouse wheel, or tap the record, to bring that version on top.
-                </p>
-            )}
-            {songs.length + leftovers.length === 0 ? (
+                    </>
+                )
+            }
+            covers={coversOf([...songs, ...leftovers])}
+            filter={filter}
+            itemType={LibraryItem.SONG}
+            onFilter={setFilter}
+            onSort={setSort}
+            serverId={serverId}
+            sort={sort}
+            sortOptions={SONG_SORTS}
+            stats={stats}
+        >
+            {list.isLoading ? (
+                <Placeholders />
+            ) : list.isError ? (
+                <Empty
+                    note="Check that your music server is on."
+                    title="Couldn't load your favorites"
+                />
+            ) : total === 0 ? (
                 <Empty
                     note="Heart a song anywhere in the app and it shows up here."
                     title="No favorite songs yet"
                 />
+            ) : shownTotal === 0 ? (
+                <Empty note="Try other words, or clear the filter." title="Nothing matches" />
             ) : (
-                <div className={styles.grid}>
-                    {songs.map((song) => (
-                        <SongCard favorite handlers={handlers} key={song.id} song={song} />
-                    ))}
-                    {leftovers.map((song) => (
-                        <SongCard
-                            favorite={false}
-                            handlers={handlers}
-                            key={`v-${song.id}`}
-                            song={song}
-                        />
-                    ))}
-                </div>
+                <>
+                    {anyRecords && (
+                        <p className={styles.hint}>
+                            Songs with hearted versions have a record under the cover. Rest the
+                            pointer on one and turn the mouse wheel, or tap the record, to bring
+                            that version on top.
+                        </p>
+                    )}
+                    <div className={styles.grid}>
+                        {shownSongs.map((song) => (
+                            <SongCard favorite handlers={handlers} key={song.id} song={song} />
+                        ))}
+                        {shownLeftovers.map((song) => (
+                            <SongCard
+                                favorite={false}
+                                handlers={handlers}
+                                key={`v-${song.id}`}
+                                song={song}
+                            />
+                        ))}
+                    </div>
+                </>
             )}
-        </>
+        </FavoritesFrame>
     );
 };
 
@@ -334,9 +403,17 @@ const TileGrid = ({
     </div>
 );
 
+const ALBUM_SORTS: SortOption[] = [
+    { label: 'Recently hearted', value: 'hearted' },
+    { label: 'Title', value: 'title' },
+    { label: 'Artist', value: 'artist' },
+];
+
 const FavoriteAlbums = () => {
     const serverId = useCurrentServer()?.id || '';
     const player = usePlayer();
+    const [sort, setSort] = useState('hearted');
+    const [filter, setFilter] = useState('');
     const list = useQuery({
         ...albumQueries.list({
             query: {
@@ -350,41 +427,82 @@ const FavoriteAlbums = () => {
         enabled: !!serverId,
         staleTime: 30000,
     });
-    if (list.isLoading) return <Placeholders />;
     const albums = list.data?.items ?? [];
-    if (!albums.length)
-        return (
-            <Empty
-                note="Heart an album and it shows up here."
-                title={
-                    list.isError ? "Couldn't load your favorite albums" : 'No favorite albums yet'
-                }
-            />
-        );
+    let shown = albums.filter((a) => matches(filter, a.name, a.albumArtistName));
+    if (sort === 'title') shown = [...shown].sort(byText((a: (typeof albums)[number]) => a.name));
+    if (sort === 'artist')
+        shown = [...shown].sort(byText((a: (typeof albums)[number]) => a.albumArtistName));
+    const artists = new Set(albums.map((a) => a.albumArtistName).filter(Boolean)).size;
+    const ids = (shown.length ? shown : albums).map((a) => a.id);
+    const playAll = (how: Play) => player.addToQueueByFetch(serverId, ids, LibraryItem.ALBUM, how);
+
     return (
-        <>
-            <span className={styles.pageNote}>{plural(albums.length, 'album')}</span>
-            <TileGrid
-                itemType={LibraryItem.ALBUM}
-                serverId={serverId}
-                tiles={albums.map((album) => ({
-                    id: album.id,
-                    imageId: album.imageId,
-                    imageUrl: album.imageUrl,
-                    play: () =>
-                        player.addToQueueByFetch(serverId, [album.id], LibraryItem.ALBUM, Play.NOW),
-                    sub: album.albumArtistName,
-                    title: album.name,
-                    to: generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId: album.id }),
-                }))}
-            />
-        </>
+        <FavoritesFrame
+            actions={albums.length > 0 && <PlayPills onPlay={playAll} />}
+            covers={coversOf(albums)}
+            filter={filter}
+            itemType={LibraryItem.ALBUM}
+            onFilter={setFilter}
+            onSort={setSort}
+            serverId={serverId}
+            sort={sort}
+            sortOptions={ALBUM_SORTS}
+            stats={
+                list.isLoading
+                    ? 'Loading your hearts...'
+                    : [plural(albums.length, 'album'), artists ? plural(artists, 'artist') : '']
+                          .filter(Boolean)
+                          .join(' · ')
+            }
+        >
+            {list.isLoading ? (
+                <Placeholders />
+            ) : !albums.length ? (
+                <Empty
+                    note="Heart an album and it shows up here."
+                    title={
+                        list.isError
+                            ? "Couldn't load your favorite albums"
+                            : 'No favorite albums yet'
+                    }
+                />
+            ) : !shown.length ? (
+                <Empty note="Try other words, or clear the filter." title="Nothing matches" />
+            ) : (
+                <TileGrid
+                    itemType={LibraryItem.ALBUM}
+                    serverId={serverId}
+                    tiles={shown.map((album) => ({
+                        id: album.id,
+                        imageId: album.imageId,
+                        imageUrl: album.imageUrl,
+                        play: () =>
+                            player.addToQueueByFetch(
+                                serverId,
+                                [album.id],
+                                LibraryItem.ALBUM,
+                                Play.NOW,
+                            ),
+                        sub: album.albumArtistName,
+                        title: album.name,
+                        to: generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId: album.id }),
+                    }))}
+                />
+            )}
+        </FavoritesFrame>
     );
 };
+
+const ARTIST_SORTS: SortOption[] = [
+    { label: 'Name', value: 'name' },
+    { label: 'Most albums', value: 'albums' },
+];
 
 const FavoriteArtists = () => {
     const serverId = useCurrentServer()?.id || '';
     const player = usePlayer();
+    const [sort, setSort] = useState('name');
+    const [filter, setFilter] = useState('');
     const list = useQuery({
         ...artistsQueries.albumArtistList({
             query: {
@@ -398,88 +516,102 @@ const FavoriteArtists = () => {
         enabled: !!serverId,
         staleTime: 30000,
     });
-    if (list.isLoading) return <Placeholders />;
     const artists = list.data?.items ?? [];
-    if (!artists.length)
-        return (
-            <Empty
-                note="Heart an artist and they show up here."
-                title={
-                    list.isError ? "Couldn't load your favorite artists" : 'No favorite artists yet'
-                }
-            />
-        );
+    let shown = artists.filter((a) => matches(filter, a.name));
+    if (sort === 'albums')
+        shown = [...shown].sort((a, b) => (b.albumCount ?? 0) - (a.albumCount ?? 0));
+    const ids = (shown.length ? shown : artists).map((a) => a.id);
+    const playAll = (how: Play) =>
+        player.addToQueueByFetch(serverId, ids, LibraryItem.ALBUM_ARTIST, how);
+
     return (
-        <>
-            <span className={styles.pageNote}>{plural(artists.length, 'artist')}</span>
-            <TileGrid
-                itemType={LibraryItem.ALBUM_ARTIST}
-                round
-                serverId={serverId}
-                tiles={artists.map((artist) => ({
-                    id: artist.id,
-                    imageId: artist.imageId,
-                    imageUrl: artist.imageUrl,
-                    play: () =>
-                        player.addToQueueByFetch(
-                            serverId,
-                            [artist.id],
-                            LibraryItem.ALBUM_ARTIST,
-                            Play.NOW,
-                        ),
-                    sub: artist.albumCount ? plural(artist.albumCount, 'album') : 'Artist',
-                    title: artist.name,
-                    to: generatePath(AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL, {
-                        albumArtistId: artist.id,
-                    }),
-                }))}
-            />
-        </>
+        <FavoritesFrame
+            actions={artists.length > 0 && <PlayPills onPlay={playAll} />}
+            covers={coversOf(artists)}
+            filter={filter}
+            itemType={LibraryItem.ALBUM_ARTIST}
+            onFilter={setFilter}
+            onSort={setSort}
+            serverId={serverId}
+            sort={sort}
+            sortOptions={ARTIST_SORTS}
+            stats={list.isLoading ? 'Loading your hearts...' : plural(artists.length, 'artist')}
+        >
+            {list.isLoading ? (
+                <Placeholders />
+            ) : !artists.length ? (
+                <Empty
+                    note="Heart an artist and they show up here."
+                    title={
+                        list.isError
+                            ? "Couldn't load your favorite artists"
+                            : 'No favorite artists yet'
+                    }
+                />
+            ) : !shown.length ? (
+                <Empty note="Try other words, or clear the filter." title="Nothing matches" />
+            ) : (
+                <TileGrid
+                    itemType={LibraryItem.ALBUM_ARTIST}
+                    round
+                    serverId={serverId}
+                    tiles={shown.map((artist) => ({
+                        id: artist.id,
+                        imageId: artist.imageId,
+                        imageUrl: artist.imageUrl,
+                        play: () =>
+                            player.addToQueueByFetch(
+                                serverId,
+                                [artist.id],
+                                LibraryItem.ALBUM_ARTIST,
+                                Play.NOW,
+                            ),
+                        sub: artist.albumCount ? plural(artist.albumCount, 'album') : 'Artist',
+                        title: artist.name,
+                        to: generatePath(AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL, {
+                            albumArtistId: artist.id,
+                        }),
+                    }))}
+                />
+            )}
+        </FavoritesFrame>
     );
 };
 
-const TABS: { label: string; type: LibraryItem }[] = [
-    { label: 'Songs', type: LibraryItem.SONG },
-    { label: 'Albums', type: LibraryItem.ALBUM },
-    { label: 'Artists', type: LibraryItem.ALBUM_ARTIST },
-];
+const PlayPills = ({ onPlay }: { onPlay: (how: Play) => void }) => (
+    <>
+        <button
+            className={clsx(tokens.pill, tokens.primary)}
+            onClick={() => onPlay(Play.NOW)}
+            type="button"
+        >
+            <Icon icon="mediaPlay" size="md" />
+            Play
+        </button>
+        <button className={tokens.pill} onClick={() => onPlay(Play.SHUFFLE)} type="button">
+            <Icon icon="mediaShuffle" size="sm" />
+            Shuffle
+        </button>
+    </>
+);
 
-// (0.17) Favorites in the Sail look: your favourite songs as big cards (hearted versions as records under the
-// cover), and the albums and artists you hearted. The older looks keep the old page.
+// (0.17) Favorites in the Sail look: a big top with your newest hearts, then your favourite songs as big cards
+// (hearted versions as records under the cover), or the albums and artists you hearted. The older looks keep
+// the old page.
 export const SailFavorites = () => {
     const [params] = useSearchParams();
-    const navigate = useNavigate();
     const type = (params.get('type') as LibraryItem) || LibraryItem.SONG;
     return (
         <AnimatedPage>
             <NativeScrollArea>
                 <div className={clsx(tokens.tokens, tokens.page)}>
-                    <div className={styles.head}>
-                        <div className={styles.heading}>
-                            <h1 className={styles.pageTitle}>Favorites</h1>
-                        </div>
-                        <div aria-label="Show" className={styles.tabs} role="tablist">
-                            {TABS.map((tab) => (
-                                <button
-                                    aria-selected={type === tab.type}
-                                    className={clsx(styles.tab, type === tab.type && styles.tabOn)}
-                                    key={tab.type}
-                                    onClick={() => navigate(`?type=${tab.type}`, { replace: true })}
-                                    role="tab"
-                                    type="button"
-                                >
-                                    {tab.label}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
                     <section className={styles.section}>
                         {type === LibraryItem.ALBUM ? (
-                            <FavoriteAlbums />
+                            <FavoriteAlbums key="albums" />
                         ) : type === LibraryItem.ALBUM_ARTIST ? (
-                            <FavoriteArtists />
+                            <FavoriteArtists key="artists" />
                         ) : (
-                            <FavoriteSongs />
+                            <FavoriteSongs key="songs" />
                         )}
                     </section>
                 </div>
