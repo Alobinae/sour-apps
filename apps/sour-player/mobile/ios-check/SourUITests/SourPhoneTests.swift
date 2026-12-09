@@ -123,6 +123,15 @@ final class SourPhoneTests: XCTestCase {
         }
     }
 
+    // a round icon button (an X), tapped where it is drawn. Since the owner's pixel drawings came to Sail phones,
+    // WebKit can tell XCUITest such a button is much wider than it is (the newer-build line's 28 pt X came back
+    // 195 pt wide, starting over the line's words), with only its right end right: a tap in its middle hit the words
+    func tapDrawn(_ el: XCUIElement) {
+        let f = el.frame
+        guard f.height > 0, f.width > f.height * 1.6 else { return tap(el) }
+        el.coordinate(withNormalizedOffset: CGVector(dx: (f.width - f.height / 2) / f.width, dy: 0.5)).tap()
+    }
+
     // whatever is in the box, replaced (tapped at its right end, so the cursor is after the text)
     func replace(_ el: XCUIElement, _ text: String) {
         el.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
@@ -189,7 +198,7 @@ final class SourPhoneTests: XCTestCase {
             .filter { $0.exists && $0.frame.midY > row.minY - 12 && $0.frame.midY < row.maxY + 12 && $0.frame != lineClose }
             .max { $0.frame.midX < $1.frame.midX }
         if let close {
-            tap(close)
+            tapDrawn(close)
             sleep(1)
         }
     }
@@ -588,7 +597,7 @@ final class SourPhoneTests: XCTestCase {
             lineLeavesTopFree(line)
             let x = lineCloseButton(line)
             note("the line at \(line.frame), its Close at \(x.map { "\($0.frame)" } ?? "none")")
-            if let x { tap(x) }
+            if let x { tapDrawn(x) }
             let closed = gone(line, 10)
             if !closed { tree("line-stays"); shot("line-stays") }
             check(closed, "the line closes")
