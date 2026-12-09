@@ -325,7 +325,7 @@ final class SourPhoneTests: XCTestCase {
         }
 
         signIn(server)
-        check(tabs.waitForExistence(timeout: 40), "signed in: the phone tabs show")
+        check(tabs.waitForExistence(timeout: 60), "signed in: the phone tabs show")
         sleep(4)
         prompts()
         shot("home")
@@ -379,11 +379,13 @@ final class SourPhoneTests: XCTestCase {
         }
 
         // started again: straight into the app, still signed in (log in once)
+        // (GitHub's Macs are sometimes slow enough that a cold start takes most of a minute: wait, then look again)
         app.terminate()
         app.launch()
-        let back = tabs.waitForExistence(timeout: 40)
+        var back = tabs.waitForExistence(timeout: 90)
         sleep(8)
         prompts()
+        if !back { back = tabs.waitForExistence(timeout: 30) }
         shot("started-again")
         check(back && !welcomeBox.exists && !field("URL").exists, "started again: straight into the app, still signed in")
         check(!any("update in SideStore").exists, "a closed line stays closed")
@@ -411,7 +413,7 @@ final class SourPhoneTests: XCTestCase {
         prefix = "b"
         app.launch()
         // no welcome screen in the way any more: the app starts, signed in
-        let started = tabs.waitForExistence(timeout: 60)
+        let started = tabs.waitForExistence(timeout: 90)
         sleep(6)
         prompts()
         shot("offline")
@@ -449,7 +451,7 @@ final class SourPhoneTests: XCTestCase {
             _ = connect("\(ip):3060", "old-connected-ip")
         }
         signIn(server)
-        let signed = tabs.waitForExistence(timeout: 40)
+        let signed = tabs.waitForExistence(timeout: 60)
         sleep(4)
         prompts()
         shot("old-signed-in")
@@ -460,7 +462,7 @@ final class SourPhoneTests: XCTestCase {
     func testOldAppNewWeb() throws {
         prefix = "v"
         app.launch()
-        let signed = tabs.waitForExistence(timeout: 60)
+        let signed = tabs.waitForExistence(timeout: 90)
         sleep(6)
         prompts()
         shot("old-app-new-web")
@@ -473,7 +475,7 @@ final class SourPhoneTests: XCTestCase {
     func testUpgrade() throws {
         prefix = "w"
         app.launch()
-        let signed = tabs.waitForExistence(timeout: 60)
+        let signed = tabs.waitForExistence(timeout: 90)
         sleep(6)
         prompts()
         shot("upgraded")
