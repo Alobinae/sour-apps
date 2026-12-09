@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 
 import { closeAllModals, openContextModal, openModal } from '@mantine/modals';
 import clsx from 'clsx';
@@ -89,11 +89,14 @@ SailDetailTop.displayName = 'SailDetailTop';
 
 // the cover blurred far out behind the top of the page, fading into the page's own colour
 export const SailGlow = ({
+    blur,
     explicitStatus,
     imageId,
     imageUrl,
     itemType,
 }: {
+    // how blurred, in rem (an album's "Album background image blur size" setting); a soft 80px otherwise
+    blur?: number;
     explicitStatus?: ExplicitStatus | null;
     imageId?: null | string;
     imageUrl?: null | string;
@@ -101,7 +104,11 @@ export const SailGlow = ({
 }) => {
     if (!imageId && !imageUrl) return null;
     return (
-        <div aria-hidden className={styles.glow}>
+        <div
+            aria-hidden
+            className={styles.glow}
+            style={blur == null ? undefined : ({ '--glow-blur': `${blur}rem` } as CSSProperties)}
+        >
             <ItemImage
                 alt=""
                 className={styles.glowImage}
@@ -116,6 +123,16 @@ export const SailGlow = ({
                 src={imageUrl}
                 type="header"
             />
+        </div>
+    );
+};
+
+// the same glow in one colour instead of the picture (an album with the "Album background image" setting off)
+export const SailWash = ({ color }: { color?: null | string }) => {
+    if (!color) return null;
+    return (
+        <div aria-hidden className={styles.glow}>
+            <div className={styles.wash} style={{ '--wash': color } as CSSProperties} />
         </div>
     );
 };

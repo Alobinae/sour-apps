@@ -6,6 +6,7 @@ import { Link, useParams } from 'react-router';
 import styles from './sail-album-detail.module.css';
 
 import { queryKeys } from '/@/renderer/api/query-keys';
+import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import {
@@ -31,11 +32,14 @@ import {
     SailCover,
     SailDetailTop,
     SailGlow,
+    SailWash,
 } from '/@/renderer/features/shared/sail-detail/sail-detail';
 import detail from '/@/renderer/features/shared/sail-detail/sail-detail.module.css';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
+import { useFastAverageColor } from '/@/renderer/hooks';
 import { AppRoute } from '/@/renderer/router/routes';
 import {
+    useAlbumBackground,
     useCurrentServerId,
     useExternalLinks,
     useShowFavorites,
@@ -249,6 +253,38 @@ const SailAlbumTop = ({ album }: { album: Album }) => {
     );
 };
 
+// What sits behind the top follows the "Album background image" settings, as on the older page: on, the cover
+// blurred (by the chosen amount); off, a wash of the cover's colour (the server's, or one worked out from it).
+const AlbumGlow = ({ album }: { album: Album }) => {
+    const { albumBackground, albumBackgroundBlur } = useAlbumBackground();
+    const coverUrl = useItemImageUrl({
+        id: album.imageId || undefined,
+        imageUrl: album.imageUrl,
+        itemType: LibraryItem.ALBUM,
+        type: 'itemCard',
+    });
+    const needsColor = !albumBackground && !album.dominantColor && !!coverUrl;
+    const { background } = useFastAverageColor({
+        id: album.id,
+        src: needsColor ? coverUrl : undefined,
+        srcLoaded: needsColor,
+    });
+
+    if (albumBackground) {
+        return (
+            <SailGlow
+                blur={albumBackgroundBlur}
+                explicitStatus={album.explicitStatus}
+                imageId={album.imageId}
+                imageUrl={album.imageUrl}
+                itemType={LibraryItem.ALBUM}
+            />
+        );
+    }
+    if (!coverUrl) return null;
+    return <SailWash color={album.dominantColor || background} />;
+};
+
 // tags, labels, mood, grouping and the "open in" links, under the songs
 const AlbumAbout = ({ album }: { album: Album }) => {
     const { externalLinks, lastFM, listenBrainz, musicBrainz, nativeSpotify, qobuz, spotify } =
@@ -299,12 +335,7 @@ export const SailAlbumDetail = () => {
         <AnimatedPage key={`album-detail-${albumId}`}>
             <NativeScrollArea>
                 <div className={clsx(tokens.tokens, detail.stage)}>
-                    <SailGlow
-                        explicitStatus={album.explicitStatus}
-                        imageId={album.imageId}
-                        imageUrl={album.imageUrl}
-                        itemType={LibraryItem.ALBUM}
-                    />
+                    <AlbumGlow album={album} />
                     <div className={styles.page}>
                         <SailAlbumTop album={album} />
                         {album.songs && album.songs.length > 0 ? (
