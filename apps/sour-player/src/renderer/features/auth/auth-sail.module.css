@@ -101,17 +101,17 @@
 
 .whoName {
     overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 14px;
     font-weight: 600;
-    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .whoWhere {
     overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 12px;
     color: var(--as-muted);
-    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
@@ -135,9 +135,9 @@
     font: inherit;
     font-size: 15px;
     color: var(--as-fg);
+    outline: none;
     background: none;
     border: 0;
-    outline: none;
 }
 
 .input::placeholder {
@@ -311,6 +311,17 @@
     margin: 0;
     font-size: 12px;
     color: var(--as-muted);
+}
+
+/* the can't-reach screen on a phone with saved songs: the way to them */
+.downloads {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+    padding-top: 16px;
+    border-top: 1px solid var(--as-line);
 }
 
 @keyframes fade {

@@ -1,7 +1,7 @@
 import debounce from 'lodash/debounce';
 import isEqual from 'lodash/isEqual';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import { api } from '/@/renderer/api';
 import { controller } from '/@/renderer/api/controller';
@@ -23,6 +23,12 @@ const RETRY_DELAYS_MS = [800, 2500];
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// (0.17) Pages that work without the music server: Downloads (the songs saved on the phone play without it).
+// They show while the login is checked, and stay when the server can't be reached; leaving them then goes to
+// the "can't reach" screen.
+export const worksWithoutServer = (pathname: string) =>
+    pathname === AppRoute.PHONE_OFFLINE || pathname.startsWith(`${AppRoute.PHONE_OFFLINE}/`);
+
 type Server = NonNullable<ReturnType<typeof getServerById>>;
 
 // Checks the saved login when the app starts or the server changes.
@@ -30,19 +36,31 @@ type Server = NonNullable<ReturnType<typeof getServerById>>;
 //   - a refused login is signed in again quietly with the saved password, or the re-login sheet asks over the
 //     page (src/renderer/auth/relogin.ts);
 //   - a server that doesn't answer (or answers with a web page, a 5xx...) is asked again at all its addresses,
-//     then the "can't reach" screen keeps trying by itself, with everything kept.
+//     then the "can't reach" screen keeps trying by itself, with everything kept (Downloads stays open:
+//     worksWithoutServer).
 export const useServerAuthenticated = () => {
     const priorServerId = useRef<string | undefined>(undefined);
     const serverId = useCurrentServerId();
     const [ready, setReady] = useState(AuthState.LOADING);
+    // the server didn't answer while a page that works without it was open
+    const [unreachable, setUnreachable] = useState(false);
     const navigate = useNavigate();
     const navigateRef = useRef(navigate);
+    const { pathname } = useLocation();
+    const pathnameRef = useRef(pathname);
 
     const { updateServer } = useAuthStoreActions();
 
     useEffect(() => {
         navigateRef.current = navigate;
-    }, [navigate]);
+        pathnameRef.current = pathname;
+    }, [navigate, pathname]);
+
+    // left Downloads while the server still can't be reached: the "can't reach" screen (it keeps trying)
+    const leftOffline = unreachable && !worksWithoutServer(pathname);
+    useEffect(() => {
+        if (leftOffline) navigateRef.current(AppRoute.NO_NETWORK, { replace: true });
+    }, [leftOffline]);
 
     const refreshServerInfo = useCallback(
         async (server: Server) => {
@@ -77,6 +95,7 @@ export const useServerAuthenticated = () => {
         async (server: Server) => {
             const authStartTime = Date.now();
             setReady(AuthState.LOADING);
+            setUnreachable(false);
 
             const checkLogin = () => {
                 const now = getServerById(server.id) ?? server;
@@ -166,7 +185,8 @@ export const useServerAuthenticated = () => {
                 serverType: server.type,
             });
             setReady(AuthState.INVALID);
-            navigateRef.current(AppRoute.NO_NETWORK, { replace: true });
+            if (worksWithoutServer(pathnameRef.current)) setUnreachable(true);
+            else navigateRef.current(AppRoute.NO_NETWORK, { replace: true });
         },
         [refreshServerInfo, updateServer],
     );
@@ -209,5 +229,6 @@ export const useServerAuthenticated = () => {
         };
     }, [debouncedAuth, serverId]);
 
-    return ready;
+    // (nothing of the app shows for the moment before the "can't reach" screen)
+    return leftOffline ? AuthState.LOADING : ready;
 };

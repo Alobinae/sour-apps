@@ -8,6 +8,8 @@ import styles from '/@/renderer/features/auth/auth-sail.module.css';
 import { EditServerForm } from '/@/renderer/features/servers/components/edit-server-form';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import { phoneOffline } from '/@/renderer/features/sour/mobile/offline';
+import { usePhoneStore } from '/@/renderer/features/sour/mobile/phone-store';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useAuthStore } from '/@/renderer/store/auth.store';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -19,10 +21,12 @@ const retryDelay = (tries: number) => Math.min(30000, 5000 + tries * 5000);
 
 // (0.17) The music server didn't answer at any of its addresses. You stay signed in and nothing is lost: this
 // screen keeps asking every address (and right away when the network or the app comes back), and goes back
-// to where you were as soon as one answers.
+// to where you were as soon as one answers. On a phone with songs saved for offline, Downloads opens from here
+// without the server (worksWithoutServer in use-server-authenticated.ts).
 const NoNetworkRoute = () => {
     const navigate = useNavigate();
     const server = useAuthStore((state) => state.currentServer);
+    const saved = usePhoneStore((state) => Object.keys(state.offline).length);
     const [checking, setChecking] = useState(false);
     const [tries, setTries] = useState(0);
     const busy = useRef(false);
@@ -121,6 +125,23 @@ const NoNetworkRoute = () => {
                         <p className={styles.status}>
                             Tried {tries} {tries === 1 ? 'time' : 'times'} so far
                         </p>
+                    )}
+                    {saved > 0 && phoneOffline() && (
+                        <div className={styles.downloads}>
+                            <p className={styles.text}>
+                                {saved === 1
+                                    ? 'The song you saved on this phone plays without it.'
+                                    : `The ${saved} songs you saved on this phone play without it.`}
+                            </p>
+                            <button
+                                className={styles.primary}
+                                onClick={() => navigate(AppRoute.PHONE_OFFLINE)}
+                                type="button"
+                            >
+                                <Icon icon="download" />
+                                Play your downloads
+                            </button>
+                        </div>
                     )}
                 </div>
             </div>
