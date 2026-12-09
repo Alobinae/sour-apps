@@ -6,7 +6,6 @@ import { Link, useParams } from 'react-router';
 import styles from './sail-album-detail.module.css';
 
 import { queryKeys } from '/@/renderer/api/query-keys';
-import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import {
@@ -32,11 +31,9 @@ import {
     SailCover,
     SailDetailTop,
     SailGlow,
-    SailWash,
 } from '/@/renderer/features/shared/sail-detail/sail-detail';
 import detail from '/@/renderer/features/shared/sail-detail/sail-detail.module.css';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
-import { useFastAverageColor } from '/@/renderer/hooks';
 import { AppRoute } from '/@/renderer/router/routes';
 import {
     useAlbumBackground,
@@ -253,36 +250,20 @@ const SailAlbumTop = ({ album }: { album: Album }) => {
     );
 };
 
-// What sits behind the top follows the "Album background image" settings, as on the older page: on, the cover
-// blurred (by the chosen amount); off, a wash of the cover's colour (the server's, or one worked out from it).
+// The cover, blurred, behind the top: the Sail look on every album, like the playlists (the older looks' "Album
+// background image" switch is off for most people, and its colour wash looked dull here). The blur amount
+// from Settings still applies.
 const AlbumGlow = ({ album }: { album: Album }) => {
-    const { albumBackground, albumBackgroundBlur } = useAlbumBackground();
-    const coverUrl = useItemImageUrl({
-        id: album.imageId || undefined,
-        imageUrl: album.imageUrl,
-        itemType: LibraryItem.ALBUM,
-        type: 'itemCard',
-    });
-    const needsColor = !albumBackground && !album.dominantColor && !!coverUrl;
-    const { background } = useFastAverageColor({
-        id: album.id,
-        src: needsColor ? coverUrl : undefined,
-        srcLoaded: needsColor,
-    });
-
-    if (albumBackground) {
-        return (
-            <SailGlow
-                blur={albumBackgroundBlur}
-                explicitStatus={album.explicitStatus}
-                imageId={album.imageId}
-                imageUrl={album.imageUrl}
-                itemType={LibraryItem.ALBUM}
-            />
-        );
-    }
-    if (!coverUrl) return null;
-    return <SailWash color={album.dominantColor || background} />;
+    const { albumBackgroundBlur } = useAlbumBackground();
+    return (
+        <SailGlow
+            blur={albumBackgroundBlur}
+            explicitStatus={album.explicitStatus}
+            imageId={album.imageId}
+            imageUrl={album.imageUrl}
+            itemType={LibraryItem.ALBUM}
+        />
+    );
 };
 
 // tags, labels, mood, grouping and the "open in" links, under the songs

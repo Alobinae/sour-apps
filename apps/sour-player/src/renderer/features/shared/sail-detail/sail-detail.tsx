@@ -127,16 +127,6 @@ export const SailGlow = ({
     );
 };
 
-// the same glow in one colour instead of the picture (an album with the "Album background image" setting off)
-export const SailWash = ({ color }: { color?: null | string }) => {
-    if (!color) return null;
-    return (
-        <div aria-hidden className={styles.glow}>
-            <div className={styles.wash} style={{ '--wash': color } as CSSProperties} />
-        </div>
-    );
-};
-
 // the cover full size in a window of its own (as the older page tops do when the cover is clicked)
 const openCover = (imageId: string, itemType: LibraryItem, explicit: boolean) => {
     const url = getItemImageUrl({ id: imageId, itemType });

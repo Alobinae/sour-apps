@@ -33,6 +33,23 @@ const SECTIONS: string[] = [
     ArtistItem.SIMILAR_ARTISTS,
 ];
 const SONG_SECTIONS: string[] = [ArtistItem.TOP_SONGS, ArtistItem.FAVORITE_SONGS];
+// Settings > Artist page as it comes: a fresh install, and an older one where Favorite songs was added at the end
+const DEFAULT_ORDERS: string[][] = [
+    [
+        ArtistItem.BIOGRAPHY,
+        ArtistItem.FAVORITE_SONGS,
+        ArtistItem.RECENT_ALBUMS,
+        ArtistItem.SIMILAR_ARTISTS,
+        ArtistItem.TOP_SONGS,
+    ],
+    [
+        ArtistItem.BIOGRAPHY,
+        ArtistItem.RECENT_ALBUMS,
+        ArtistItem.SIMILAR_ARTISTS,
+        ArtistItem.TOP_SONGS,
+        ArtistItem.FAVORITE_SONGS,
+    ],
+];
 
 const useRouteId = () => {
     const { albumArtistId, artistId } = useParams() as {
@@ -106,7 +123,12 @@ const SailArtistPage = () => {
     const artistItems = useArtistItems();
     const { on, order } = useMemo(() => {
         const enabled: Record<string, boolean> = {};
-        const ids: string[] = artistItems.map((item) => item.id);
+        const saved: string[] = artistItems.map((item) => item.id);
+        // nobody moved anything (one of the two orders the app ships with): use the Sail order, songs side by
+        // side right under the top; a list someone arranged is followed as it is
+        const ids = DEFAULT_ORDERS.some((order) => order.join() === saved.join())
+            ? [...SECTIONS]
+            : saved;
         for (const item of artistItems) enabled[item.id] = !item.disabled;
         // (a section missing from an old saved list goes at the end)
         for (const id of SECTIONS) if (!ids.includes(id)) ids.push(id);

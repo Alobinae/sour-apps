@@ -83,6 +83,9 @@
 
 /* ---- the bar: search, songs or albums, sort and the list's own buttons ---- */
 .toolbar {
+    /* the bar can sit over the bright end of the glow: its grey words lean a little towards the text colour */
+    --bar-muted: color-mix(in srgb, var(--s-muted) 70%, var(--s-fg));
+
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -109,7 +112,7 @@
     font: inherit;
     font-size: 13px;
     font-weight: 600;
-    color: var(--s-muted);
+    color: var(--bar-muted, var(--s-muted));
     cursor: pointer;
     background: transparent;
     border: 0;

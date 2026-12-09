@@ -226,6 +226,7 @@ const FolderRefresh = () => {
 const SailFolderBody = () => {
     const { currentFolderId, navigateToFolder, query } = useFolderListFilters();
     const options = useFolderOptions();
+    const queryClient = useQueryClient();
     const folderQuery = useSuspenseQuery({ ...options(currentFolderId), staleTime: 1000 * 60 });
     const folders = folderQuery.data?.children?.folders ?? [];
     const songs = folderQuery.data?.children?.songs ?? [];
@@ -262,6 +263,11 @@ const SailFolderBody = () => {
                     // a new folder starts at the top with nothing picked
                     key={currentFolderId}
                     onOpen={(folder) => {
+                        // its count may have failed (a blip): ask again instead of opening onto the error
+                        const { queryKey } = options(folder.id);
+                        if (queryClient.getQueryState(queryKey)?.status === 'error') {
+                            queryClient.resetQueries({ exact: true, queryKey });
+                        }
                         hurry(folder.id);
                         navigateToFolder(folder.id, folder.name);
                     }}

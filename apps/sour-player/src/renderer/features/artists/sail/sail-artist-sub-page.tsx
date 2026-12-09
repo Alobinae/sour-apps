@@ -43,7 +43,9 @@ const BackToArtist = ({ nameInList }: { nameInList?: boolean }) => {
     const showName = !nameInList || byArtist;
     return (
         <Link
-            aria-label={name ? `Back to ${name}` : 'Back to the artist'}
+            aria-label={
+                name ? (showName ? `Back to ${name}` : `Back to the artist, ${name}`) : undefined
+            }
             className={clsx(tokens.pill, styles.back)}
             to={back}
         >

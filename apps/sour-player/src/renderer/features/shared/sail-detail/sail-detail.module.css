@@ -58,12 +58,6 @@
     filter: blur(var(--glow-blur, 80px)) saturate(1.6);
 }
 
-/* the cover's colour instead of the picture (the album background setting off) */
-.glow .wash {
-    position: absolute;
-    inset: 0;
-    background: var(--wash);
-}
 
 @keyframes glow-in {
     from {
@@ -503,7 +497,7 @@
     max-width: 420px;
     height: 36px;
     padding: 0 6px 0 12px;
-    color: var(--s-muted);
+    color: var(--bar-muted, var(--s-muted));
     cursor: text;
     background: var(--s-surface-2);
     border-radius: 999px;
@@ -531,7 +525,7 @@
 }
 
 .find input::placeholder {
-    color: var(--s-muted);
+    color: var(--bar-muted, var(--s-muted));
 }
 
 .find-clear {

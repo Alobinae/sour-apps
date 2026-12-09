@@ -283,6 +283,8 @@ html.sour-sail:not(.sour-phone, .sour-ios)
         .fs-image-column-module-play-button-overlay
     )
     .fs-play-button-module-play-button {
+    /* (so the hold-to-queue circle is the button's size, not the whole cover's) */
+    position: relative;
     width: calc(var(--sail-row-cover) * 0.66);
     height: calc(var(--sail-row-cover) * 0.66);
     background-color: var(--sail-accent);
