@@ -25,8 +25,38 @@ const useArtistRouteId = () => {
     return (artistId || albumArtistId || '') as string;
 };
 
-// ---- the top of an artist's sub-page (Discography, All songs, Top songs, Favorite songs): a back pill to
-// the artist, the page's title, and its buttons ----
+// the pill back to the artist's page; it shows their name unless the list under it has it as its title
+// (the Albums and Songs lists do that for an album artist)
+const BackToArtist = ({ nameInList }: { nameInList?: boolean }) => {
+    const routeId = useArtistRouteId();
+    const serverId = useCurrentServerId();
+    const { pathname } = useLocation();
+    const detail = useQuery({
+        ...artistsQueries.albumArtistDetail({ query: { id: routeId }, serverId }),
+        enabled: !!routeId && !!serverId,
+    });
+    const name = detail.data?.name;
+    const byArtist = pathname.startsWith('/library/artists/');
+    const back = byArtist
+        ? generatePath(AppRoute.LIBRARY_ARTISTS_DETAIL, { artistId: routeId })
+        : generatePath(AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL, { albumArtistId: routeId });
+    const showName = !nameInList || byArtist;
+    return (
+        <Link
+            aria-label={name ? `Back to ${name}` : 'Back to the artist'}
+            className={clsx(tokens.pill, styles.back)}
+            to={back}
+        >
+            <Icon icon="arrowLeft" size="sm" />
+            <span className={styles.backName}>
+                {showName ? name || 'Artist' : 'Back to the artist'}
+            </span>
+        </Link>
+    );
+};
+
+// ---- the top of an artist's Top songs and Favorite songs pages: a back pill to the artist, the page's
+// title, and its buttons ----
 export const SailSubPageHead = ({
     actions,
     note,
@@ -37,39 +67,19 @@ export const SailSubPageHead = ({
     note?: string;
     title: string;
     tools?: ReactNode;
-}) => {
-    const routeId = useArtistRouteId();
-    const serverId = useCurrentServerId();
-    const { pathname } = useLocation();
-    const detail = useQuery({
-        ...artistsQueries.albumArtistDetail({ query: { id: routeId }, serverId }),
-        enabled: !!routeId && !!serverId,
-    });
-    const name = detail.data?.name;
-    const back = pathname.startsWith('/library/artists/')
-        ? generatePath(AppRoute.LIBRARY_ARTISTS_DETAIL, { artistId: routeId })
-        : generatePath(AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL, { albumArtistId: routeId });
-    return (
-        <header className={clsx(tokens.tokens, styles.subHead)}>
-            <Link
-                aria-label={name ? `Back to ${name}` : 'Back to the artist'}
-                className={clsx(tokens.pill, styles.back)}
-                to={back}
-            >
-                <Icon icon="arrowLeft" size="sm" />
-                <span className={styles.backName}>{name || 'Artist'}</span>
-            </Link>
-            <div className={styles.subTitleRow}>
-                <div className={styles.subHeading}>
-                    <h1 className={styles.subTitle}>{title}</h1>
-                    {note && <span className={styles.note}>{note}</span>}
-                </div>
-                {actions && <div className={styles.subActions}>{actions}</div>}
+}) => (
+    <header className={clsx(tokens.tokens, styles.subHead)}>
+        <BackToArtist />
+        <div className={styles.subTitleRow}>
+            <div className={styles.subHeading}>
+                <h1 className={styles.subTitle}>{title}</h1>
+                {note && <span className={styles.note}>{note}</span>}
             </div>
-            {tools && <div className={styles.subTools}>{tools}</div>}
-        </header>
-    );
-};
+            {actions && <div className={styles.subActions}>{actions}</div>}
+        </div>
+        {tools && <div className={styles.subTools}>{tools}</div>}
+    </header>
+);
 
 // Play, Shuffle, Play next and Add to queue for a page of songs
 export const SailSongsPlay = ({ songs }: { songs: Song[] }) => {
@@ -107,11 +117,13 @@ export const SailSongsPlay = ({ songs }: { songs: Song[] }) => {
     );
 };
 
-// Discography and All songs are the Albums and Songs lists filtered to the artist: in Sail they get the
-// artist's title and back pill above the list
-export const SailArtistSubPage = ({ children, title }: { children: ReactNode; title: string }) => (
+// Discography and All songs are the Albums and Songs lists filtered to the artist. In Sail the list brings
+// its own title (the artist's name, with the count and Play / Shuffle), so this only adds the back pill.
+export const SailArtistSubPage = ({ children }: { children: ReactNode }) => (
     <div className={styles.subPage}>
-        <SailSubPageHead title={title} />
+        <nav aria-label="Artist" className={clsx(tokens.tokens, styles.subBack)}>
+            <BackToArtist nameInList />
+        </nav>
         <div className={styles.subBody}>{children}</div>
     </div>
 );

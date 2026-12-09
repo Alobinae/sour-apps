@@ -1,6 +1,6 @@
 import { useSuspenseQueries } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { Suspense, useMemo, useRef } from 'react';
+import { CSSProperties, ReactNode, Suspense, useMemo, useRef } from 'react';
 import { createSearchParams, generatePath, useParams } from 'react-router';
 
 import styles from './sail-artist.module.css';
@@ -22,8 +22,17 @@ import { AnimatedPage } from '/@/renderer/features/shared/components/animated-pa
 import { LibraryHeaderBar } from '/@/renderer/features/shared/components/library-header-bar';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useArtistBackground, useCurrentServerId } from '/@/renderer/store';
-import { useArtistItems } from '/@/renderer/store/settings.store';
+import { ArtistItem, useArtistItems } from '/@/renderer/store/settings.store';
 import { AlbumArtist, AlbumListSort, LibraryItem, SortOrder } from '/@/shared/types/domain-types';
+
+// the sections under the hero (the bio is part of the hero)
+const SECTIONS: string[] = [
+    ArtistItem.TOP_SONGS,
+    ArtistItem.FAVORITE_SONGS,
+    ArtistItem.RECENT_ALBUMS,
+    ArtistItem.SIMILAR_ARTISTS,
+];
+const SONG_SECTIONS: string[] = [ArtistItem.TOP_SONGS, ArtistItem.FAVORITE_SONGS];
 
 const useRouteId = () => {
     const { albumArtistId, artistId } = useParams() as {
@@ -34,10 +43,11 @@ const useRouteId = () => {
 };
 
 // the big soft picture behind the top of the page: the artist's photo, or their newest cover when they
-// have none (the photo's layer is see-through when it doesn't load, so the cover shows instead). With
-// Settings > Artist background off it is a quiet wash of the accent colour instead.
+// have none (the photo's layer is see-through when it doesn't load, so the cover shows instead), blurred as
+// much as Settings > Artist background blur says, under a veil of the theme's background so the words on
+// it stay readable. With Settings > Artist background off it is a quiet wash of the accent colour instead.
 const Backdrop = ({ artist, coverUrl }: { artist: AlbumArtist; coverUrl?: string }) => {
-    const { artistBackground } = useArtistBackground();
+    const { artistBackground, artistBackgroundBlur } = useArtistBackground();
     const photoUrl = useItemImageUrl({
         id: artist.imageId || undefined,
         imageUrl: artist.imageUrl,
@@ -51,7 +61,16 @@ const Backdrop = ({ artist, coverUrl }: { artist: AlbumArtist; coverUrl?: string
         return <div aria-hidden className={clsx(styles.backdrop, styles.backdropPlain)} />;
     return (
         <div aria-hidden className={styles.backdrop}>
-            <div className={styles.backdropImage} style={{ backgroundImage: layers.join(', ') }} />
+            <div
+                className={styles.backdropImage}
+                style={
+                    {
+                        '--backdrop-blur': `${artistBackgroundBlur ?? 6}rem`,
+                        backgroundImage: layers.join(', '),
+                    } as CSSProperties
+                }
+            />
+            <div className={styles.backdropVeil} />
         </div>
     );
 };
@@ -82,12 +101,23 @@ const SailArtistPage = () => {
     const artist = detailQuery.data;
     const name = artist?.name || '';
 
-    // which sections are on (Settings > Artist page); the order here is Sail's
+    // which sections are on, and their order (Settings > Artist page). The hero (with the bio) is always
+    // first; the releases always show, as on the old page.
     const artistItems = useArtistItems();
-    const on = useMemo(() => {
+    const { on, order } = useMemo(() => {
         const enabled: Record<string, boolean> = {};
+        const ids: string[] = artistItems.map((item) => item.id);
         for (const item of artistItems) enabled[item.id] = !item.disabled;
-        return enabled;
+        // (a section missing from an old saved list goes at the end)
+        for (const id of SECTIONS) if (!ids.includes(id)) ids.push(id);
+        return {
+            on: enabled,
+            order: ids.filter(
+                (id) =>
+                    SECTIONS.includes(id) &&
+                    (id === ArtistItem.RECENT_ALBUMS || enabled[id] !== false),
+            ),
+        };
     }, [artistItems]);
 
     const params = createSearchParams({ artistId: routeId, artistName: name }).toString();
@@ -107,10 +137,47 @@ const SailArtistPage = () => {
         type: 'itemCard',
     });
 
-    const songsBlocks = [
-        on.topSongs !== false && <SailTopSongs artistName={name} key="top" routeId={routeId} />,
-        on.favoriteSongs !== false && <SailFavoriteSongs key="favorite" routeId={routeId} />,
-    ].filter(Boolean);
+    const section = (id: string) => {
+        switch (id) {
+            case ArtistItem.FAVORITE_SONGS:
+                return <SailFavoriteSongs key={id} routeId={routeId} />;
+            case ArtistItem.RECENT_ALBUMS:
+                return (
+                    <SailArtistReleases
+                        albumsQuery={albumsQuery}
+                        discographyLink={discographyLink}
+                        key={id}
+                        routeId={routeId}
+                    />
+                );
+            case ArtistItem.SIMILAR_ARTISTS:
+                return <SailSimilarArtists key={id} routeId={routeId} />;
+            case ArtistItem.TOP_SONGS:
+                return <SailTopSongs artistName={name} key={id} routeId={routeId} />;
+            default:
+                return null;
+        }
+    };
+    // the song sections sit in a grid (side by side when there's room, and gone when both turn out
+    // empty); Top songs and Favorite songs share one only when they're next to each other in the order
+    const blocks: ReactNode[] = [];
+    for (let i = 0; i < order.length; i++) {
+        const id = order[i];
+        if (!SONG_SECTIONS.includes(id)) {
+            blocks.push(section(id));
+            continue;
+        }
+        const pair = [id];
+        if (i + 1 < order.length && SONG_SECTIONS.includes(order[i + 1])) {
+            pair.push(order[i + 1]);
+            i += 1;
+        }
+        blocks.push(
+            <div className={styles.songsGrid} key={pair.join('-')}>
+                {pair.map((songsId) => section(songsId))}
+            </div>,
+        );
+    }
 
     return (
         <AnimatedPage key={`sail-artist-${routeId}`}>
@@ -147,15 +214,7 @@ const SailArtistPage = () => {
                         ) : (
                             <p className={styles.note}>{"Couldn't find this artist."}</p>
                         )}
-                        {songsBlocks.length > 0 && (
-                            <div className={styles.songsGrid}>{songsBlocks}</div>
-                        )}
-                        <SailArtistReleases
-                            albumsQuery={albumsQuery}
-                            discographyLink={discographyLink}
-                            routeId={routeId}
-                        />
-                        {on.similarArtists !== false && <SailSimilarArtists routeId={routeId} />}
+                        {blocks}
                     </div>
                 </div>
             </NativeScrollArea>

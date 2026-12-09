@@ -25,8 +25,22 @@
     inset: -15%;
     background-position: center 30%;
     background-size: cover;
-    opacity: 0.5;
-    filter: blur(70px) saturate(1.4);
+    opacity: 0.6;
+
+    /* --backdrop-blur: Settings > Artist background blur */
+    filter: blur(var(--backdrop-blur, 6rem)) saturate(1.4);
+}
+
+/* the theme's background over the picture, thicker lower down: the colour still shows, but a dark photo in a
+   light theme (or a bright one in a dark theme) can't take the grey words and the pills under 4.5:1 */
+.backdrop-veil {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--s-bg) 55%, transparent),
+        var(--s-bg)
+    );
 }
 
 .backdrop-plain {
@@ -142,7 +156,9 @@
 .eyebrow {
     font-size: 12px;
     font-weight: 800;
-    color: var(--s-accent);
+
+    /* a touch of the text colour in the accent, so it stays readable on the picture behind it */
+    color: color-mix(in srgb, var(--s-accent) 75%, var(--s-fg));
     text-transform: uppercase;
     letter-spacing: 0.12em;
 }
@@ -580,8 +596,9 @@
     opacity: 1;
 }
 
+/* (only keyboard focus hides the number: a clicked play button keeps focus, but not :focus-visible) */
 .row:hover .row-number,
-.row-index:focus-within .row-number {
+.row-index:has(.row-play:focus-visible) .row-number {
     opacity: 0;
 }
 
@@ -836,6 +853,12 @@
     background: rgb(0 0 0 / 70%);
 }
 
+/* (on a round picture: inside the circle, across from the play button) */
+.artist-card .card-more {
+    top: 6%;
+    right: 6%;
+}
+
 .card:hover .card-more,
 .card-more:focus-visible {
     opacity: 1;
@@ -934,6 +957,16 @@
     width: 100%;
     max-width: var(--sail-page-max, 1440px);
     padding: 24px 40px 16px;
+    margin: 0 auto;
+}
+
+/* Discography and All songs: just the back pill, over the list's own title */
+.sub-back {
+    display: flex;
+    flex: none;
+    width: 100%;
+    max-width: var(--sail-page-max, 1440px);
+    padding: 20px 40px 0;
     margin: 0 auto;
 }
 
