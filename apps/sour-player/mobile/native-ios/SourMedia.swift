@@ -635,8 +635,8 @@ final class SourStorageReader: NSObject, WKNavigationDelegate {
 }
 
 // ---- (0.17) the vault: the login kept outside the web page (src/renderer/auth/vault.ts) ----
-// The page's own storage is per address (home Wi-Fi and Tailscale are two different pages to WebKit) and can
-// be cleared by iOS; the Keychain isn't. Items are this app's only, readable once the phone was unlocked after
+// The page's own storage can be cleared by iOS (and before 0.17 it was per Hermes Music address: home Wi-Fi
+// and Tailscale were two different pages to WebKit); the Keychain isn't. Items are this app's only, readable once the phone was unlocked after
 // it started, and never copied to another phone or a backup (ThisDeviceOnly). Re-signing the app with another
 // Apple ID (SideStore) makes them unreadable: one more login then.
 extension SourMediaPlugin {

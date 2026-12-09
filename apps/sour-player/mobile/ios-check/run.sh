@@ -68,8 +68,12 @@ PY
 xcrun simctl boot "$UDID"
 xcrun simctl bootstatus "$UDID" -b
 
-brew install xcodegen
-(cd "$HERE" && xcodegen generate)
+# XcodeGen makes the test project (Homebrew sometimes doesn't answer the first time)
+for _ in 1 2 3; do
+    command -v xcodegen > /dev/null && break
+    brew install xcodegen || sleep 15
+done
+(cd "$HERE" && xcodegen generate) || { echo "no test project: XcodeGen didn't run"; exit 1; }
 
 run_test() {
     TEST_RUNNER_SHOTS="$SHOTS" TEST_RUNNER_VARIANT="$VARIANT" xcodebuild test -project "$HERE/SourCheck.xcodeproj" \

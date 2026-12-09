@@ -162,13 +162,20 @@ final class SourPhoneTests: XCTestCase {
         }
     }
 
-    // the mini player: the lowest thing on the screen that shows the playing song
-    func miniPlayer(_ title: String) -> XCUIElement? {
-        let height = app.windows.firstMatch.frame.height
-        return app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", title))
-            .allElementsBoundByIndex
-            .filter { $0.exists && $0.frame.minY > height * 0.55 && $0.frame.height < 140 }
-            .max { $0.frame.minY < $1.frame.minY }
+    // the mini player: the lowest thing on the screen that shows the playing song (0.17: the whole card is
+    // one button, "Toggle fullscreen player", so the title inside it isn't an element of its own)
+    func miniPlayer(_ title: String, wait: TimeInterval = 0) -> XCUIElement? {
+        let until = Date().addingTimeInterval(wait)
+        repeat {
+            let height = app.windows.firstMatch.frame.height
+            let p = NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] 'fullscreen player'", title)
+            let found = app.descendants(matching: .any).matching(p)
+                .allElementsBoundByIndex
+                .filter { $0.exists && $0.frame.minY > height * 0.55 && $0.frame.height < 140 }
+                .max { $0.frame.minY < $1.frame.minY }
+            if found != nil || Date() > until { return found }
+            sleep(1)
+        } while true
     }
 
     // nothing cut off at the sides
@@ -337,7 +344,7 @@ final class SourPhoneTests: XCTestCase {
         tap(song)
         sleep(4)
         prompts()
-        check(miniPlayer("Song 1") != nil, "the song plays: the mini player shows")
+        check(miniPlayer("Song 1", wait: 15) != nil, "the song plays: the mini player shows")
         shot("playing")
 
         // sideways: still the phone layout, nothing cut off
@@ -351,7 +358,7 @@ final class SourPhoneTests: XCTestCase {
         shot("sideways-home")
 
         // Now Playing (tap the mini player), sideways and upright
-        if let card = miniPlayer("Song 1") { tap(card) }
+        if let card = miniPlayer("Song 1", wait: 10) { tap(card) }
         let close = named("Close the Sour Stage")
         check(close.waitForExistence(timeout: 15), "the mini player opens Now Playing")
         sleep(3)
