@@ -1,5 +1,3 @@
-import type { UpdateCheckResult } from 'electron-updater';
-
 import { is } from '@electron-toolkit/utils';
 import {
     app,
@@ -22,10 +20,9 @@ import {
     Tray,
 } from 'electron';
 import electronLocalShortcut from 'electron-localshortcut';
-import { AppImageUpdater, autoUpdater, MacUpdater, NsisUpdater } from 'electron-updater';
+import { autoUpdater } from 'electron-updater';
 import { access, constants } from 'fs';
 import path, { join } from 'path';
-import semver from 'semver';
 
 import './sour-player-migrate'; // must run before anything reads the settings folder
 import packageJson from '../../package.json';
@@ -48,64 +45,23 @@ import {
     resolveWindowBounds,
 } from '/@/main/utils/window-bounds';
 import { CITRUS_BUILD } from '/@/shared/citrus';
+import { SOUR_REPO_NAME, SOUR_REPO_OWNER } from '/@/shared/sour-repo';
 import { PlayerRepeat, PlayerStatus, PlayerType, TitleTheme } from '/@/shared/types/types';
 
-const ALPHA_UPDATER_CONFIG: {
-    bucket: string;
-    channel: string;
-    endpoint: string;
-    provider: 's3';
-} = {
-    bucket: '',
-    channel: 'alpha',
-    endpoint: 'https://feishin-nightly-bucket.jeffvli.org',
-    provider: 's3',
-};
-
-// Hermes Music edition: updates come from this fork's releases, never from upstream Feishin
+// Hermes Music edition: updates come from Sour Player's own releases (Alobinae/sour-apps, see
+// shared/sour-repo), never from upstream Feishin. Only the latest channel is published (no alpha/beta builds).
 const GITHUB_UPDATER_CONFIG = {
-    owner: 'Urmomnumber1',
+    owner: SOUR_REPO_OWNER,
     provider: 'github' as const,
-    repo: 'feishin',
+    repo: SOUR_REPO_NAME,
 };
 
-type UpdaterInstance = AppImageUpdater | MacUpdater | NsisUpdater | typeof autoUpdater;
+type UpdaterInstance = typeof autoUpdater;
 
 class AppUpdater {
     constructor() {
-        // this edition only publishes the latest channel (no alpha/beta builds)
         if (store.get('release_channel') !== 'latest') store.set('release_channel', 'latest');
-        const effectiveChannel = store.get('release_channel') as string;
-        log.info('Effective update channel:', effectiveChannel);
-        if (effectiveChannel === 'alpha') {
-            checkAllChannelsAndGetBest().then(({ result, updater: updaterInstance }) => {
-                attachUpdaterMilestoneLogs(updaterInstance);
-
-                if (!result?.isUpdateAvailable) {
-                    log.info('Updater check complete', { available: false });
-                    return;
-                }
-
-                log.info('Updater check complete', {
-                    available: true,
-                    version: result.updateInfo.version,
-                });
-
-                updaterInstance.autoInstallOnAppQuit = true;
-                updaterInstance.autoRunAppAfterInstall = true;
-                if (isMacOS()) {
-                    getMainWindow()?.webContents.send(
-                        'update-available',
-                        result.updateInfo.version,
-                    );
-                } else {
-                    log.info('Updater download starting', { version: result.updateInfo.version });
-                    updaterInstance.autoDownload = true;
-                    updaterInstance.checkForUpdatesAndNotify();
-                }
-            });
-            return;
-        }
+        log.info('Effective update channel:', 'latest');
 
         const updater = configureAndGetUpdater();
         attachUpdaterMilestoneLogs(updater);
@@ -171,188 +127,18 @@ function attachUpdaterMilestoneLogs(updater: UpdaterInstance): void {
     });
 }
 
-// When release channel is alpha, check alpha and latest for updates and return
-// the updater + result for the newest version found (so alpha users can receive
-// latest updates when they are newer than the current alpha).
-async function checkAllChannelsAndGetBest(): Promise<{
-    result: null | UpdateCheckResult;
-    updater: UpdaterInstance;
-}> {
-    const currentVersion = packageJson.version;
-    const candidates: Array<{
-        channel: 'alpha' | 'beta' | 'latest';
-        result: UpdateCheckResult;
-        updater: UpdaterInstance;
-    }> = [];
-
-    const alphaUpdater = createAlphaUpdaterInstance({ probeOnly: true });
-
-    try {
-        log.info('Checking for updates on alpha channel');
-        const alphaResult = await alphaUpdater.checkForUpdates();
-        if (
-            alphaResult?.updateInfo?.version &&
-            alphaResult.isUpdateAvailable &&
-            semver.valid(alphaResult.updateInfo.version) &&
-            semver.gt(alphaResult.updateInfo.version, currentVersion)
-        ) {
-            candidates.push({ channel: 'alpha', result: alphaResult, updater: alphaUpdater });
-        }
-    } catch (e) {
-        log.warn('Alpha channel check failed', e);
-    }
-
-    try {
-        const latestUpdater = createGithubUpdaterInstance('latest', { probeOnly: true });
-        log.info('Checking for updates on latest channel (GitHub)');
-        const latestResult = await latestUpdater.checkForUpdates();
-        if (
-            latestResult?.updateInfo?.version &&
-            latestResult.isUpdateAvailable &&
-            semver.valid(latestResult.updateInfo.version) &&
-            semver.gt(latestResult.updateInfo.version, currentVersion)
-        ) {
-            candidates.push({ channel: 'latest', result: latestResult, updater: latestUpdater });
-        }
-    } catch (e) {
-        log.warn('Latest channel check failed', e);
-    }
-
-    if (candidates.length === 0) {
-        return { result: null, updater: alphaUpdater };
-    }
-
-    const best = candidates.reduce((a, b) =>
-        semver.gt(a.result.updateInfo.version, b.result.updateInfo.version) ? a : b,
-    );
-
-    if (best.channel === 'latest') {
-        configureAutoUpdaterForChannel('latest');
-        return { result: best.result, updater: autoUpdater };
-    }
-
-    return { result: best.result, updater: best.updater };
-}
-
 function configureAndGetUpdater(): UpdaterInstance {
-    const isBetaVersion = packageJson.version.includes('-beta');
-    const isAlphaVersion = packageJson.version.includes('-alpha');
-    let releaseChannel = store.get('release_channel');
-    const isNotConfigured = !releaseChannel;
-
-    log.info('Release channel:', releaseChannel);
-    log.info('Is beta version:', isBetaVersion);
-    log.info('Is alpha version:', isAlphaVersion);
-    log.info('Is not configured:', isNotConfigured);
-
-    if (isNotConfigured) {
-        log.info('Release channel not configured, setting default channel');
-        const defaultChannel = isAlphaVersion ? 'alpha' : isBetaVersion ? 'beta' : 'latest';
-        store.set('release_channel', defaultChannel);
-        releaseChannel = defaultChannel;
-    }
-
-    const effectiveChannel = store.get('release_channel') as string;
-
-    if (effectiveChannel === 'alpha') {
-        return createAlphaUpdaterInstance();
-    }
-
+    const channel = CITRUS_BUILD ? 'citrus' : 'latest';
     autoUpdater.logger = autoUpdaterLogInterface;
+    // (Windows and Linux: main/hermes-updater points it at the release to take before each check)
+    autoUpdater.setFeedURL({ ...GITHUB_UPDATER_CONFIG, channel });
     autoUpdater.autoInstallOnAppQuit = true;
     autoUpdater.autoRunAppAfterInstall = true;
-
-    if (effectiveChannel === 'beta') {
-        autoUpdater.channel = 'beta';
-        autoUpdater.allowDowngrade = true;
-        autoUpdater.allowPrerelease = true;
-        autoUpdater.disableDifferentialDownload = true;
-    } else {
-        autoUpdater.channel = CITRUS_BUILD ? 'citrus' : 'latest';
-        autoUpdater.allowDowngrade = false;
-        autoUpdater.allowPrerelease = false;
-    }
+    autoUpdater.channel = channel;
+    autoUpdater.allowDowngrade = false;
+    autoUpdater.allowPrerelease = false;
 
     return autoUpdater;
-}
-
-/**
- * Configures the global autoUpdater for a specific GitHub channel (beta or latest).
- * Used when checking multiple channels or when the winning channel is beta/latest.
- */
-function configureAutoUpdaterForChannel(channel: 'beta' | 'latest'): void {
-    autoUpdater.logger = autoUpdaterLogInterface;
-    autoUpdater.autoInstallOnAppQuit = true;
-    autoUpdater.autoRunAppAfterInstall = true;
-    if (channel === 'beta') {
-        autoUpdater.channel = 'beta';
-        autoUpdater.allowDowngrade = true;
-        autoUpdater.allowPrerelease = true;
-        autoUpdater.disableDifferentialDownload = true;
-    } else {
-        autoUpdater.channel = CITRUS_BUILD ? 'citrus' : 'latest';
-        autoUpdater.allowDowngrade = false;
-        autoUpdater.allowPrerelease = false;
-    }
-}
-
-function createAlphaUpdaterInstance(
-    options: { probeOnly?: boolean } = {},
-): AppImageUpdater | MacUpdater | NsisUpdater {
-    const probeOnly = options.probeOnly ?? false;
-    let updater: AppImageUpdater | MacUpdater | NsisUpdater;
-
-    if (isMacOS()) {
-        updater = new MacUpdater(ALPHA_UPDATER_CONFIG);
-    } else if (isLinux()) {
-        updater = new AppImageUpdater(ALPHA_UPDATER_CONFIG);
-    } else {
-        updater = new NsisUpdater(ALPHA_UPDATER_CONFIG);
-    }
-
-    updater.logger = autoUpdaterLogInterface;
-    updater.channel = ALPHA_UPDATER_CONFIG.channel;
-    updater.allowPrerelease = true;
-    updater.disableDifferentialDownload = true;
-    updater.allowDowngrade = true;
-    updater.autoDownload = !probeOnly;
-    updater.autoInstallOnAppQuit = true;
-    updater.autoRunAppAfterInstall = true;
-
-    return updater;
-}
-
-function createGithubUpdaterInstance(
-    channel: 'beta' | 'latest',
-    options: { probeOnly?: boolean } = {},
-): AppImageUpdater | MacUpdater | NsisUpdater {
-    const probeOnly = options.probeOnly ?? false;
-    let updater: AppImageUpdater | MacUpdater | NsisUpdater;
-
-    if (isMacOS()) {
-        updater = new MacUpdater(GITHUB_UPDATER_CONFIG);
-    } else if (isLinux()) {
-        updater = new AppImageUpdater(GITHUB_UPDATER_CONFIG);
-    } else {
-        updater = new NsisUpdater(GITHUB_UPDATER_CONFIG);
-    }
-
-    updater.logger = autoUpdaterLogInterface;
-    updater.autoDownload = !probeOnly;
-    updater.autoInstallOnAppQuit = true;
-    updater.autoRunAppAfterInstall = true;
-    updater.channel = channel;
-
-    if (channel === 'beta') {
-        updater.allowDowngrade = true;
-        updater.allowPrerelease = true;
-        updater.disableDifferentialDownload = true;
-    } else {
-        updater.allowDowngrade = false;
-        updater.allowPrerelease = false;
-    }
-
-    return updater;
 }
 
 protocol.registerSchemesAsPrivileged([
@@ -1348,7 +1134,7 @@ if (!singleInstance) {
                     responseHeaders: {
                         ...details.responseHeaders,
                         'Content-Security-Policy': [
-                            "script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline' https://umami.jeffvli.org; style-src 'self' 'unsafe-inline'; media-src 'self' http: https: data: blob:; img-src 'self' http: https: data: blob:; connect-src 'self' http: https: ws: wss:; frame-src https://www.youtube-nocookie.com https://www.youtube.com; default-src 'self';",
+                            "script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src 'self' http: https: data: blob:; img-src 'self' http: https: data: blob:; connect-src 'self' http: https: ws: wss:; frame-src https://www.youtube-nocookie.com https://www.youtube.com; default-src 'self';",
                         ],
                     },
                 });

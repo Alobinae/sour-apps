@@ -13,6 +13,7 @@ import { Icon } from '/@/shared/components/icon/icon';
 import { Stack } from '/@/shared/components/stack/stack';
 import { Text } from '/@/shared/components/text/text';
 import { Tooltip } from '/@/shared/components/tooltip/tooltip';
+import { SOUR_RELEASES_API } from '/@/shared/sour-repo';
 import { PlayerStatus } from '/@/shared/types/types';
 import { releaseOpensAt, type UpdateRing } from '/@/shared/update-rings';
 
@@ -48,7 +49,8 @@ export const installHermesUpdate = () =>
         : utils?.hermesUpdateInstall();
 
 // Android: the app's releases are the mobile-v... ones on GitHub (each with the APK attached)
-const RELEASES = 'https://api.github.com/repos/Urmomnumber1/feishin/releases?per_page=30';
+// (0.17: Alobinae/sour-apps, see shared/sour-repo)
+const RELEASES = `${SOUR_RELEASES_API}?per_page=30`;
 
 const versionParts = (v: string) => (v.match(/\d+/g) || []).map(Number);
 

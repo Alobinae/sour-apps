@@ -9,6 +9,7 @@ import { Icon } from '/@/shared/components/icon/icon';
 import { Stack } from '/@/shared/components/stack/stack';
 import { Text } from '/@/shared/components/text/text';
 import { useLocalStorage } from '/@/shared/hooks/use-local-storage';
+import { SOUR_LATEST_RELEASE_PAGE } from '/@/shared/sour-repo';
 
 export const UpdateAvailableDialog = () => {
     const [opened, setOpened] = useState(false);
@@ -63,7 +64,7 @@ export const UpdateAvailableDialog = () => {
                     </Button>
                     <Button
                         component="a"
-                        href="https://github.com/Urmomnumber1/feishin/releases/latest"
+                        href={SOUR_LATEST_RELEASE_PAGE}
                         onClick={handleDismiss}
                         rightSection={<Icon icon="externalLink" size="sm" />}
                         size="xs"

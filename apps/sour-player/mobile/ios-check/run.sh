@@ -1,5 +1,5 @@
 #!/bin/bash
-# The iPhone simulator check, on a Mac (GitHub Actions: ios-check.yml in sour-player-builds). The app
+# The iPhone simulator check, on a Mac (GitHub Actions: ios-check.yml in Alobinae/sour-apps). The app
 # has to be built for the simulator into $RUNNER_TEMP/dd first.
 #   run.sh new   this app and web build (fails the run when a check fails)
 #   run.sh old   the network settings and web build friends have now, to compare (never fails)
@@ -15,7 +15,7 @@ APP="$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app"
 WEB="$ROOT/out/web"
 if [ "$VARIANT" = old ]; then
     mkdir -p "$RUNNER_TEMP/oldweb"
-    curl -sL -o "$RUNNER_TEMP/oldweb.tgz" https://github.com/Urmomnumber1/feishin/releases/download/v0.10.8/sour-web.tar.gz
+    curl -sL -o "$RUNNER_TEMP/oldweb.tgz" https://github.com/Alobinae/feishin/releases/download/v0.10.8/sour-web.tar.gz
     tar -xzf "$RUNNER_TEMP/oldweb.tgz" -C "$RUNNER_TEMP/oldweb"
     WEB="$RUNNER_TEMP/oldweb"
 fi
