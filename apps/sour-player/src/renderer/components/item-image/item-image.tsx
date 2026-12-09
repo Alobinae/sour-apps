@@ -12,6 +12,7 @@ import {
     useImageRes,
     useSettingsStore,
 } from '/@/renderer/store';
+import { getServerUrl } from '/@/renderer/utils/normalize-server-url';
 import { BaseImage, ImageProps } from '/@/shared/components/image/image';
 import { useImageHashUrl } from '/@/shared/hooks/use-image-hash-url';
 import { ExplicitStatus, ImageRequest, LibraryItem } from '/@/shared/types/domain-types';
@@ -125,7 +126,7 @@ export const useItemImageUrl = (args: UseItemImageUrlProps) => {
 
         if (useRemoteUrl) {
             const server = getServerById(targetServerId);
-            baseUrl = server?.remoteUrl || server?.url;
+            baseUrl = getServerUrl(server, true);
         }
 
         return (
@@ -163,7 +164,7 @@ export const useItemImageRequest = (args: UseItemImageUrlProps) => {
 
         if (useRemoteUrl) {
             const server = getServerById(targetServerId);
-            baseUrl = server?.remoteUrl || server?.url;
+            baseUrl = getServerUrl(server, true);
         }
 
         return (
@@ -201,7 +202,7 @@ export function getItemImageRequest(args: UseItemImageUrlProps) {
 
     if (useRemoteUrl) {
         const server = getServerById(serverId);
-        baseUrl = server?.remoteUrl || server?.url;
+        baseUrl = getServerUrl(server, true);
     }
 
     return (
@@ -235,7 +236,7 @@ export function getItemImageUrl(args: UseItemImageUrlProps) {
 
     if (useRemoteUrl) {
         const server = getServerById(serverId);
-        baseUrl = server?.remoteUrl || server?.url;
+        baseUrl = getServerUrl(server, true);
     }
 
     return (

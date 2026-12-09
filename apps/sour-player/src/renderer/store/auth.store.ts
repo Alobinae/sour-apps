@@ -25,6 +25,16 @@ export interface AuthState {
     serverList: Record<string, ServerListItemWithCredential>;
 }
 
+// the server's addresses, starting with the one it uses (v3 migration)
+const withAddresses = (server: Partial<ServerListItem>) => {
+    if (!server || typeof server !== 'object') return;
+    if (server.preferRemoteUrl && server.remoteUrl) server.url = server.remoteUrl;
+    const list = [server.url, server.remoteUrl, ...(server.addresses ?? [])]
+        .filter((u): u is string => typeof u === 'string' && /^https?:\/\/./i.test(u))
+        .map((u) => u.trim().replace(/\/+$/, ''));
+    server.addresses = [...new Set(list)];
+};
+
 export const useAuthStore = createWithEqualityFn<AuthSlice>()(
     persist(
         devtools(
@@ -112,8 +122,18 @@ export const useAuthStore = createWithEqualityFn<AuthSlice>()(
         ),
         {
             merge: (persistedState, currentState) => merge(currentState, persistedState),
+            // (0.17) v3: each server keeps every address it answered at; `url` is the one in use (the address
+            // picker switches it). "Prefer public URL" becomes the starting address.
+            migrate: (persistedState, version) => {
+                const state = persistedState as Partial<AuthState> | undefined;
+                if (version < 3 && state) {
+                    Object.values(state.serverList ?? {}).forEach(withAddresses);
+                    if (state.currentServer) withAddresses(state.currentServer);
+                }
+                return state as AuthSlice;
+            },
             name: 'store_authentication',
-            version: 2,
+            version: 3,
         },
     ),
 );
