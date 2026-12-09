@@ -11,13 +11,15 @@
 use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use lofty::ape::{ApeItem, ApeTag};
 use lofty::config::{ParseOptions, WriteOptions};
-use lofty::file::TaggedFileExt;
+use lofty::file::{AudioFile, FileType, TaggedFileExt};
+use lofty::flac::FlacFile;
 use lofty::id3::v1::Id3v1Tag;
 use lofty::id3::v2::{Frame, Id3v2Tag};
 use lofty::iff::aiff::AiffTextChunks;
 use lofty::iff::wav::RiffInfoList;
 use lofty::mp4::{Atom, AtomData, AtomIdent, Ilst};
 use lofty::ogg::tag::VorbisComments;
+use lofty::ogg::{OpusFile, SpeexFile, VorbisFile};
 use lofty::picture::{MimeType, Picture, PictureType};
 use lofty::probe::Probe;
 use lofty::tag::{ItemKey, ItemValue, Tag, TagExt, TagItem, TagType};
@@ -25,8 +27,8 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use std::borrow::Cow;
 use std::fmt::Display;
-use std::fs::{self, OpenOptions};
-use std::io::{Cursor, ErrorKind, Write};
+use std::fs::{self, File, OpenOptions};
+use std::io::{BufReader, Cursor, ErrorKind, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -251,8 +253,9 @@ fn format_items(tag: &Tag) -> Vec<(String, String)> {
     out
 }
 
-/// Every tag in a file as (page key, values), in the file's order
-fn page_tags(tag: &Tag) -> Vec<(String, Vec<String>)> {
+/// Every tag in a file as (page key, values), in the file's order (`encoders`: the file's real ENCODER
+/// comments, for Vorbis comments; see VorbisFacts)
+fn page_tags(tag: &Tag, encoders: Option<&[String]>) -> Vec<(String, Vec<String>)> {
     let tag_type = tag.tag_type();
     let mut named: Vec<(String, Vec<String>)> = Vec::new();
     let mut add = |name: String, text: &str| {
@@ -271,9 +274,15 @@ fn page_tags(tag: &Tag) -> Vec<(String, Vec<String>)> {
         if key == ItemKey::Popularimeter || (key == ItemKey::Comment && !item.description().is_empty()) {
             continue;
         }
+        if key == ItemKey::EncoderSoftware && encoders.is_some() {
+            continue;
+        }
         if let ItemValue::Text(text) | ItemValue::Locator(text) = item.value() {
             add(name_of(tag_type, key), text.as_str());
         }
+    }
+    for encoder in encoders.unwrap_or_default() {
+        add(name_of(tag_type, ItemKey::EncoderSoftware), encoder.as_str());
     }
     for (name, text) in format_items(tag) {
         add(name, text.as_str());
@@ -342,6 +351,30 @@ fn front_cover(tag: &Tag) -> Option<Cover> {
     })
 }
 
+/// What lofty's tag leaves out about Vorbis comments (FLAC, Ogg): the vendor string and the real ENCODER
+/// comments. lofty gives the vendor string (the program that made the file, "reference libFLAC 1.4.3") as the
+/// encoder when there is no ENCODER comment; TagLib, and so the page, never showed it, and saving must not turn
+/// it into an ENCODER comment.
+struct VorbisFacts {
+    vendor: String,
+    encoders: Vec<String>,
+}
+
+fn vorbis_facts<R: Read + Seek>(reader: &mut R, file_type: FileType) -> Option<VorbisFacts> {
+    let options = parse_options().read_cover_art(false);
+    let facts = |comments: &VorbisComments| VorbisFacts {
+        vendor: comments.vendor().to_string(),
+        encoders: comments.get_all("ENCODER").map(str::to_string).collect(),
+    };
+    match file_type {
+        FileType::Flac => FlacFile::read_from(reader, options).ok()?.vorbis_comments().map(facts),
+        FileType::Vorbis => Some(facts(VorbisFile::read_from(reader, options).ok()?.vorbis_comments())),
+        FileType::Opus => Some(facts(OpusFile::read_from(reader, options).ok()?.vorbis_comments())),
+        FileType::Speex => Some(facts(SpeexFile::read_from(reader, options).ok()?.vorbis_comments())),
+        _ => None,
+    }
+}
+
 /// why a file could not be read or written (code is Node's name for the error, as the page expects)
 struct Failure {
     code: Option<&'static str>,
@@ -398,10 +431,17 @@ fn read_one(path: &str) -> Result<FileRead, Failure> {
         .read()
         .map_err(Failure::other)?;
     Ok(match tagged.primary_tag().or_else(|| tagged.first_tag()) {
-        Some(tag) => FileRead {
-            tags: page_tags(tag),
-            cover: front_cover(tag),
-        },
+        Some(tag) => {
+            let encoders = (tag.tag_type() == TagType::VorbisComments)
+                .then(|| File::open(path).ok())
+                .flatten()
+                .and_then(|file| vorbis_facts(&mut BufReader::new(file), tagged.file_type()))
+                .map(|facts| facts.encoders);
+            FileRead {
+                tags: page_tags(tag, encoders.as_deref()),
+                cover: front_cover(tag),
+            }
+        }
         None => FileRead {
             tags: Vec::new(),
             cover: None,
@@ -685,8 +725,8 @@ fn check_name(name: &str) -> Result<(), String> {
     }
 }
 
-/// Writes `tag` (plus the format-only edits) into the file in `out`
-fn save_tag(tag: Tag, rest: &Edits, out: &mut Cursor<Vec<u8>>) -> Result<(), String> {
+/// Writes `tag` (plus the format-only edits) into the file in `out` (`vendor`: the Vorbis vendor string to keep)
+fn save_tag(tag: Tag, rest: &Edits, vendor: Option<&str>, out: &mut Cursor<Vec<u8>>) -> Result<(), String> {
     let options = WriteOptions::default();
     out.set_position(0);
     let saved = match tag.tag_type() {
@@ -695,6 +735,9 @@ fn save_tag(tag: Tag, rest: &Edits, out: &mut Cursor<Vec<u8>>) -> Result<(), Str
             // lofty would make an ENCODER comment the file's vendor string: keep it a comment
             let encoders: Vec<String> = tag.take_strings(ItemKey::EncoderSoftware).collect();
             let mut native = VorbisComments::from(tag);
+            if let Some(vendor) = vendor {
+                native.set_vendor(vendor.to_string());
+            }
             for encoder in encoders {
                 native.push("ENCODER".into(), encoder);
             }
@@ -847,6 +890,17 @@ fn write_one(path: &str, edits: &Edits, artwork: Option<&Artwork>) -> Result<(),
             tag
         }
     };
+    // the encoder the page saw is the file's ENCODER comment, not its vendor string (see VorbisFacts)
+    let mut vendor = None;
+    if primary.tag_type() == TagType::VorbisComments {
+        if let Some(facts) = vorbis_facts(&mut Cursor::new(original.as_slice()), tagged.file_type()) {
+            primary.remove_key(ItemKey::EncoderSoftware);
+            for encoder in facts.encoders {
+                primary.push(TagItem::new(ItemKey::EncoderSoftware, ItemValue::Text(encoder)));
+            }
+            vendor = Some(facts.vendor);
+        }
+    }
     let rest = apply_edits(&mut primary, edits);
     match artwork {
         Some(Artwork::Clear) => clear_pictures(&mut primary),
@@ -863,18 +917,28 @@ fn write_one(path: &str, edits: &Edits, artwork: Option<&Artwork>) -> Result<(),
     }
 
     let mut out = Cursor::new(original.clone());
-    save_tag(primary, &rest, &mut out).map_err(Failure::other)?;
+    save_tag(primary, &rest, vendor.as_deref(), &mut out).map_err(Failure::other)?;
     // an old ID3v1 tag at the end of an MP3 gets the same changes, so players that read it agree
     if primary_type != TagType::Id3v1 {
         if let Some(v1) = tagged.tag(TagType::Id3v1) {
             let mut v1 = v1.clone();
             apply_edits(&mut v1, edits);
-            save_tag(v1, &Vec::new(), &mut out).map_err(Failure::other)?;
+            save_tag(v1, &Vec::new(), None, &mut out).map_err(Failure::other)?;
         }
     }
     let bytes = out.into_inner();
     if bytes == original {
         return Ok(());
+    }
+    // the new file must still read as the same kind of song before it takes the old one's place
+    let check = Probe::new(Cursor::new(bytes.as_slice()))
+        .options(parse_options())
+        .guess_file_type()
+        .map_err(Failure::io)?;
+    if check.file_type() != Some(tagged.file_type()) || check.read().is_err() {
+        return Err(Failure::other(
+            "Saving would have damaged this file, so it was left as it was",
+        ));
     }
     replace_file(&target, &bytes).map_err(Failure::io)
 }
@@ -1065,16 +1129,49 @@ mod tests {
         }
     }
 
-    /// a FLAC file with no audio: the marker and a STREAMINFO block (44.1 kHz, stereo, 16 bit)
-    fn flac() -> Vec<u8> {
+    /// the FLAC marker and STREAMINFO block (44.1 kHz, stereo, 16 bit)
+    fn flac_head(last_block: bool) -> Vec<u8> {
         let mut out = b"fLaC".to_vec();
-        out.extend_from_slice(&[0x80, 0x00, 0x00, 34]);
+        out.extend_from_slice(&[if last_block { 0x80 } else { 0x00 }, 0x00, 0x00, 34]);
         out.extend_from_slice(&4096u16.to_be_bytes());
         out.extend_from_slice(&4096u16.to_be_bytes());
         out.extend_from_slice(&[0; 6]);
         let packed: u64 = (44_100u64 << 44) | (1u64 << 41) | (15u64 << 36);
         out.extend_from_slice(&packed.to_be_bytes());
         out.extend_from_slice(&[0; 16]);
+        out
+    }
+
+    /// bytes standing in for the audio after a FLAC's tags (a real song always has some; lofty 0.25.5 cuts a
+    /// file wrongly when its tags shrink right at the end of it, which write_one's check catches)
+    fn flac_frames() -> Vec<u8> {
+        let mut out = vec![0xFF, 0xF8, 0x69, 0x08];
+        out.extend_from_slice(&[0; 60]);
+        out
+    }
+
+    /// a FLAC file with no tags
+    fn flac() -> Vec<u8> {
+        let mut out = flac_head(true);
+        out.extend(flac_frames());
+        out
+    }
+
+    /// a FLAC file tagged by another program: a vendor string and a title, no ENCODER comment
+    fn flac_from_elsewhere() -> Vec<u8> {
+        let vendor = b"reference libFLAC 1.4.3 20230623";
+        let comment = b"TITLE=Old";
+        let mut block = Vec::new();
+        block.extend_from_slice(&(vendor.len() as u32).to_le_bytes());
+        block.extend_from_slice(vendor);
+        block.extend_from_slice(&1u32.to_le_bytes());
+        block.extend_from_slice(&(comment.len() as u32).to_le_bytes());
+        block.extend_from_slice(comment);
+        let mut out = flac_head(false);
+        out.push(0x84);
+        out.extend_from_slice(&(block.len() as u32).to_be_bytes()[1..]);
+        out.extend_from_slice(&block);
+        out.extend(flac_frames());
         out
     }
 
@@ -1216,6 +1313,24 @@ mod tests {
         assert_eq!(read_back["artworkKind"], json!("none"));
         assert!(read_back.get("artworkData").is_none());
         assert_eq!(dir.names(), ["song.flac"]);
+    }
+
+    #[test]
+    fn keeps_the_vorbis_vendor_string_out_of_the_tags() {
+        let dir = TestDir::new();
+        let path = dir.file("other.flac", &flac_from_elsewhere());
+        let tags = read(&path)["fileTags"][&path].clone();
+        assert_eq!(tags["title"], json!("Old"), "{tags}");
+        assert!(tags.get("ENCODER").is_none(), "{tags}");
+
+        let answer = write(&path, json!({ "title": "New" }), &[], None);
+        assert_eq!(answer, json!({ "success": true }), "{answer}");
+        let mut file = BufReader::new(File::open(&path).unwrap());
+        let native = FlacFile::read_from(&mut file, parse_options()).unwrap();
+        let comments = native.vorbis_comments().unwrap();
+        assert_eq!(comments.vendor(), "reference libFLAC 1.4.3 20230623");
+        assert_eq!(comments.get("TITLE"), Some("New"));
+        assert_eq!(comments.get("ENCODER"), None);
     }
 
     #[test]
