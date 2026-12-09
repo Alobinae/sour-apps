@@ -1,5 +1,5 @@
-/* The re-login sheet and the "can't reach" screen, in the Sail look (docs/sail.md). The Sail tokens come from
-   html.sour-sail; the fallbacks keep these readable in the older looks too. */
+/* The re-login sheet, the "can't reach" screen and (in Sail only) the sign-in screens, in the Sail look
+   (docs/sail.md). The Sail tokens come from html.sour-sail; the fallbacks keep these readable in the older looks too. */
 
 .tokens {
     --as-bg: var(--sail-bg, var(--theme-colors-background));
@@ -339,6 +339,284 @@
     padding: 16px;
     background: var(--as-surface-2);
     border-radius: var(--as-r-m);
+}
+
+/* ---- (0.17) the sign-in screens: the shell around them on computers (sail-sign-in-shell.tsx) ---- */
+
+.signin-shell {
+    --signin-strip-h: 40px;
+
+    position: relative;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+
+    /* the same calm window as the rest of Sail: a whisper of the accent in two corners */
+    background:
+        radial-gradient(
+            1200px 520px at 12% -18%,
+            color-mix(in srgb, var(--as-accent) 10%, transparent),
+            transparent 70%
+        ),
+        radial-gradient(
+            900px 480px at 100% 120%,
+            color-mix(in srgb, var(--as-accent) 6%, transparent),
+            transparent 70%
+        ),
+        var(--as-bg);
+    isolation: isolate;
+}
+
+:global(.sour-contrast) .signin-shell {
+    background: #000;
+}
+
+/* the strip across the top: it moves the window (desktop app) and holds the window's buttons */
+.signin-strip {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    height: var(--signin-strip-h, 40px);
+    padding: 0 6px 0 14px;
+    user-select: none;
+    -webkit-app-region: drag;
+}
+
+.signin-strip :is(button, a, input, [role='button']) {
+    -webkit-app-region: no-drag;
+}
+
+.signin-strip button {
+    font: inherit;
+    cursor: pointer;
+}
+
+/* Windows-style buttons on the right, without the mast's divider (nothing sits left of them here) */
+.signin-window {
+    margin-left: auto;
+}
+
+.signin-strip .signin-window > * {
+    padding-left: 0;
+    margin-left: 0;
+    border-left: 0;
+}
+
+/* a small desktop window gets the phone layout: the strip takes the row it keeps for a window bar */
+.signin-strip.phone-strip {
+    position: relative;
+    grid-area: window-bar;
+    height: 30px;
+    padding: 0 2px 0 10px;
+}
+
+/* the page; the screens scroll by themselves (.signin) */
+.signin-page {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.with-strip .signin-page {
+    top: var(--signin-strip-h);
+}
+
+/* the web title bar (window bar style "Web") sat over the top-right corner; the strip has those buttons */
+:global(html:has(#sail-sign-in) [class*='titlebar-outlet-module-container']) {
+    display: none;
+}
+
+/* ---- the sign-in card (sail-sign-in-card.tsx), on computers and phones ---- */
+
+/* the page around the card: centred, but from the top when the card is taller than the window (a phone, a small
+   window, the add-a-server form with every option), so all of it can be scrolled to */
+.signin {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: 32px 24px 48px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+}
+
+.signin-card {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    width: min(clamp(420px, 22vw, 520px), 100%);
+    padding: 36px 36px 32px;
+    margin: auto;
+    background: linear-gradient(var(--as-surface), var(--as-surface)), var(--as-bg);
+    border: 1px solid var(--as-line);
+    border-radius: 28px;
+    box-shadow: var(--as-shadow);
+}
+
+/* the add-a-server form: room for two boxes side by side */
+.signin-card.wide {
+    width: min(clamp(560px, 34vw, 720px), 100%);
+}
+
+.signin-head {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: center;
+    text-align: center;
+}
+
+/* the lemon, as in the mast */
+.signin-mark {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    margin-bottom: 6px;
+    color: var(--as-accent);
+    background: color-mix(in srgb, var(--as-accent) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--as-accent) 24%, transparent);
+    border-radius: 20px;
+}
+
+.signin-title {
+    margin: 0;
+    font-size: clamp(24px, 0.6vw + 18px, 30px);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+}
+
+.signin-head .text {
+    max-width: 40ch;
+    text-wrap: pretty;
+}
+
+.signin-body {
+    min-width: 0;
+}
+
+/* the server a locked app signs in to (its logo instead of an initial) */
+.who-logo {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
+}
+
+/* the form's own parts (Mantine) dressed as Sail: soft pill boxes, quiet labels, pill buttons */
+/* stylelint-disable selector-class-pattern -- Mantine's own class names */
+.signin-card :global(.mantine-InputWrapper-label) {
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.signin-card :global(.mantine-InputWrapper-description) {
+    color: var(--as-muted);
+}
+
+.signin-card :global(.mantine-Input-wrapper) {
+    --input-height: 44px;
+}
+
+.signin-card :global(.mantine-Input-input[data-variant]) {
+    font-size: 15px;
+    color: var(--as-fg);
+    background: var(--as-surface-2);
+    border-color: transparent;
+    border-radius: 999px;
+}
+
+.signin-card :global(.mantine-Input-input[data-variant]:focus),
+.signin-card :global(.mantine-Input-input[data-variant]:focus-within) {
+    border-color: var(--as-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--as-accent) 22%, transparent);
+}
+
+/* the server kinds: smaller logos */
+.signin-card :global(.mantine-SegmentedControl-label img) {
+    width: 30px;
+    height: 30px;
+}
+
+.signin-card :global(.mantine-SegmentedControl-label .mantine-Stack-root) {
+    gap: 6px;
+}
+
+.signin-card :global(.mantine-Button-root) {
+    min-height: 44px;
+    font-weight: 700;
+    text-transform: none;
+    border-radius: 999px;
+}
+
+/* servers found on the network */
+.signin-card :global(.mantine-Paper-root) {
+    background: var(--as-surface-2);
+    border-radius: var(--as-r-m);
+}
+
+.signin-card :global(.mantine-Divider-root) {
+    --divider-color: var(--as-line);
+}
+/* stylelint-enable selector-class-pattern */
+
+/* phones and small windows: no card, the form straight on the page (the layout keeps the floating bars' room
+   and the notch's) */
+@media (width <= 600px) {
+    .signin {
+        padding: 20px 16px 24px;
+    }
+
+    .signin-card {
+        gap: 24px;
+        width: 100%;
+        padding: 8px 0 16px;
+        background: none;
+        border: 0;
+        box-shadow: none;
+    }
+
+    .signin-mark {
+        width: 56px;
+        height: 56px;
+        border-radius: 18px;
+    }
+}
+
+/* the narrowest phones (320px): the saved servers' list wants 300px */
+@media (width <= 360px) {
+    .signin {
+        padding-inline: 10px;
+    }
+}
+
+/* a phone on its side, a short window: less air around the form */
+@media (height <= 540px) {
+    .signin {
+        padding-top: 12px;
+    }
+
+    .signin-card {
+        gap: 18px;
+    }
+
+    .signin-mark {
+        width: 44px;
+        height: 44px;
+        margin-bottom: 0;
+        border-radius: 14px;
+    }
 }
 
 @keyframes fade {

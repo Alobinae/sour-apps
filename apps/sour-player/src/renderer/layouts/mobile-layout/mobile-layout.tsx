@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import isElectron from 'is-electron';
 import { AnimatePresence } from 'motion/react';
 import { lazy, Suspense, useEffect } from 'react';
 import { Outlet } from 'react-router';
@@ -35,6 +36,13 @@ import { Platform } from '/@/shared/types/types';
 const SailNowPlaying = lazy(() =>
     import('/@/renderer/features/player/components/mobile-fullscreen-player-sail').then((m) => ({
         default: m.MobileFullscreenPlayerSail,
+    })),
+);
+
+// (0.17) Sail's sign-in screens in a small desktop window: a strip with the window's buttons
+const SailSignInStrip = lazy(() =>
+    import('/@/renderer/features/auth/sail-sign-in-shell').then((m) => ({
+        default: m.SailSignInStrip,
     })),
 );
 
@@ -77,6 +85,11 @@ export const MobileLayout = ({ shell }: MobileLayoutProps) => {
                 id="mobile-layout"
             >
                 {!shell && <WindowBar />}
+                {shell && sail && isElectron() && (
+                    <Suspense fallback={null}>
+                        <SailSignInStrip phone />
+                    </Suspense>
+                )}
                 {!shell && <PhoneTopBar />}
                 <main className={styles.mainContent}>
                     {sail && !shell && <PhoneRootTitle />}

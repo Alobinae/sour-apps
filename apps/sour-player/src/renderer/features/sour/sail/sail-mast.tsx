@@ -375,8 +375,8 @@ const YouButton = () => {
     );
 };
 
-// ---------- the window's buttons (desktop app) ----------
-const WindowButtons = () => {
+// ---------- the window's buttons (desktop app; the sign-in screens' strip uses them too) ----------
+export const WindowButtons = () => {
     const { handleClose, handleMaximize, handleMinimize, maximized } = useWindowButtons();
     return (
         <div className={styles.window}>
@@ -409,7 +409,7 @@ const WindowButtons = () => {
 };
 
 // macOS-style window bar: three lights on the left
-const MacButtons = () => {
+export const MacButtons = () => {
     const { handleClose, handleMaximize, handleMinimize } = useWindowButtons();
     return (
         <div className={styles.lights}>

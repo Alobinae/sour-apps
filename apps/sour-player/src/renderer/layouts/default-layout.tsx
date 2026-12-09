@@ -23,6 +23,8 @@ if (!isElectron()) {
 
 // (0.17) Sail, the default look, has a shell of its own: a top bar, a floating player and drawers
 const SailLayout = lazy(() => import('/@/renderer/features/sour/sail/sail-layout'));
+// and so do its sign-in screens (shell): the Sail background and a strip with the window's buttons
+const SailSignInShell = lazy(() => import('/@/renderer/features/auth/sail-sign-in-shell'));
 
 interface DefaultLayoutProps {
     shell?: boolean;
@@ -30,14 +32,12 @@ interface DefaultLayoutProps {
 
 export const DefaultLayout = ({ shell }: DefaultLayoutProps) => {
     const windowBarStyle = useWindowBarStyle();
-    const sail = useUi() === 'sail' && !shell;
+    const sail = useUi() === 'sail';
 
     return (
         <>
             {sail ? (
-                <Suspense fallback={null}>
-                    <SailLayout />
-                </Suspense>
+                <Suspense fallback={null}>{shell ? <SailSignInShell /> : <SailLayout />}</Suspense>
             ) : (
                 <div
                     className={clsx(styles.layout, {
