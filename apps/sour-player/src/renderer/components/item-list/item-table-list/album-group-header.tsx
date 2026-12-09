@@ -36,6 +36,8 @@ interface AlbumGroupHeaderProps {
     groupRowCount?: number;
     metadata: AlbumGroupMetadata;
     onPlay?: (playType: Play) => void;
+    // the table's ordinary row height when it isn't the size's (Sail rows)
+    rowHeight?: number;
     setAlbumGroupContentHeight?: (groupKey: string, height: number) => void;
     size?: AlbumGroupTextSize;
     song: Song | undefined;
@@ -47,6 +49,7 @@ export const AlbumGroupHeader = ({
     groupRowCount,
     metadata,
     onPlay,
+    rowHeight: tableRowHeight,
     setAlbumGroupContentHeight,
     size = 'normal',
     song,
@@ -62,11 +65,13 @@ export const AlbumGroupHeader = ({
     );
     const playButtonBehavior = usePlayButtonBehavior();
     const albumImageSize = useAlbumGroupImageSize() || 96;
-    const rowHeight = {
-        compact: TableItemSize.COMPACT,
-        large: TableItemSize.LARGE,
-        normal: TableItemSize.DEFAULT,
-    }[size];
+    const rowHeight =
+        tableRowHeight ??
+        {
+            compact: TableItemSize.COMPACT,
+            large: TableItemSize.LARGE,
+            normal: TableItemSize.DEFAULT,
+        }[size];
 
     const albumPath = song?.albumId
         ? generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId: song.albumId })

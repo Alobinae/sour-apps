@@ -1,0 +1,494 @@
+/* stylelint-disable selector-class-pattern, no-descending-specificity */
+
+/*
+ * Sail song tables (Sour Player 0.17, docs/sail.md "Song row"). Every song list on a computer (album, playlist,
+ * Library > Songs, artist songs, search, folders, the queue drawer) is the shared ItemTableList
+ * (src/renderer/components/item-list/item-table-list). In Sail its rows are rounded strips instead of a grid:
+ * no lines, no stripes, a background only on hover, when selected and for the song playing now (accent tint),
+ * a 40px cover beside the title and artist, quiet secondary columns and a header of small muted labels.
+ *
+ * The row heights live in code (sail-table.ts, passed to the virtualizer as rowHeight), never here.
+ * A table is a grid of separate cells, so each cell paints its share of the row: the cells say whether they
+ * start or end the row (data-row-start / data-row-end) and whether the row is playing (data-row-playing).
+ * Scoped like the rest of Sail: computers only, phones and iPhones keep their own tables.
+ */
+
+/* ---------- rows ---------- */
+
+/* a 2px clear edge above and below every row: rows read as separate rounded strips, also when several in a
+   row are selected; the content keeps the middle (Sail rows are 48 / 56 / 72px tall). Not the album-group
+   column: its big cover lines up with the rows' top edge. */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row {
+    --sail-row-cover: 40px;
+    --skeleton-border-radius: var(--sail-r-pill);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row:not(
+        [data-exclude-row-drag-border]
+    ) {
+    background-clip: padding-box;
+    border-top: 2px solid transparent;
+    border-bottom: 2px solid transparent;
+    transition: background-color 140ms var(--sail-ease);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row.fs-item-table-list-column-module-compact {
+    --sail-row-cover: 34px;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row.fs-item-table-list-column-module-large {
+    --sail-row-cover: 52px;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row[data-row-start] {
+    border-top-left-radius: var(--sail-r-m);
+    border-bottom-left-radius: var(--sail-r-m);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row[data-row-end] {
+    border-top-right-radius: var(--sail-r-m);
+    border-bottom-right-radius: var(--sail-r-m);
+}
+
+/* a little more room inside the rounded ends (the header's first and last labels move along, so they line up) */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    :is(
+        .fs-item-table-list-column-module-container.fs-item-table-list-column-module-padding-xs,
+        .fs-item-table-list-column-module-container.fs-item-table-list-column-module-padding-sm
+    )[data-row-start]:not(.fs-item-table-list-column-module-no-horizontal-padding) {
+    padding-left: 12px;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    :is(
+        .fs-item-table-list-column-module-container.fs-item-table-list-column-module-padding-xs,
+        .fs-item-table-list-column-module-container.fs-item-table-list-column-module-padding-sm
+    )[data-row-end]:not(.fs-item-table-list-column-module-no-horizontal-padding) {
+    padding-right: 12px;
+}
+
+/* the order of these matters: hover, selected, selected + hover, playing, playing + hover, playing + selected,
+   all three */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row.fs-item-table-list-column-module-row-hover-highlight-enabled[data-row-hovered='true'] {
+    background-color: var(--sail-surface);
+    box-shadow: none;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row.fs-item-table-list-column-module-row-selected {
+    background-color: color-mix(in srgb, var(--sail-fg) 13%, transparent);
+    box-shadow: none;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row.fs-item-table-list-column-module-row-selected[data-row-hovered='true'] {
+    background-color: color-mix(in srgb, var(--sail-fg) 16%, transparent);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row[data-row-playing] {
+    background-color: color-mix(in srgb, var(--sail-accent) 14%, transparent);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row[data-row-playing][data-row-hovered='true'] {
+    background-color: color-mix(in srgb, var(--sail-accent) 19%, transparent);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row.fs-item-table-list-column-module-row-selected[data-row-playing] {
+    background-color: color-mix(in srgb, var(--sail-accent) 24%, transparent);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row.fs-item-table-list-column-module-row-selected[data-row-playing][data-row-hovered='true'] {
+    background-color: color-mix(in srgb, var(--sail-accent) 28%, transparent);
+}
+
+/* dragging songs onto a list: the drop line is a rounded accent line in the gap between two rows */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row[data-row-dragged-over]::after {
+    height: 3px;
+    background-color: var(--sail-accent);
+    border-radius: 3px;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row[data-row-dragged-over='top']::after {
+    top: -2px;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row[data-row-dragged-over='bottom']::after {
+    bottom: -2px;
+}
+
+/* ---------- what's in a row: the title strong, everything else quiet ---------- */
+
+/* secondary columns (duration, year, numbers, dates, album, artists): 13px, muted, numbers line up */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row
+    .fs-item-table-list-column-module-content,
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row
+    :is(
+        .fs-album-column-module-album-container,
+        .fs-artists-column-module-artists-container,
+        .fs-album-artists-column-module-artists-container,
+        .fs-composer-column-module-composers-container,
+        .fs-text-column-module-text-container
+    ),
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row
+    :is(
+        .fs-album-column-module-album-container,
+        .fs-artists-column-module-artists-container,
+        .fs-album-artists-column-module-artists-container,
+        .fs-composer-column-module-composers-container
+    )
+    .mantine-Text-root {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* the title: one line (two on Large rows), 14px, a little heavier; the artist under it, smaller and muted */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row
+    :is(.fs-title-combined-column-module-title, .fs-title-artist-column-module-title) {
+    -webkit-line-clamp: 1;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.005em;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row.fs-item-table-list-column-module-large
+    :is(.fs-title-combined-column-module-title, .fs-title-artist-column-module-title) {
+    -webkit-line-clamp: 2;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row
+    .fs-title-column-module-name-container {
+    -webkit-line-clamp: 2;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row.fs-item-table-list-column-module-compact
+    .fs-title-column-module-name-container {
+    -webkit-line-clamp: 1;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row
+    :is(.fs-title-combined-column-module-text-container, .fs-title-artist-column-module-text-container) {
+    gap: 2px;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row
+    :is(.fs-title-combined-column-module-artists, .fs-title-artist-column-module-artists),
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row
+    :is(.fs-title-combined-column-module-artists, .fs-title-artist-column-module-artists)
+    .mantine-Text-root {
+    font-size: 12.5px !important;
+    line-height: 1.35;
+}
+
+/* the song playing now: its title in the accent colour (the row is tinted too, above) */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row
+    :is(
+        .fs-title-combined-column-module-active,
+        .fs-title-artist-column-module-active,
+        .fs-title-column-module-active
+    ) {
+    color: var(--sail-accent);
+}
+
+/* the cover beside the title: 40px, rounded 8px (34px / 52px on Compact / Large rows) */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row.fs-title-combined-column-module-title-combined {
+    grid-template-columns: var(--sail-row-cover) minmax(0, 1fr);
+    gap: 12px;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row.fs-title-combined-column-module-title-combined.fs-title-combined-column-module-no-image {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row
+    :is(.fs-title-combined-column-module-image-container, .fs-image-column-module-image-container) {
+    --skeleton-border-radius: 8px;
+
+    flex: none;
+    width: var(--sail-row-cover);
+    height: var(--sail-row-cover);
+    overflow: hidden;
+    background: var(--sail-surface-2);
+    border-radius: 8px;
+    box-shadow: 0 4px 10px -6px rgb(0 0 0 / 55%);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row
+    :is(.fs-title-combined-column-module-image-container, .fs-image-column-module-image-container)
+    :is(
+        .fs-image-module-image-container,
+        .fs-image-module-image,
+        .fs-image-module-hash,
+        .fs-image-module-loader,
+        .fs-image-module-unloader,
+        .fs-image-column-module-image-container-with-aspect-ratio,
+        .fs-image-column-module-compact-image-container
+    ) {
+    width: 100%;
+    height: 100%;
+    border-radius: 8px;
+}
+
+/* hovering the cover: it darkens and a small round accent play button sits in the middle */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row
+    :is(
+        .fs-title-combined-column-module-play-button-overlay,
+        .fs-image-column-module-play-button-overlay
+    ) {
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgb(0 0 0 / 42%);
+    opacity: 1;
+    transform: none;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row
+    :is(
+        .fs-title-combined-column-module-play-button-overlay,
+        .fs-image-column-module-play-button-overlay
+    )
+    .fs-play-button-module-play-button {
+    width: calc(var(--sail-row-cover) * 0.66);
+    height: calc(var(--sail-row-cover) * 0.66);
+    background-color: var(--sail-accent);
+    box-shadow: 0 4px 12px -4px rgb(0 0 0 / 60%);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row
+    :is(
+        .fs-title-combined-column-module-play-button-overlay,
+        .fs-image-column-module-play-button-overlay
+    )
+    .fs-play-button-module-play-button
+    svg {
+    color: var(--sail-on-accent);
+    fill: var(--sail-on-accent);
+    stroke: var(--sail-on-accent);
+}
+
+/* ---------- the column header: small muted labels, no bar ---------- */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-module-item-table-pinned-rows-grid-container.fs-item-table-list-module-with-header::after,
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-module-item-table-pinned-intersection-grid-container.fs-item-table-list-module-with-header::after {
+    display: none;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-header-container
+    .fs-item-table-list-column-module-header-content {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--sail-muted);
+    letter-spacing: 0.08em;
+    transition: color 160ms var(--sail-ease);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-header-container:hover
+    .fs-item-table-list-column-module-header-content {
+    color: var(--sail-fg);
+}
+
+/* a header that can be dragged to move its column */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-header-container[draggable='true'] {
+    cursor: grab;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-header-container
+    .fs-item-table-list-column-module-header-icon-wrapper
+    svg {
+    width: 12px;
+    height: 12px;
+}
+
+/* resizing: a short rounded handle at the column's edge, accent while dragging */
+html.sour-sail:not(.sour-phone, .sour-ios) .fs-item-table-list-column-module-resize-handle {
+    top: 9px;
+    bottom: 9px;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .fs-item-table-list-column-module-resize-handle::before {
+    border-radius: 2px;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-header-container:hover
+    .fs-item-table-list-column-module-resize-handle::before {
+    background-color: var(--sail-line);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-header-container
+    .fs-item-table-list-column-module-resize-handle:hover::before,
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-header-container
+    .fs-item-table-list-column-module-resize-handle.fs-item-table-list-column-module-resize-handle-dragging::before {
+    background-color: var(--sail-accent);
+}
+
+/* moving a column: the drop spot is a rounded accent line */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-header-dragged-over-left::before,
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-header-dragged-over-right::after {
+    top: 6px;
+    bottom: 6px;
+    background-color: var(--sail-accent);
+    border-radius: 3px;
+}
+
+/* the header that stays at the top of a long album page: a strip of glass */
+html.sour-sail:not(.sour-phone, .sour-ios) .fs-item-table-list-module-sticky-header,
+html.sour-sail:not(.sour-phone, .sour-ios) .fs-item-table-list-module-sticky-group-row {
+    background: var(--sail-glass);
+    border-bottom: 0;
+    box-shadow: 0 12px 24px -20px rgb(0 0 0 / 60%);
+    backdrop-filter: blur(20px) saturate(1.3);
+}
+
+/* the soft edges when pinned columns cover scrolled ones */
+html.sour-sail:not(.sour-phone, .sour-ios) .fs-item-table-list-module-item-table-left-scroll-shadow {
+    background: linear-gradient(to right, rgb(0 0 0 / 22%), transparent);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .fs-item-table-list-module-item-table-right-scroll-shadow {
+    background: linear-gradient(to left, rgb(0 0 0 / 22%), transparent);
+}
+
+/* ---------- the play now / next / last bubble over a row's number ---------- */
+html.sour-sail:not(.sour-phone, .sour-ios) .fs-row-play-control-popover-module-popover {
+    padding: 4px;
+    background: var(--sail-pop);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-pill);
+    box-shadow: var(--sail-shadow);
+    filter: none;
+    backdrop-filter: blur(24px) saturate(1.4);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .fs-row-play-control-popover-module-popover::after {
+    display: none;
+}
+
+/* ---------- the table settings pop-up (the list's gear button): Sail panels, pills ---------- */
+html.sour-sail:not(.sour-phone, .sour-ios) .sour-list-config .mantine-Fieldset-root {
+    background: var(--sail-surface);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-l);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .sour-list-config .fs-list-config-menu-module-th {
+    font-weight: 600;
+    color: var(--sail-fg);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .sour-list-config .mantine-Badge-root {
+    color: var(--sail-fg);
+    background: var(--sail-surface-2);
+    border: 0;
+    border-radius: var(--sail-r-pill);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .sour-list-config .mantine-Checkbox-input {
+    border-radius: 6px;
+}
+
+/* the column chooser: one rounded row per column */
+html.sour-sail:not(.sour-phone, .sour-ios) .sour-list-config .fs-table-config-module-item {
+    padding: 6px 8px;
+    border-radius: var(--sail-r-m);
+    transition: background-color 160ms var(--sail-ease);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .sour-list-config .fs-table-config-module-item:hover {
+    background: var(--sail-surface);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .sour-list-config
+    .fs-table-config-module-item.fs-table-config-module-matched {
+    outline-color: var(--sail-accent);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .sour-list-config
+    .fs-table-config-module-item.fs-table-config-module-dragged-over-top::before,
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .sour-list-config
+    .fs-table-config-module-item.fs-table-config-module-dragged-over-bottom::before {
+    height: 3px;
+    background-color: var(--sail-accent);
+    border-radius: 3px;
+}
+
+/* the drag handle: a plain grip, no box */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .sour-list-config
+    .fs-table-config-module-item
+    .mantine-ActionIcon-root[data-variant='default'] {
+    color: var(--sail-muted);
+    cursor: grab;
+    background: transparent;
+    border-color: transparent;
+}
+
+/* move / pin / align: pill groups, the chosen one in the accent */
+html.sour-sail:not(.sour-phone, .sour-ios) .sour-list-config .fs-table-config-module-group {
+    background: var(--sail-surface);
+    border-color: var(--sail-line);
+    border-radius: var(--sail-r-pill);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .sour-list-config
+    .fs-table-config-module-group
+    .mantine-ActionIcon-root[data-variant='filled'] {
+    color: var(--sail-on-accent);
+    background: var(--sail-accent);
+}
+
+/* the width box keeps a softer corner so its up / down arrows aren't cut off */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .sour-list-config
+    .fs-table-config-module-group.fs-table-config-module-number-input {
+    border-radius: 12px;
+}
