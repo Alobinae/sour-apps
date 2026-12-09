@@ -18,8 +18,8 @@ import { sourVault } from './vault';
 
 const info = desktopInfo();
 
-// The mpv engine and DLNA speakers are not in the Tauri app yet: a saved choice of either plays through the
-// browser engine instead (before the settings store reads it).
+// DLNA speakers are not in the Tauri app yet: a saved choice of them plays through the browser engine instead
+// (before the settings store reads it). A saved MPV choice stays (the engine falls back by itself without mpv).
 const SETTINGS_KEY = 'store_settings';
 const keepBrowserEngine = () => {
     try {
@@ -29,7 +29,7 @@ const keepBrowserEngine = () => {
         }
         const saved = JSON.parse(raw) as { state?: { playback?: { type?: string } } };
         const playback = saved.state?.playback;
-        if (playback && (playback.type === 'local' || playback.type === 'dlna')) {
+        if (playback && playback.type === 'dlna') {
             playback.type = 'web';
             localStorage.setItem(SETTINGS_KEY, JSON.stringify(saved));
         }

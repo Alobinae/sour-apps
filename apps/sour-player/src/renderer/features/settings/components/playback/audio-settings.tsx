@@ -9,7 +9,6 @@ import {
     SettingOption,
     SettingsSection,
 } from '/@/renderer/features/settings/components/settings-section';
-import { isTauri } from '/@/renderer/platform/is-desktop';
 import { useCurrentServer, useMpvInitialized, usePlayerStatus } from '/@/renderer/store';
 import {
     usePlaybackSettings,
@@ -125,8 +124,7 @@ export const AudioSettings = memo(() => {
     // Dynamically build the options for the dropdown
     const selectData = [
         {
-            // the Tauri desktop app has no mpv engine yet
-            disabled: !isElectron() || isTauri(),
+            disabled: !isElectron(),
             label: 'MPV',
             value: PlayerType.LOCAL,
         },

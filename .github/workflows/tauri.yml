@@ -9,6 +9,7 @@ on:
         branches:
             - sail
             - main
+            - w3/tmedia
     workflow_dispatch:
 
 concurrency:

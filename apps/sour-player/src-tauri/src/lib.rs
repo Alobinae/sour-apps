@@ -7,11 +7,14 @@ mod discord;
 mod files;
 mod icon;
 mod legacy;
+mod media;
+mod mpv;
 #[cfg(windows)]
 mod old_passwords;
 mod power;
 mod settings;
 mod smoke;
+mod thumbar;
 mod tray;
 mod updater;
 mod vault;
@@ -42,6 +45,11 @@ pub fn scheme(app: &AppHandle) -> &'static str {
     } else {
         "sourplayer"
     }
+}
+
+/// CI's start-up check only: whether this start of the exe was as a pretend mpv (and has done that)
+pub fn fake_mpv() -> bool {
+    mpv::fake_main()
 }
 
 /// a sourplayer:// link that came in on the command line (the second start of the app, or the first)
@@ -98,6 +106,10 @@ pub fn run() {
             app.manage(power::Power::start());
 
             window::create_main(&handle)?;
+            // the system's media controls (tied to the main window on Windows) and the mpv engine
+            app.manage(media::Media::default());
+            media::start(&handle);
+            app.manage(mpv::Mpv::default());
             if app
                 .state::<settings::Settings>()
                 .bool("window_enable_tray")
@@ -174,6 +186,14 @@ pub fn run() {
             vault::vault_delete,
             vault::nd_login,
             smoke::smoke_ready,
+            media::media_update,
+            thumbar::thumbar_set,
+            mpv::mpv_start,
+            mpv::mpv_quit,
+            mpv::mpv_running,
+            mpv::mpv_command,
+            mpv::mpv_time,
+            mpv::mpv_quiet,
             legacy::legacy_handoff,
             legacy::legacy_imported,
             legacy::legacy_state,
@@ -182,9 +202,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("Sour Player could not start");
 
-    app.run(|handle, event| {
-        if let RunEvent::ExitRequested { .. } = event {
-            window::save_state(handle);
-        }
+    app.run(|handle, event| match event {
+        RunEvent::ExitRequested { .. } => window::save_state(handle),
+        // mpv goes with the app
+        RunEvent::Exit => mpv::kill_now(handle),
+        _ => {}
     });
 }

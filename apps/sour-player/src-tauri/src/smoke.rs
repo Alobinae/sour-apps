@@ -1,6 +1,8 @@
 //! The start-up check CI runs on every build (SOUR_SMOKE=1): the app waits for the page to say React is up
-//! (smoke_ready, sent by the shim with a few checks of window.api), writes smoke.json and quits with 0. If the
-//! page never says so within 90 seconds, smoke.json says why and the app quits with 1.
+//! (smoke_ready, sent by the shim with a few checks of window.api), checks its native parts (the system's media
+//! controls, the taskbar buttons, the mpv engine: "native" in smoke.json), writes smoke.json and quits with 0,
+//! or 1 if a native check failed. If the page never says so within 90 seconds, smoke.json says why and the app
+//! quits with 1.
 //! SOUR_SMOKE_OUT picks where smoke.json goes (else the current folder).
 
 use serde_json::{json, Value};
@@ -72,10 +74,36 @@ pub fn smoke_ready(app: AppHandle, report: Value) {
     if !enabled() || DONE.swap(true, Ordering::SeqCst) {
         return;
     }
-    write(&app, true, json!({ "page": report }));
-    // a few seconds on screen, so CI can take its screenshot, then quit
     thread::spawn(move || {
+        let (ok, native) = native(&app);
+        write(&app, ok, json!({ "page": report, "native": native }));
+        // a few seconds on screen, so CI can take its screenshot, then quit
         thread::sleep(Duration::from_secs(10));
-        app.exit(0);
+        app.exit(if ok { 0 } else { 1 });
     });
+}
+
+fn native(app: &AppHandle) -> (bool, Value) {
+    let (media_ok, media) = crate::media::smoke(app);
+    let thumbar = crate::thumbar::smoke(app);
+    // "waiting for the taskbar button" is fine: Windows had not made it yet
+    let thumbar_ok = !cfg!(windows) || !thumbar.starts_with("off") && !thumbar.contains("did not answer");
+    let (mpv_ok, mpv) = tauri::async_runtime::block_on(async {
+        tokio::time::timeout(Duration::from_secs(60), crate::mpv::smoke_check(app))
+            .await
+            .unwrap_or_else(|_| (false, json!("took over a minute")))
+    });
+    let ok = media_ok && thumbar_ok && mpv_ok;
+    if !ok {
+        log::error!("Start-up check: media {media_ok}, taskbar buttons {thumbar_ok}, mpv {mpv_ok}");
+    }
+    (
+        ok,
+        json!({
+            "ok": ok,
+            "media": media,
+            "thumbar": thumbar,
+            "mpv": mpv,
+        }),
+    )
 }
