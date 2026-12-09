@@ -7,7 +7,8 @@
 // - the dictionary for Japanese lyrics is shipped with the page (Electron read it in its main process);
 // - window drag areas: WebView2 and WebKit ignore `-webkit-app-region`, so every such rule also gets a
 //   `--sour-drag` value the page's drag code reads (src/renderer/platform/drag.ts);
-// - no service worker (it would keep serving old files after an update).
+// - no service worker (it would keep serving old files after an update);
+// - a second page, legacy-import.html, for the first start after the Electron app (src-tauri/src/legacy.rs).
 import type { Plugin } from 'vite';
 
 import path from 'node:path';
@@ -68,6 +69,13 @@ export default defineConfig({
             polyfill: false,
         },
         outDir: path.resolve(__dirname, 'out/tauri'),
+        rollupOptions: {
+            input: {
+                index: path.resolve(renderer, 'index.html'),
+                // the first start after the Electron app brings its data over here (src-tauri/src/legacy.rs)
+                'legacy-import': path.resolve(renderer, 'legacy-import.html'),
+            },
+        },
         sourcemap: false,
         target,
     },

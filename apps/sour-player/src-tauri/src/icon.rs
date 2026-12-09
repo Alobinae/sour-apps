@@ -87,7 +87,6 @@ fn to_ico(png: &[u8]) -> Vec<u8> {
 
 #[cfg(windows)]
 fn windows_shortcuts(app: &AppHandle, data_dir: &Path, png: &[u8]) {
-    use std::os::windows::process::CommandExt;
     let Ok(exe) = std::env::current_exe() else {
         return;
     };
@@ -128,13 +127,21 @@ fn windows_shortcuts(app: &AppHandle, data_dir: &Path, png: &[u8]) {
         exe = quote(&exe),
         ico = quote(&ico),
     );
+    powershell(&script);
+}
+
+/// Runs a PowerShell script without a window and waits for it; true when it ended with exit code 0.
+/// (Also used by legacy.rs.)
+#[cfg(windows)]
+pub fn powershell(script: &str) -> bool {
+    use std::os::windows::process::CommandExt;
     let utf16: Vec<u8> = script
         .encode_utf16()
         .flat_map(|unit| unit.to_le_bytes())
         .collect();
     let encoded = base64::engine::general_purpose::STANDARD.encode(utf16);
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let _ = std::process::Command::new("powershell.exe")
+    std::process::Command::new("powershell.exe")
         .args([
             "-NoProfile",
             "-NonInteractive",
@@ -144,7 +151,9 @@ fn windows_shortcuts(app: &AppHandle, data_dir: &Path, png: &[u8]) {
             &encoded,
         ])
         .creation_flags(CREATE_NO_WINDOW)
-        .status();
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
 }
 
 #[cfg(target_os = "linux")]

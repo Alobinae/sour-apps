@@ -1,12 +1,14 @@
 # Desktop builds of the Tauri app (apps/sour-player/src-tauri): Sour Player and Citrus Player for Windows
 # and Linux, kept as build artifacts (this never makes a release). On Windows the built app is also started
 # once with SOUR_SMOKE=1: it must draw the page and report back (smoke.json, plus a screenshot) or the run fails.
+# Then twice more as the first start after the Electron app (with a good and a damaged handoff file).
 name: Desktop app (Tauri)
 
 on:
     push:
         branches:
             - w1/tauri
+            - w2/tauri
             - sail
             - main
     workflow_dispatch:
@@ -118,6 +120,112 @@ jobs:
                   }
                   if (Test-Path $env:SOUR_SMOKE_OUT) { Get-Content $env:SOUR_SMOKE_OUT } else { Write-Warning 'No smoke.json' }
                   if ($p.ExitCode -ne 0) { throw "The start-up check failed (exit code $($p.ExitCode))" }
+
+            # Moving in from the Electron app (src-tauri/src/legacy.rs): a first start that finds a 0.16.3 handoff
+            # file brings its localStorage and IndexedDB over exactly; a damaged one must not stop the app starting
+            - name: Start-up check with the old app's data (Windows)
+              if: runner.os == 'Windows'
+              shell: pwsh
+              run: |
+                  $out = Join-Path (Resolve-Path '../..') 'smoke'
+                  New-Item -ItemType Directory -Force $out | Out-Null
+                  $exe = (Resolve-Path 'src-tauri/target/release/sour-player.exe').Path
+                  $id = 'com.urmomnumber1.sourplayer'
+                  $handoffDir = Join-Path $env:APPDATA 'sour-apps-handoff'
+                  $handoff = Join-Path $handoffDir 'sour-player.json'
+                  New-Item -ItemType Directory -Force $handoffDir | Out-Null
+                  function Start-First([string]$name, [string]$content) {
+                      # a first start: none of this app's own data yet, only the old app's handoff file
+                      # (the web view's own processes can take a moment to let go of their files)
+                      foreach ($dir in @((Join-Path $env:APPDATA $id), (Join-Path $env:LOCALAPPDATA $id))) {
+                          for ($i = 0; (Test-Path -LiteralPath $dir) -and $i -lt 20; $i++) {
+                              Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+                              if (Test-Path -LiteralPath $dir) { Start-Sleep -Seconds 1 }
+                          }
+                          if (Test-Path -LiteralPath $dir) { throw "${name}: could not clear $dir" }
+                      }
+                      [System.IO.File]::WriteAllText($handoff, $content)
+                      $env:SOUR_SMOKE = '1'
+                      $env:SOUR_SMOKE_OUT = Join-Path $out "$name.json"
+                      $p = Start-Process -FilePath $exe -PassThru
+                      $null = $p.Handle
+                      if (-not $p.WaitForExit(150000)) {
+                          Stop-Process -Id $p.Id -Force
+                          throw "${name}: the app did not close by itself"
+                      }
+                      if (-not (Test-Path $env:SOUR_SMOKE_OUT)) { throw "${name}: no smoke.json" }
+                      Get-Content $env:SOUR_SMOKE_OUT | Write-Host
+                      if ($p.ExitCode -ne 0) { throw "${name}: the start-up check failed (exit code $($p.ExitCode))" }
+                      return (Get-Content $env:SOUR_SMOKE_OUT -Raw | ConvertFrom-Json)
+                  }
+
+                  # a saved server password the way Electron 0.16 kept it: safeStorage (Chromium's OSCrypt) in the old
+                  # app's config.json, "v10" + nonce + AES-256-GCM, its key in the old Local State protected by DPAPI
+                  Add-Type -TypeDefinition @'
+                  using System;
+                  using System.Runtime.InteropServices;
+                  public static class SourDpapi {
+                      [StructLayout(LayoutKind.Sequential)] struct Blob { public int Size; public IntPtr Data; }
+                      [DllImport("crypt32.dll", SetLastError = true)]
+                      static extern bool CryptProtectData(ref Blob input, string description, IntPtr entropy, IntPtr reserved, IntPtr prompt, int flags, out Blob output);
+                      [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr memory);
+                      public static byte[] Protect(byte[] data) {
+                          var input = new Blob { Size = data.Length, Data = Marshal.AllocHGlobal(data.Length) };
+                          Marshal.Copy(data, 0, input.Data, data.Length);
+                          try {
+                              Blob output;
+                              if (!CryptProtectData(ref input, null, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 1, out output)) throw new InvalidOperationException("CryptProtectData failed: " + Marshal.GetLastWin32Error());
+                              var result = new byte[output.Size];
+                              Marshal.Copy(output.Data, result, 0, output.Size);
+                              LocalFree(output.Data);
+                              return result;
+                          } finally { Marshal.FreeHGlobal(input.Data); }
+                      }
+                  }
+                  '@
+                  $oldDir = Join-Path $env:APPDATA 'Sour Player'
+                  New-Item -ItemType Directory -Force $oldDir | Out-Null
+                  $key = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
+                  $wrapped = [byte[]]([System.Text.Encoding]::ASCII.GetBytes('DPAPI') + [SourDpapi]::Protect($key))
+                  $state = @{ os_crypt = @{ encrypted_key = [Convert]::ToBase64String($wrapped) } } | ConvertTo-Json -Compress
+                  [System.IO.File]::WriteAllText((Join-Path $oldDir 'Local State'), $state)
+                  $ciPassword = 'ci-' + [guid]::NewGuid().ToString('N')
+                  $plain = [System.Text.Encoding]::UTF8.GetBytes($ciPassword)
+                  $nonce = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(12)
+                  $sealed = [byte[]]::new($plain.Length)
+                  $tag = [byte[]]::new(16)
+                  $gcm = [System.Security.Cryptography.AesGcm]::new($key, 16)
+                  $gcm.Encrypt($nonce, $plain, $sealed, $tag, [byte[]]::new(0))
+                  $blob = [byte[]]([System.Text.Encoding]::ASCII.GetBytes('v10') + $nonce + $sealed + $tag)
+                  $config = @{ server = @{ 'ci-server' = [Convert]::ToHexString($blob).ToLowerInvariant() } } | ConvertTo-Json -Compress
+                  [System.IO.File]::WriteAllText((Join-Path $oldDir 'config.json'), $config)
+
+                  $old = @{
+                      format = 'sour-handoff'; v = 1; at = '2026-12-01T00:00:00.000Z'; appVersion = '0.16.3'
+                      localStorage = @{ sour_ci_probe = 'came over'; sour_ci_password = $ciPassword }
+                      indexedDB = @{
+                          'sour-player/kv' = @{
+                              'ci-picture' = @{ __sourBlob = 'aGVsbG8='; type = 'text/plain'; name = 'probe.txt' }
+                              'ci-date' = @{ __sourDate = '2026-01-02T03:04:05.000Z' }
+                          }
+                          'keyval-store/keyval' = @{ 'ci-bytes' = @{ __sourBytes = 'AQID' } }
+                      }
+                  } | ConvertTo-Json -Depth 10 -Compress
+                  $r = (Start-First 'smoke-handoff' $old).page.legacy
+                  if ($r.marker.state -ne 'imported') { throw "handoff: state $($r.marker.state), not imported" }
+                  if ($r.localStorage -ne 'came over') { throw "handoff: localStorage came over as '$($r.localStorage)'" }
+                  if ($r.picture.name -ne 'probe.txt' -or $r.picture.text -ne 'hello' -or $r.picture.type -ne 'text/plain') {
+                      throw "handoff: the picture came over as $($r.picture | ConvertTo-Json -Compress)"
+                  }
+                  if ($r.date -ne '2026-01-02T03:04:05.000Z') { throw "handoff: the date came over as '$($r.date)'" }
+                  if (($r.bytes -join ',') -ne '1,2,3') { throw "handoff: the bytes came over as '$($r.bytes)'" }
+                  if ($r.password -ne $true -or $r.marker.report.passwords -ne 1) {
+                      throw "handoff: the saved password did not come over ($($r.password), $($r.marker.report.passwords) moved)"
+                  }
+
+                  $b = (Start-First 'smoke-bad-handoff' '{"format":"sour-handoff","localStorage":{').page.legacy
+                  if ($b.marker.state -ne 'bad') { throw "damaged handoff: state $($b.marker.state), not bad" }
+                  Remove-Item -LiteralPath $handoff -Force
 
             - name: Keep the start-up check
               if: always() && runner.os == 'Windows'

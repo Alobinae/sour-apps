@@ -19,8 +19,9 @@ import {
 // (shared/update-rings: admins at once, everyone else from the Saturday after); the Rust side then checks that
 // release's update file, downloads it in the background and installs it when the page asks.
 //
-// Release layout (for release.sh): tags v<version> (or sour-player-v<version>, as Sour Apps holds more than
-// one app), each with the updater file for Sour Player and one for Citrus Player.
+// Release layout (docs/release-desktop.md): tags v<version> (or sour-player-v<version>, as Sour Apps holds more
+// than one app), each with the update file for Sour Player (sour-player.json) and one for Citrus Player
+// (citrus-player.json), in Tauri's latest.json format and signed with the key in tauri.conf.json.
 export const UPDATE_REPO = 'Alobinae/sour-apps';
 const RELEASES = `https://api.github.com/repos/${UPDATE_REPO}/releases?per_page=30`;
 const TAG = /^(sour-player-)?v\d/;
@@ -109,15 +110,18 @@ const check = async () => {
         return;
     }
     checking = true;
+    const plain = (await failures()) >= 3;
     try {
-        if ((await failures()) >= 3) {
+        if (plain) {
             await plainCheck();
         } else {
             await ringCheck();
         }
         await setSetting(FAILURES, 0);
     } catch (error) {
-        await setSetting(FAILURES, (await failures()) + 1);
+        // the plain way failing as well (the newest release of Sour Apps can be another app's, without this
+        // app's update file): GitHub's list again next time
+        await setSetting(FAILURES, plain ? 0 : (await failures()) + 1);
         console.warn('[desktop] checking for updates did not work', error);
         // a download that broke off: tried again in a few minutes
         window.clearTimeout(again);
