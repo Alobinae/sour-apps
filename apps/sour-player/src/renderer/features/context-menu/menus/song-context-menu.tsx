@@ -25,10 +25,7 @@ import {
     WhoElseLikesAction,
 } from '/@/renderer/features/sour/components/song-actions';
 import { RemoveSongAction, WrongSongAction } from '/@/renderer/features/sour/components/song-fix';
-import {
-    CopyToBotAction,
-    PlayOnBotAction,
-} from '/@/renderer/features/sour/discord-bot/bot-library';
+import { CopyToBoxAction, PlayOnBoxAction } from '/@/renderer/features/sour/sour-box/box-library';
 import { useSimpleMode } from '/@/renderer/features/sour/store/sour.store';
 import {
     NoKaraokeAction,
@@ -63,7 +60,7 @@ export const SongContextMenu = ({ items, type }: SongContextMenuProps) => {
             {!simple && (
                 <>
                     <AddToGroupAction songs={items} />
-                    <PlayOnBotAction songs={items} />
+                    <PlayOnBoxAction songs={items} />
                     <SocialSongMenu songs={items} />
                 </>
             )}
@@ -100,7 +97,7 @@ export const SongContextMenu = ({ items, type }: SongContextMenuProps) => {
                     <ShareAction ids={ids} itemType={LibraryItem.SONG} />
                     <ShowInFileExplorerAction items={items} />
                     {!simple && <EditMetadataAction songs={items} />}
-                    {!simple && <CopyToBotAction songs={items} />}
+                    {!simple && <CopyToBoxAction songs={items} />}
                     <PutUnderAction songs={items} />
                     {!simple && <RemoveSongAction songs={items} />}
                 </ContextMenu.SubmenuContent>

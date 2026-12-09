@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { HashRouter, Route, Routes } from 'react-router';
+import { HashRouter, Navigate, Route, Routes } from 'react-router';
 
 import { ShuffleAllContextModal } from '/@/renderer/features/player/components/shuffle-all-modal';
 import { SettingsContextModal } from '/@/renderer/features/settings/components/settings-modal';
@@ -90,8 +90,11 @@ const SourHubRoute = lazy(() => import('/@/renderer/features/sour/routes/sour-hu
 
 const SourLibraryRoute = lazy(() => import('/@/renderer/features/sour/routes/sour-library-route'));
 
-const DiscordBotRoute = lazy(
-    () => import('/@/renderer/features/sour/discord-bot/discord-bot-route'),
+// 0.17: the Discord Bot page is Sour Box; Request music is a page
+const SourBoxRoute = lazy(() => import('/@/renderer/features/sour/sour-box/box-route'));
+
+const RequestRoute = lazy(
+    () => import('/@/renderer/features/hermes-request/components/request-route'),
 );
 
 const PodcastsRoute = lazy(() => import('/@/renderer/features/sour/podcasts/podcasts-route'));
@@ -283,9 +286,14 @@ export const AppRouter = () => {
                                             path={AppRoute.SOUR_LIBRARY}
                                         />
                                         <Route
-                                            element={<DiscordBotRoute />}
+                                            element={<SourBoxRoute />}
+                                            path={AppRoute.SOUR_BOX}
+                                        />
+                                        <Route
+                                            element={<Navigate replace to={AppRoute.SOUR_BOX} />}
                                             path={AppRoute.SOUR_DISCORD_BOT}
                                         />
+                                        <Route element={<RequestRoute />} path={AppRoute.REQUEST} />
                                         <Route
                                             element={<PodcastsRoute />}
                                             path={AppRoute.SOUR_PODCASTS}

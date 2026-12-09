@@ -23,10 +23,7 @@ import {
     AddAlbumToProfileAction,
     PinAction,
 } from '/@/renderer/features/sour/components/song-actions';
-import {
-    CopyToBotAction,
-    PlayOnBotAction,
-} from '/@/renderer/features/sour/discord-bot/bot-library';
+import { CopyToBoxAction, PlayOnBoxAction } from '/@/renderer/features/sour/sour-box/box-library';
 import { ContextMenu } from '/@/shared/components/context-menu/context-menu';
 import { Album, LibraryItem } from '/@/shared/types/domain-types';
 
@@ -54,8 +51,8 @@ export const AlbumContextMenu = ({ items, type }: AlbumContextMenuProps) => {
             <FindVideosAction ids={ids} itemType={LibraryItem.ALBUM} />
             <CompleteAlbumAction ids={ids} />
             <LinerNotesAction ids={ids} />
-            <PlayOnBotAction albumIds={ids} />
-            <CopyToBotAction albumIds={ids} />
+            <PlayOnBoxAction albumIds={ids} />
+            <CopyToBoxAction albumIds={ids} />
             <AddAlbumToProfileAction albums={items} />
             <PinAction item={items[0]} kind="album" />
             <ContextMenu.Divider />

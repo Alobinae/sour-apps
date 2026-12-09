@@ -1,0 +1,625 @@
+/* Request music (0.17, Sail): the page, its one box, and the request cards. Sail's tokens when the Sail look
+   is on, the same formulas otherwise. The box and the cards also sit in the quick window (a modal). */
+.page,
+.smart,
+.feed,
+.help-text {
+    --rq-fg: var(--sail-fg, var(--theme-colors-foreground));
+    --rq-muted: var(--sail-muted, var(--theme-colors-foreground-muted));
+    --rq-accent: var(--sail-accent, var(--theme-colors-primary-filled, var(--theme-colors-primary)));
+    --rq-on-accent: var(--sail-on-accent, var(--theme-colors-primary-contrast, #fff));
+    --rq-surface: var(
+        --sail-surface,
+        color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent)
+    );
+    --rq-surface-2: var(
+        --sail-surface-2,
+        color-mix(in srgb, var(--theme-colors-foreground) 10%, transparent)
+    );
+    --rq-line: var(--sail-line, color-mix(in srgb, var(--theme-colors-foreground) 12%, transparent));
+    --rq-r-m: var(--sail-r-m, 16px);
+    --rq-r-l: var(--sail-r-l, 24px);
+    --rq-ease: var(--sail-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.page {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    width: 100%;
+    max-width: 900px;
+    padding: 24px 32px 48px;
+    margin: 0 auto;
+    color: var(--rq-fg);
+}
+
+:global(html.sour-sail) .page {
+    padding: 0 0 24px;
+}
+
+.head {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+}
+
+.head-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.title {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.section-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.sub {
+    font-size: 12px;
+    color: var(--rq-muted);
+}
+
+.empty {
+    padding: 18px 20px;
+    font-size: 14px;
+    color: var(--rq-muted);
+    background: var(--rq-surface);
+    border-radius: var(--rq-r-m);
+}
+
+/* the "?" */
+.help {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    font: inherit;
+    font-weight: 800;
+    color: inherit;
+    cursor: pointer;
+    background: var(--rq-surface-2);
+    border: 0;
+    border-radius: 50%;
+}
+
+.help:hover {
+    background: color-mix(in srgb, var(--rq-fg) 16%, transparent);
+}
+
+.help-text {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.help-text p {
+    margin: 0;
+}
+
+/* ---------- the box ---------- */
+.smart {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
+    color: var(--rq-fg);
+    background: var(--rq-surface);
+    border: 1px solid var(--rq-line);
+    border-radius: var(--rq-r-l);
+}
+
+.smart-compact {
+    padding: 0;
+    background: none;
+    border: 0;
+}
+
+.dest-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.seg {
+    display: inline-flex;
+    padding: 3px;
+    background: var(--rq-surface);
+    border-radius: 999px;
+}
+
+.seg-btn {
+    height: 30px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--rq-muted);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 999px;
+    transition:
+        background 180ms var(--rq-ease),
+        color 180ms var(--rq-ease);
+}
+
+.seg-btn:hover {
+    color: var(--rq-fg);
+}
+
+.seg-on,
+.seg-on:hover {
+    color: var(--rq-on-accent);
+    background: var(--rq-accent);
+}
+
+.input-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    height: 56px;
+    padding: 0 8px 0 18px;
+    color: var(--rq-muted);
+    background: var(--theme-colors-background);
+    border: 1px solid var(--rq-line);
+    border-radius: 999px;
+    transition: border-color 180ms var(--rq-ease);
+}
+
+.input-row:focus-within {
+    border-color: color-mix(in srgb, var(--rq-accent) 70%, transparent);
+}
+
+.input-row input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: 16px;
+    color: var(--rq-fg);
+    outline: none;
+    background: none;
+    border: 0;
+}
+
+.detected {
+    flex-shrink: 0;
+    max-width: 40%;
+    padding: 4px 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--rq-fg);
+    white-space: nowrap;
+    background: color-mix(in srgb, var(--rq-accent) 22%, transparent);
+    border-radius: 999px;
+}
+
+.send,
+.pill,
+.pill-accent {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 8px;
+    align-items: center;
+    height: 40px;
+    padding: 0 18px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--rq-on-accent);
+    white-space: nowrap;
+    cursor: pointer;
+    background: var(--rq-accent);
+    border: 0;
+    border-radius: 999px;
+    transition: filter 160ms var(--rq-ease);
+}
+
+.pill,
+.pill-accent {
+    height: 32px;
+    padding: 0 14px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.pill {
+    width: fit-content;
+    color: inherit;
+    background: var(--rq-surface-2);
+}
+
+.send:hover,
+.pill-accent:hover {
+    filter: brightness(1.08);
+}
+
+.pill:hover {
+    background: color-mix(in srgb, var(--rq-fg) 16%, transparent);
+}
+
+.send:disabled,
+.pill:disabled,
+.pill-accent:disabled {
+    cursor: default;
+    opacity: 0.45;
+    filter: none;
+}
+
+.kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.kind {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    height: 32px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--rq-muted);
+    cursor: pointer;
+    background: var(--rq-surface);
+    border: 1px solid var(--rq-line);
+    border-radius: 999px;
+    transition:
+        background 160ms var(--rq-ease),
+        opacity 160ms var(--rq-ease);
+}
+
+.kind:hover {
+    color: var(--rq-fg);
+}
+
+.kind-on,
+.kind-on:hover {
+    color: var(--rq-fg);
+    background: color-mix(in srgb, var(--rq-accent) 22%, transparent);
+    border-color: color-mix(in srgb, var(--rq-accent) 55%, transparent);
+}
+
+.kind-quiet {
+    opacity: 0.5;
+}
+
+.version {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.small {
+    height: 34px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--rq-fg);
+    outline: none;
+    background: var(--rq-surface);
+    border: 1px solid var(--rq-line);
+    border-radius: 999px;
+}
+
+/* (0.16.2) the Spotify songs pasted so far, waiting to be requested in one go */
+.pasted {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    padding: 12px 14px;
+    background: color-mix(in srgb, var(--rq-accent) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--rq-accent) 45%, transparent);
+    border-radius: var(--rq-r-m);
+}
+
+.pasted-text {
+    display: flex;
+    flex: 1 1 200px;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 14px;
+}
+
+/* what Hermes Music's commands answer */
+.log {
+    max-height: 220px;
+    padding: 8px 10px;
+    overflow-y: auto;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.78rem;
+    white-space: pre-wrap;
+    background: var(--rq-surface);
+    border-radius: 10px;
+}
+
+.log-line,
+.log-info {
+    color: var(--rq-muted);
+}
+
+.log-echo {
+    color: var(--rq-fg);
+}
+
+.log-ok {
+    color: #4ade80;
+}
+
+.log-error {
+    color: #f87171;
+}
+
+/* ---------- the requests ---------- */
+.feed {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    color: var(--rq-fg);
+}
+
+.feed-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.cards-compact {
+    gap: 6px;
+}
+
+.card {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 12px;
+    background: var(--rq-surface);
+    border-radius: var(--rq-r-m);
+}
+
+.card-compact {
+    padding: 8px;
+}
+
+.cover {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    overflow: hidden;
+    color: var(--rq-muted);
+    background: var(--rq-surface-2);
+    border-radius: 12px;
+}
+
+.card-compact .cover {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+}
+
+.cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.card-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.card-top {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+}
+
+.card-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.card-title,
+.card-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.card-title {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.card-sub {
+    font-size: 12px;
+    color: var(--rq-muted);
+}
+
+.status {
+    flex-shrink: 0;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    background: var(--rq-surface-2);
+    border-radius: 999px;
+}
+
+.status-quiet {
+    color: var(--rq-muted);
+}
+
+.status-working {
+    color: rgb(96 165 250);
+    background: rgb(96 165 250 / 14%);
+}
+
+.status-done {
+    color: rgb(74 222 128);
+    background: rgb(74 222 128 / 14%);
+}
+
+.status-failed {
+    color: rgb(248 113 113);
+    background: rgb(248 113 113 / 14%);
+}
+
+.status-ask {
+    color: rgb(250 204 21);
+    background: rgb(250 204 21 / 14%);
+}
+
+.progress {
+    height: 4px;
+    overflow: hidden;
+    background: var(--rq-surface-2);
+    border-radius: 999px;
+}
+
+.progress div {
+    height: 100%;
+    background: var(--rq-accent);
+    border-radius: 999px;
+    transition: width 400ms var(--rq-ease);
+}
+
+/* under a playlist Spotify only showed the first 100 songs of: said in full, never cut off */
+.notice {
+    padding: 6px 10px;
+    font-size: 0.75rem;
+    line-height: 1.45;
+    background: rgb(250 204 21 / 12%);
+    border-left: 3px solid rgb(250 204 21 / 70%);
+    border-radius: 6px;
+}
+
+.card-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.vote {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    height: 28px;
+    padding: 0 10px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: inherit;
+    cursor: pointer;
+    background: var(--rq-surface-2);
+    border: 0;
+    border-radius: 999px;
+}
+
+.vote:hover {
+    background: color-mix(in srgb, var(--rq-fg) 16%, transparent);
+}
+
+.voted,
+.voted:hover {
+    color: var(--rq-on-accent);
+    background: var(--rq-accent);
+}
+
+/* ---------- folded away: find a song by its words, the music video tools ---------- */
+.fold {
+    background: var(--rq-surface);
+    border-radius: var(--rq-r-m);
+}
+
+.fold summary {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 14px 18px;
+    font-weight: 700;
+    cursor: pointer;
+    list-style: none;
+}
+
+.fold summary::-webkit-details-marker {
+    display: none;
+}
+
+.fold summary::after {
+    margin-left: auto;
+    font-size: 18px;
+    color: var(--rq-muted);
+    content: '+';
+}
+
+.fold[open] summary::after {
+    content: '\2212';
+}
+
+.fold-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 0 18px 18px;
+}
+
+@media (width <= 720px) {
+    .page {
+        gap: 20px;
+        padding: 16px 14px 32px;
+    }
+
+    .smart {
+        padding: 14px;
+    }
+
+    .input-row {
+        height: 52px;
+        padding-left: 14px;
+    }
+
+    .send {
+        padding: 0 14px;
+    }
+
+    .cover {
+        width: 52px;
+        height: 52px;
+    }
+}

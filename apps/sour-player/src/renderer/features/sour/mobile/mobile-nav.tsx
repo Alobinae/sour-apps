@@ -4,14 +4,13 @@ import { useLocation, useNavigate } from 'react-router';
 import styles from './mobile-nav.module.css';
 
 import { useGroupPlayStore } from '/@/renderer/features/group-play/store/group-play.store';
-import { openRequestWindow } from '/@/renderer/features/hermes-request/components/request-button';
 import { useInbox } from '/@/renderer/features/sour/components/social10';
 import { useSourProfiles, useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { AppRoute } from '/@/renderer/router/routes';
 import { Icon } from '/@/shared/components/icon/icon';
 
-// the places on a phone, and which pages belong to each (so the right tab lights up). Request opens its
-// window instead of a page. (0.16) Favorites has the tab the Library had (the Library is a part of Home now),
+// the places on a phone, and which pages belong to each (so the right tab lights up). (0.17) Request is a
+// page too (it opened a window before). (0.16) Favorites has the tab the Library had (the Library is a part of Home now),
 // Group Play lives in Friends, and "You" is called Sour.
 export const PHONE_TABS: {
     action?: () => void;
@@ -45,10 +44,10 @@ export const PHONE_TABS: {
         to: AppRoute.FAVORITES,
     },
     {
-        action: openRequestWindow,
         icon: 'plus',
         label: 'Request',
-        match: () => false,
+        match: (p) => p.startsWith(AppRoute.REQUEST),
+        to: AppRoute.REQUEST,
     },
     {
         icon: 'group',

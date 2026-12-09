@@ -1,0 +1,874 @@
+/* Sour Box (0.17, Sail): one column - the strip at the top, what plays now (big), then three tabs. Sail's
+   tokens when the Sail look is on, the same formulas otherwise, so the older looks keep working. */
+.page,
+.drawer {
+    --bx-fg: var(--sail-fg, var(--theme-colors-foreground));
+    --bx-muted: var(--sail-muted, var(--theme-colors-foreground-muted));
+    --bx-accent: var(--sail-accent, var(--theme-colors-primary-filled, var(--theme-colors-primary)));
+    --bx-on-accent: var(--sail-on-accent, var(--theme-colors-primary-contrast, #fff));
+    --bx-surface: var(
+        --sail-surface,
+        color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent)
+    );
+    --bx-surface-2: var(
+        --sail-surface-2,
+        color-mix(in srgb, var(--theme-colors-foreground) 10%, transparent)
+    );
+    --bx-line: var(--sail-line, color-mix(in srgb, var(--theme-colors-foreground) 12%, transparent));
+    --bx-r-m: var(--sail-r-m, 16px);
+    --bx-r-l: var(--sail-r-l, 24px);
+    --bx-shadow: var(--sail-shadow, 0 12px 40px rgb(0 0 0 / 35%));
+    --bx-ease: var(--sail-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.page {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    width: 100%;
+    max-width: 1100px;
+    padding: 24px 32px 48px;
+    margin: 0 auto;
+    color: var(--bx-fg);
+}
+
+/* Sail's content area has its own padding */
+:global(html.sour-sail) .page {
+    padding: 0 0 24px;
+}
+
+/* ---------- the strip at the top ---------- */
+.top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+}
+
+.title {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.status {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 13px;
+    color: var(--bx-muted);
+}
+
+.dot {
+    width: 8px;
+    height: 8px;
+    background: var(--bx-muted);
+    border-radius: 50%;
+}
+
+.dot-on {
+    background: #4ade80;
+    box-shadow: 0 0 0 3px rgb(74 222 128 / 20%);
+}
+
+.top-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-left: auto;
+}
+
+.chip,
+.pill,
+.pill-accent {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 8px;
+    align-items: center;
+    height: 36px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+    background: var(--bx-surface-2);
+    border: 0;
+    border-radius: 999px;
+    transition: background 180ms var(--bx-ease);
+}
+
+.pill,
+.pill-accent {
+    height: 32px;
+    padding: 0 12px;
+}
+
+.chip:hover,
+.pill:hover {
+    background: color-mix(in srgb, var(--bx-fg) 16%, transparent);
+}
+
+.chip-on {
+    background: color-mix(in srgb, var(--bx-accent) 22%, transparent);
+}
+
+.pill-accent {
+    color: var(--bx-on-accent);
+    background: var(--bx-accent);
+}
+
+.pill-accent:hover {
+    filter: brightness(1.08);
+}
+
+.danger,
+.danger:hover {
+    color: #fca5a5;
+    background: rgb(239 68 68 / 18%);
+}
+
+.round,
+.mini {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: inherit;
+    cursor: pointer;
+    background: var(--bx-surface-2);
+    border: 0;
+    border-radius: 50%;
+    transition: background 160ms var(--bx-ease);
+}
+
+.mini {
+    width: 32px;
+    height: 32px;
+    background: none;
+}
+
+.round:hover,
+.mini:hover {
+    background: color-mix(in srgb, var(--bx-fg) 16%, transparent);
+}
+
+.round-on {
+    background: color-mix(in srgb, var(--bx-accent) 30%, transparent);
+}
+
+.round:disabled,
+.mini:disabled,
+.pill:disabled,
+.pill-accent:disabled {
+    cursor: default;
+    opacity: 0.4;
+}
+
+/* ---------- what plays now ---------- */
+.hero {
+    position: relative;
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 28px;
+    align-items: center;
+    padding: 24px;
+    overflow: hidden;
+    background: var(--bx-surface);
+    border: 1px solid var(--bx-line);
+    border-radius: var(--bx-r-l);
+}
+
+.hero-glow {
+    position: absolute;
+    inset: -30%;
+    pointer-events: none;
+    background-position: center;
+    background-size: cover;
+    opacity: 0.3;
+    filter: blur(70px) saturate(1.4);
+}
+
+.art {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    overflow: hidden;
+    color: var(--bx-muted);
+    background: var(--bx-surface-2);
+}
+
+.art img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.hero-art {
+    position: relative;
+    width: 240px;
+    aspect-ratio: 1;
+    border-radius: var(--bx-r-l);
+    box-shadow: var(--bx-shadow);
+}
+
+.hero-body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.eyebrow {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--bx-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.hero-title {
+    margin: 0;
+    font-size: clamp(24px, 3.2vw, 40px);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+}
+
+.hero-artist {
+    font-size: 16px;
+    color: var(--bx-muted);
+}
+
+.album-link {
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    color: var(--bx-fg);
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: 0;
+}
+
+.album-link:hover {
+    text-decoration: underline;
+}
+
+.album-name {
+    font-weight: 600;
+    color: var(--bx-fg);
+}
+
+.seek {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--bx-muted);
+}
+
+.grow {
+    flex: 1;
+    min-width: 0;
+}
+
+.transport {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.play {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    color: var(--bx-on-accent);
+    cursor: pointer;
+    background: var(--bx-accent);
+    border: 0;
+    border-radius: 50%;
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--bx-accent) 40%, transparent);
+    transition: transform 160ms var(--bx-ease);
+}
+
+.play:hover {
+    transform: scale(1.05);
+}
+
+.play:disabled {
+    cursor: default;
+    box-shadow: none;
+    opacity: 0.45;
+    transform: none;
+}
+
+.pop-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.note {
+    margin-top: -16px;
+    font-size: 12px;
+    color: var(--bx-muted);
+}
+
+/* not in a call yet, and the page's other notes */
+.join {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 24px;
+    background: var(--bx-surface);
+    border: 1px solid var(--bx-line);
+    border-radius: var(--bx-r-l);
+}
+
+.join-head {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.section-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.sub {
+    font-size: 12px;
+    color: var(--bx-muted);
+}
+
+/* ---------- the tabs ---------- */
+.tabs {
+    display: flex;
+    gap: 4px;
+    width: fit-content;
+    max-width: 100%;
+    padding: 4px;
+    overflow-x: auto;
+    background: var(--bx-surface);
+    border-radius: 999px;
+}
+
+.tab,
+.seg-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 8px;
+    align-items: center;
+    height: 36px;
+    padding: 0 16px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--bx-muted);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 999px;
+    transition:
+        background 180ms var(--bx-ease),
+        color 180ms var(--bx-ease);
+}
+
+.tab:hover,
+.seg-btn:hover {
+    color: var(--bx-fg);
+}
+
+.tab-on {
+    color: var(--bx-fg);
+    background: var(--bx-surface-2);
+}
+
+.count {
+    font-size: 12px;
+    color: var(--bx-muted);
+}
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.seg {
+    display: inline-flex;
+    padding: 3px;
+    background: var(--bx-surface);
+    border-radius: 999px;
+}
+
+.seg-btn {
+    height: 32px;
+    padding: 0 14px;
+    font-size: 13px;
+}
+
+.seg-on,
+.seg-on:hover {
+    color: var(--bx-on-accent);
+    background: var(--bx-accent);
+}
+
+.search {
+    display: flex;
+    flex: 1;
+    gap: 8px;
+    align-items: center;
+    min-width: 200px;
+    height: 40px;
+    padding: 0 14px;
+    color: var(--bx-muted);
+    background: var(--bx-surface);
+    border: 1px solid var(--bx-line);
+    border-radius: 999px;
+}
+
+.search:focus-within {
+    border-color: color-mix(in srgb, var(--bx-accent) 60%, transparent);
+}
+
+.search input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: 14px;
+    color: var(--bx-fg);
+    outline: none;
+    background: none;
+    border: 0;
+}
+
+.empty {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    padding: 20px;
+    font-size: 14px;
+    color: var(--bx-muted);
+    background: var(--bx-surface);
+    border-radius: var(--bx-r-m);
+}
+
+.failed {
+    font-size: 12px;
+    color: #f87171;
+}
+
+/* ---------- songs, grouped by album ---------- */
+.albums {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.album {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 18px;
+    padding: 14px;
+    background: var(--bx-surface);
+    border-radius: var(--bx-r-l);
+}
+
+.album-art {
+    width: 120px;
+    height: 120px;
+    border-radius: var(--bx-r-m);
+}
+
+.album-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.album-head {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 0 8px;
+}
+
+.album-head .album-name {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    min-height: 48px;
+    padding: 4px 8px;
+    border-radius: var(--bx-r-m);
+    transition: background 160ms var(--bx-ease);
+}
+
+.row:hover {
+    background: var(--bx-surface);
+}
+
+.row-now,
+.row-now:hover {
+    background: color-mix(in srgb, var(--bx-accent) 16%, transparent);
+}
+
+.row-button {
+    display: flex;
+    flex: 1;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: 0;
+}
+
+.row-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.row-title,
+.row-sub,
+.card-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.row-title {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.row-sub {
+    font-size: 12px;
+    color: var(--bx-muted);
+}
+
+.thumb {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+}
+
+.nested {
+    padding-left: 22px;
+}
+
+/* ---------- D&D playlists: cards in a row ---------- */
+.shelf {
+    display: flex;
+    gap: 14px;
+    padding-bottom: 6px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+}
+
+.card {
+    display: flex;
+    flex: 0 0 180px;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 14px;
+    scroll-snap-align: start;
+    background: var(--bx-surface);
+    border-radius: var(--bx-r-l);
+}
+
+.card-icon {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 4px;
+    background: color-mix(in srgb, var(--bx-accent) 22%, transparent);
+    border-radius: var(--bx-r-m);
+}
+
+.card-title {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.card-actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-top: auto;
+}
+
+/* ---------- the soundboard ---------- */
+.board {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+}
+
+.pad {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    justify-content: space-between;
+    min-height: 92px;
+    padding: 14px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    user-select: none;
+    background: var(--bx-surface);
+    border: 1px solid var(--bx-line);
+    border-radius: var(--bx-r-m);
+    transition:
+        transform 160ms var(--bx-ease),
+        background 160ms var(--bx-ease);
+}
+
+.pad:hover {
+    background: var(--bx-surface-2);
+}
+
+.pad:active {
+    transform: scale(0.97);
+}
+
+.pad:disabled {
+    cursor: default;
+    opacity: 0.45;
+    transform: none;
+}
+
+.pad-on,
+.pad-on:hover {
+    background: color-mix(in srgb, var(--bx-accent) 24%, transparent);
+    border-color: color-mix(in srgb, var(--bx-accent) 60%, transparent);
+}
+
+.pad-kind {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--bx-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.pad-title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.25;
+    -webkit-box-orient: vertical;
+}
+
+/* ---------- the settings drawer ---------- */
+.drawer {
+    color: var(--bx-fg);
+}
+
+.drawer-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    background: var(--bx-surface);
+    border: 1px solid var(--bx-line);
+    border-radius: var(--bx-r-m);
+}
+
+.group-head {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.group-title {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.vol {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+    font-size: 13px;
+}
+
+.guilds {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.guild {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.guild-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--bx-muted);
+}
+
+.channel {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-height: 40px;
+    padding: 4px 8px;
+    border-radius: 10px;
+}
+
+.channel-here {
+    background: color-mix(in srgb, var(--bx-accent) 16%, transparent);
+}
+
+.channel-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.here {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--bx-accent);
+}
+
+.avatars {
+    display: flex;
+}
+
+.avatar {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    margin-left: -6px;
+    font-size: 10px;
+    font-weight: 700;
+    object-fit: cover;
+    background: var(--bx-surface-2);
+    border: 2px solid var(--theme-colors-background);
+    border-radius: 50%;
+}
+
+.avatar:first-child {
+    margin-left: 0;
+}
+
+.heard {
+    font-size: 12px;
+    color: var(--bx-muted);
+}
+
+/* ---------- small screens: the hero stacks ---------- */
+@media (width <= 720px) {
+    .page {
+        gap: 20px;
+        padding: 16px 14px 32px;
+    }
+
+    .hero {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+        padding: 20px 16px;
+        text-align: center;
+    }
+
+    .hero-art {
+        width: min(240px, 70vw);
+    }
+
+    .hero-body {
+        align-items: center;
+        width: 100%;
+    }
+
+    .seek {
+        width: 100%;
+    }
+
+    .album {
+        grid-template-columns: 64px minmax(0, 1fr);
+        gap: 10px;
+        padding: 10px;
+    }
+
+    .album-art {
+        width: 64px;
+        height: 64px;
+    }
+
+    .album-head {
+        padding: 0;
+    }
+}
+
+/* calm (reduced motion, simple mode): fades only */
+:global(html.sour-calm) .play:hover,
+:global(html.sour-calm) .pad:active {
+    transform: none;
+}
