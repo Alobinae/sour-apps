@@ -140,13 +140,16 @@
     opacity: 0.5;
 }
 
-/* a newer iPhone build is out: one line at the top until it's closed. Over the pages, under Now Playing (the
-   phone Stage is at 250), the full-screen player (200) and dialogs (260), so it never covers their buttons */
+/* a newer iPhone build is out: one line until it's closed, at the bottom just above the floating mini player
+   and tab bar (the phone shell measures them into --phone-bottom-space on <html>; the older phone looks don't,
+   and their bars take about 150px), so page headers and back buttons stay free. Over the pages and over the
+   holiday greeting (190, at the same height in December), under Now Playing (the phone Stage is at 250), the
+   full-screen player (200) and dialogs (260), so it never covers their buttons */
 .notice {
     position: fixed;
-    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    bottom: calc(var(--phone-bottom-space, calc(150px + env(safe-area-inset-bottom, 0px))) + 8px);
     left: 50%;
-    z-index: 180;
+    z-index: 195;
     display: flex;
     gap: 6px;
     align-items: center;

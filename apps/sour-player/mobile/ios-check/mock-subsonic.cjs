@@ -1,10 +1,16 @@
 // Tiny fake OpenSubsonic server for clicking through a Sour Player web build locally.
 // Songs are generated beats (WAV) so the visualizers have real audio to react to.
 const crypto = require('crypto');
+const fs = require('fs');
 const http = require('http');
 const { URL } = require('url');
 
 const PORT = Number(process.env.PORT || 4533);
+// (iPhone check) DOWN_FILE: while that file is there, every request is cut off, as if the server were gone.
+// STREAM_LOG: each song asked for is written there, one line each: "stream so2 whole" (the whole file: a
+// download), "stream so2 range" (a player), with "down " in front when it was cut off.
+const DOWN_FILE = process.env.DOWN_FILE || '';
+const STREAM_LOG = process.env.STREAM_LOG || '';
 // LONG=1: real-world long names (phone layout tests)
 const LONG = process.env.LONG === '1';
 const longName = (base, extra) => (LONG ? `${base} ${extra}` : base);
@@ -179,6 +185,14 @@ const ok = (res, extra = {}) =>
     send(res, 200, JSON.stringify({ 'subsonic-response': { openSubsonic: true, serverVersion: '0.55.0', status: 'ok', type: 'navidrome', version: '1.16.1', ...extra } }));
 
 http.createServer((req, res) => {
+    const down = !!DOWN_FILE && fs.existsSync(DOWN_FILE);
+    const asked = new URL(req.url, 'http://x');
+    const song = /\/rest\/(stream|download)(\.view)?$/.exec(asked.pathname);
+    if (STREAM_LOG && song) {
+        const how = req.headers.range ? 'range' : 'whole';
+        fs.appendFileSync(STREAM_LOG, `${down ? 'down ' : ''}${song[1]} ${asked.searchParams.get('id')} ${how}\n`);
+    }
+    if (down) return req.socket.destroy();
     if (req.method === 'OPTIONS') return send(res, 204, '');
     // OpenSubsonic formPost: parameters can come in the body too
     let body = '';

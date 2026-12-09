@@ -553,8 +553,11 @@ class SourBridgeViewController: CAPBridgeViewController {
     }
 }
 
-// Reads the page storage (localStorage) of one address after another in a hidden web view (see legacyData).
-// The page is opened "at" the address from a string, so nothing has to answer there.
+// Reads the page storage of one address after another in a hidden web view (see legacyData): localStorage, and
+// the two IndexedDB stores the app uses (idb-keyval's keyval-store/keyval: the queue and the Home background;
+// sour-player/kv: the Sour Stage background). Pictures come out as base64 with their type, in the same
+// { __sourBlob, type, name } form as 0.16.3's desktop handoff. The page is opened "at" the address from a
+// string, so nothing has to answer there.
 final class SourStorageReader: NSObject, WKNavigationDelegate {
     private let origins: [String]
     private let done: ([[String: Any]]) -> Void
@@ -566,10 +569,93 @@ final class SourStorageReader: NSObject, WKNavigationDelegate {
     private var timer: Timer?
     private var finished = false
 
-    private static let script = """
-    (function () { try { var o = {}; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); \
-    o[k] = localStorage.getItem(k); } return JSON.stringify(o); } catch (e) { return ''; } })()
-    """
+    // an address whose blank page doesn't open in this long is skipped; reading its storage may take longer
+    // (pictures turned into text)
+    private static let openTimeout: TimeInterval = 8
+    private static let readTimeout: TimeInterval = 45
+
+    // (run as an async function: callAsyncJavaScript waits for it) -> [localStorage JSON, IndexedDB JSON]
+    private static let script = #"""
+    var MAX = 25 * 1024 * 1024;
+    var local = {};
+    try {
+        for (var i = 0; i < localStorage.length; i++) {
+            var k = localStorage.key(i);
+            local[k] = localStorage.getItem(k);
+        }
+    } catch (e) {}
+    function done(req) {
+        return new Promise(function (resolve, reject) {
+            req.onsuccess = function () { resolve(req.result); };
+            req.onerror = function () { reject(req.error); };
+        });
+    }
+    function base64(bytes) {
+        var out = '';
+        for (var j = 0; j < bytes.length; j += 0x8000) {
+            out += String.fromCharCode.apply(null, bytes.subarray(j, j + 0x8000));
+        }
+        return btoa(out);
+    }
+    async function pack(v) {
+        if (v instanceof Blob) {
+            if (v.size > MAX) return undefined;
+            var blob = { __sourBlob: base64(new Uint8Array(await v.arrayBuffer())), type: v.type };
+            if (v instanceof File) blob.name = v.name;
+            return blob;
+        }
+        if (v instanceof ArrayBuffer) return { __sourBytes: base64(new Uint8Array(v)) };
+        if (ArrayBuffer.isView(v)) return { __sourBytes: base64(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)) };
+        if (v instanceof Date) return { __sourDate: v.toISOString() };
+        if (Array.isArray(v)) {
+            var list = [];
+            for (var a = 0; a < v.length; a++) list.push(await pack(v[a]));
+            return list;
+        }
+        if (v && typeof v === 'object') {
+            var out = {};
+            for (var key in v) {
+                if (Object.prototype.hasOwnProperty.call(v, key)) {
+                    var packed = await pack(v[key]);
+                    if (packed !== undefined) out[key] = packed;
+                }
+            }
+            return out;
+        }
+        if (typeof v === 'string' && v.length > MAX) return undefined;
+        return v;
+    }
+    async function readStore(db, store) {
+        // a database that isn't there is never made (the open is called off before it would be)
+        var open = indexedDB.open(db);
+        open.onupgradeneeded = function () { open.transaction.abort(); };
+        var conn;
+        try { conn = await done(open); } catch (e) { return null; }
+        try {
+            if (!conn.objectStoreNames.contains(store)) return null;
+            var os = conn.transaction(store).objectStore(store);
+            var both = await Promise.all([done(os.getAllKeys()), done(os.getAll())]);
+            var records = {};
+            for (var r = 0; r < both[0].length; r++) {
+                if (typeof both[0][r] !== 'string') continue;
+                var value = await pack(both[1][r]);
+                if (value !== undefined) records[both[0][r]] = value;
+            }
+            return records;
+        } finally {
+            conn.close();
+        }
+    }
+    var indexed = {};
+    var stores = [['keyval-store', 'keyval'], ['sour-player', 'kv']];
+    for (var s = 0; s < stores.length; s++) {
+        try {
+            var records = await readStore(stores[s][0], stores[s][1]);
+            if (records && Object.keys(records).length) indexed[stores[s][0] + '/' + stores[s][1]] = records;
+        } catch (e) {}
+    }
+    return [JSON.stringify(local), JSON.stringify(indexed)];
+    """#
 
     init(origins: [String], host: UIView?, done: @escaping ([[String: Any]]) -> Void) {
         self.origins = origins
@@ -586,6 +672,16 @@ final class SourStorageReader: NSObject, WKNavigationDelegate {
         next()
     }
 
+    // an address that takes too long is skipped
+    private func skip(after seconds: TimeInterval) {
+        timer?.invalidate()
+        let current = index
+        timer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
+            guard let self = self, self.index == current else { return }
+            self.next()
+        }
+    }
+
     private func next() {
         timer?.invalidate()
         index += 1
@@ -593,22 +689,20 @@ final class SourStorageReader: NSObject, WKNavigationDelegate {
             finish()
             return
         }
-        // an address that takes too long is skipped
-        let current = index
-        timer = Timer.scheduledTimer(withTimeInterval: 6, repeats: false) { [weak self] _ in
-            guard let self = self, self.index == current else { return }
-            self.next()
-        }
+        skip(after: SourStorageReader.openTimeout)
         loading = web.loadHTMLString("<!doctype html><meta charset=\"utf-8\"><title>Sour Player</title>", baseURL: base)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard navigation == loading else { return }
         let current = index
-        webView.evaluateJavaScript(SourStorageReader.script) { [weak self] result, _ in
+        skip(after: SourStorageReader.readTimeout)
+        webView.callAsyncJavaScript(SourStorageReader.script, arguments: [:], in: nil, in: .page) { [weak self] result in
             guard let self = self, self.index == current, !self.finished else { return }
-            if let text = result as? String, !text.isEmpty, text != "{}" {
-                self.pages.append(["origin": self.origins[current], "items": text])
+            if case .success(let value) = result, let parts = value as? [Any], let items = parts.first as? String,
+               !items.isEmpty, items != "{}" {
+                let indexed = parts.count > 1 ? parts[1] as? String ?? "{}" : "{}"
+                self.pages.append(["origin": self.origins[current], "items": items, "indexed": indexed])
             }
             self.next()
         }

@@ -23,12 +23,19 @@ const webPlayer = () => useSettingsStore.getState().playback.type === PlayerType
 export const offlineAvailable = () => isNativeApp() || isWebApp() || isDesktop();
 // phones and the web app: "Download" saves into the app (on the computer it saves a file)
 export const phoneOffline = () => isNativeApp() || isWebApp() || isIosApp();
-// browser storage: the web app, and the iPhone app (it runs from Hermes over http, where the app's own
-// files can't be played)
+// browser storage: the web app, and the iPhone app (before 0.17 it ran from Hermes over http, where the
+// app's own files couldn't be played; since then its page is capacitor://localhost)
 const inBrowserStore = () => isWebApp() || isIosApp() || isDesktop();
 
 const CACHE = 'sour-offline';
-const cacheKey = (id: string) => `/app/__offline/${encodeURIComponent(id)}`;
+// The browser keeps a copy under an http(s) address only (WebKit turns down anything else: "Request url is
+// not HTTP/HTTPS"). A page on http(s) names them after itself, as always; the iPhone app's own page
+// (capacitor://localhost) uses an address nothing ever asks the network for.
+const KEY_BASE =
+    typeof window !== 'undefined' && /^https?:$/.test(window.location.protocol)
+        ? ''
+        : 'https://sour-offline.invalid';
+const cacheKey = (id: string) => `${KEY_BASE}/app/__offline/${encodeURIComponent(id)}`;
 // song id -> a blob: link to its saved copy (made when the app starts, so playing is instant)
 const webUrls = new Map<string, string>();
 
@@ -40,11 +47,33 @@ const FAV = 'fav';
 export const loadWebOffline = async () => {
     if (!inBrowserStore() || !('caches' in window)) return;
     navigator.storage?.persist?.().catch(() => false); // ask the browser not to clear them
-    const cache = await caches.open(CACHE);
+    let cache: Cache;
+    try {
+        cache = await caches.open(CACHE);
+    } catch {
+        return; // can't look: the list stays as it is
+    }
+    const missing: string[] = [];
     for (const id of Object.keys(usePhoneStore.getState().offline)) {
         if (webUrls.has(id)) continue;
-        const hit = await cache.match(cacheKey(id));
-        if (hit) webUrls.set(id, URL.createObjectURL(await hit.blob()));
+        try {
+            const hit = await cache.match(cacheKey(id));
+            if (hit) webUrls.set(id, URL.createObjectURL(await hit.blob()));
+            else missing.push(id);
+        } catch {
+            // that one couldn't be read now: try again at the next start
+        }
+    }
+    // listed as saved but the copy is gone (iOS cleared the storage, or the list came from an older app):
+    // off the list, so syncOffline downloads it again instead of counting it as there
+    if (missing.length) {
+        usePhoneStore.setState((s) => {
+            const offline = { ...s.offline };
+            for (const id of missing) {
+                if (!webUrls.has(id)) delete offline[id];
+            }
+            return { offline };
+        });
     }
 };
 
