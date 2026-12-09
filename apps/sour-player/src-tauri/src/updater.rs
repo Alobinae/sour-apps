@@ -3,9 +3,12 @@
 //! downloads the new version in the background ("hermes-update" events, as the Electron app sent) and
 //! installs it when the page asks.
 //!
-//! Releases only install when they are signed with the key whose public half is plugins.updater.pubkey in
-//! tauri.conf.json. Signing is set up at release time on the owner's computer (bundle.createUpdaterArtifacts
-//! is off until then).
+//! The update file is a release's sour-player.json (Citrus Player: citrus-player.json) in Tauri's latest.json
+//! format: version, pub_date, notes and, per platform ("windows-x86_64", "linux-x86_64"), the installer's
+//! address and signature. Releases only install when they are signed with the key whose public half is
+//! plugins.updater.pubkey in tauri.conf.json. Signing happens at release time on the owner's computer
+//! (tauri.release.conf.json turns bundle.createUpdaterArtifacts on; CI builds without the key), see
+//! docs/release-desktop.md.
 
 use serde::Serialize;
 use std::sync::{

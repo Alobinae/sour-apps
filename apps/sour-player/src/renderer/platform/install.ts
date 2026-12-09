@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrent as linksAtStart, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { createStore, get as idbGet } from 'idb-keyval';
 
 import { bus, startBus } from './bus';
 import { desktopInfo } from './desktop-info';
@@ -114,16 +115,52 @@ const dragAreaCount = () =>
         return own === 'drag' && parent !== 'drag';
     }).length;
 
+// React has drawn the app
+const mounted = () =>
+    Array.from(document.getElementById('root')?.children ?? []).some(
+        (el) => el.tagName !== 'SCRIPT',
+    );
+
+// A good start: the app drawn and still up half a minute later. After the first one with the Electron app's
+// data, the old app can go (src-tauri/src/legacy.rs decides; nothing happens on later starts).
+const startLegacyDone = () => {
+    const wait = window.setInterval(() => {
+        if (mounted()) {
+            window.clearInterval(wait);
+            window.setTimeout(() => void invoke('legacy_done').catch(() => undefined), 30 * 1000);
+        }
+    }, 1000);
+};
+
+// CI's start-up check with an old app's handoff file (.github/workflows/tauri.yml writes these keys): what came
+// over. Null on a start that brought nothing over.
+const legacyCheck = async () => {
+    const marker = await invoke<null | Record<string, unknown>>('legacy_state').catch(() => null);
+    if (!marker) {
+        return null;
+    }
+    const sour = createStore('sour-player', 'kv');
+    const picture = await idbGet<unknown>('ci-picture', sour).catch(() => undefined);
+    const date = await idbGet<unknown>('ci-date', sour).catch(() => undefined);
+    const bytes = await idbGet<unknown>('ci-bytes').catch(() => undefined);
+    return {
+        bytes: bytes instanceof Uint8Array ? Array.from(bytes) : String(bytes),
+        date: date instanceof Date ? date.toISOString() : String(date),
+        localStorage: localStorage.getItem('sour_ci_probe'),
+        marker,
+        picture:
+            picture instanceof File
+                ? { name: picture.name, text: await picture.text(), type: picture.type }
+                : String(picture),
+    };
+};
+
 // CI (SOUR_SMOKE=1): once React has drawn the app, report what the page sees and let the app close
 const startSmokeCheck = () => {
     const errors: string[] = [];
     window.addEventListener('error', (e) => errors.push(String(e.message)));
     window.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
     const started = Date.now();
-    const mounted = () =>
-        Array.from(document.getElementById('root')?.children ?? []).some(
-            (el) => el.tagName !== 'SCRIPT',
-        );
     const report = async () => {
         const api = window.api;
         const barStyle = await api.localSettings.get('window_window_bar_style').catch(() => null);
@@ -147,6 +184,7 @@ const startSmokeCheck = () => {
                 dragAreas: dragAreaCount(),
                 errors: errors.slice(0, 10),
                 isDesktop: isDesktop(),
+                legacy: await legacyCheck().catch((error) => `failed: ${String(error)}`),
                 lyricsSearch,
                 lyricsSources: lyrics,
                 mountMs: Date.now() - started,
@@ -183,5 +221,6 @@ if (isDesktop()) {
         startSmokeCheck();
     } else {
         void startUpdates();
+        startLegacyDone();
     }
 }

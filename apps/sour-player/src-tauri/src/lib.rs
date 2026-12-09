@@ -84,7 +84,12 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             let config_dir = app.path().app_config_dir()?;
-            app.manage(settings::Settings::load(config_dir.join("settings.json")));
+            let settings_file = config_dir.join("settings.json");
+            let fresh = !settings_file.exists();
+            app.manage(settings::Settings::load(settings_file));
+            app.manage(legacy::Legacy::default());
+            // the first start after the Electron app: its data comes over (before the window is made)
+            legacy::prepare(&handle, fresh);
             app.manage(window::WinState::default());
             app.manage(updater::Updates::default());
             app.manage(discord::Discord::default());
@@ -167,6 +172,9 @@ pub fn run() {
             vault::vault_delete,
             vault::nd_login,
             smoke::smoke_ready,
+            legacy::legacy_handoff,
+            legacy::legacy_imported,
+            legacy::legacy_state,
             legacy::legacy_done,
         ])
         .build(tauri::generate_context!())

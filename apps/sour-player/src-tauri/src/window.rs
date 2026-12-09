@@ -13,7 +13,7 @@ use std::{
     time::Duration,
 };
 use tauri::{
-    AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindow,
+    AppHandle, LogicalPosition, LogicalSize, Manager, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
 };
 
@@ -152,12 +152,7 @@ fn init_script(app: &AppHandle, settings: &Settings) -> String {
         "smoke": crate::smoke::enabled(),
         "version": info.version.to_string(),
     });
-    let mut script = format!("window.__SOUR_DESKTOP__ = {payload};");
-    if let Some(legacy) = crate::legacy::import_script(app) {
-        script.push('\n');
-        script.push_str(&legacy);
-    }
-    script
+    format!("window.__SOUR_DESKTOP__ = {payload};")
 }
 
 pub fn create_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
@@ -169,9 +164,16 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .iter()
         .find(|w| w.label == MAIN)
         .cloned();
+    // the first start after the Electron app opens the page that brings its data over (legacy.rs)
+    let start = crate::legacy::start_page(app);
     let mut builder = match config {
-        Some(c) => WebviewWindowBuilder::from_config(app, &c)?,
-        None => WebviewWindowBuilder::new(app, MAIN, WebviewUrl::default())
+        Some(mut c) => {
+            if let Some(url) = start {
+                c.url = url;
+            }
+            WebviewWindowBuilder::from_config(app, &c)?
+        }
+        None => WebviewWindowBuilder::new(app, MAIN, start.unwrap_or_default())
             .min_inner_size(MIN_WIDTH, MIN_HEIGHT)
             .visible(false)
             .disable_drag_drop_handler(),

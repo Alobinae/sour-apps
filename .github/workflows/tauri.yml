@@ -1,12 +1,14 @@
 # Desktop builds of the Tauri app (apps/sour-player/src-tauri): Sour Player and Citrus Player for Windows
 # and Linux, kept as build artifacts (this never makes a release). On Windows the built app is also started
 # once with SOUR_SMOKE=1: it must draw the page and report back (smoke.json, plus a screenshot) or the run fails.
+# Then twice more as the first start after the Electron app (with a good and a damaged handoff file).
 name: Desktop app (Tauri)
 
 on:
     push:
         branches:
             - w1/tauri
+            - w2/tauri
             - sail
             - main
     workflow_dispatch:
@@ -118,6 +120,68 @@ jobs:
                   }
                   if (Test-Path $env:SOUR_SMOKE_OUT) { Get-Content $env:SOUR_SMOKE_OUT } else { Write-Warning 'No smoke.json' }
                   if ($p.ExitCode -ne 0) { throw "The start-up check failed (exit code $($p.ExitCode))" }
+
+            # Moving in from the Electron app (src-tauri/src/legacy.rs): a first start that finds a 0.16.3 handoff
+            # file brings its localStorage and IndexedDB over exactly; a damaged one must not stop the app starting
+            - name: Start-up check with the old app's data (Windows)
+              if: runner.os == 'Windows'
+              shell: pwsh
+              run: |
+                  $out = Join-Path (Resolve-Path '../..') 'smoke'
+                  New-Item -ItemType Directory -Force $out | Out-Null
+                  $exe = (Resolve-Path 'src-tauri/target/release/sour-player.exe').Path
+                  $id = 'com.urmomnumber1.sourplayer'
+                  $handoffDir = Join-Path $env:APPDATA 'sour-apps-handoff'
+                  $handoff = Join-Path $handoffDir 'sour-player.json'
+                  New-Item -ItemType Directory -Force $handoffDir | Out-Null
+                  function Start-First([string]$name, [string]$content) {
+                      # a first start: none of this app's own data yet, only the old app's handoff file
+                      # (the web view's own processes can take a moment to let go of their files)
+                      foreach ($dir in @((Join-Path $env:APPDATA $id), (Join-Path $env:LOCALAPPDATA $id))) {
+                          for ($i = 0; (Test-Path -LiteralPath $dir) -and $i -lt 20; $i++) {
+                              Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+                              if (Test-Path -LiteralPath $dir) { Start-Sleep -Seconds 1 }
+                          }
+                          if (Test-Path -LiteralPath $dir) { throw "${name}: could not clear $dir" }
+                      }
+                      [System.IO.File]::WriteAllText($handoff, $content)
+                      $env:SOUR_SMOKE = '1'
+                      $env:SOUR_SMOKE_OUT = Join-Path $out "$name.json"
+                      $p = Start-Process -FilePath $exe -PassThru
+                      $null = $p.Handle
+                      if (-not $p.WaitForExit(150000)) {
+                          Stop-Process -Id $p.Id -Force
+                          throw "${name}: the app did not close by itself"
+                      }
+                      if (-not (Test-Path $env:SOUR_SMOKE_OUT)) { throw "${name}: no smoke.json" }
+                      Get-Content $env:SOUR_SMOKE_OUT | Write-Host
+                      if ($p.ExitCode -ne 0) { throw "${name}: the start-up check failed (exit code $($p.ExitCode))" }
+                      return (Get-Content $env:SOUR_SMOKE_OUT -Raw | ConvertFrom-Json)
+                  }
+
+                  $old = @{
+                      format = 'sour-handoff'; v = 1; at = '2026-12-01T00:00:00.000Z'; appVersion = '0.16.3'
+                      localStorage = @{ sour_ci_probe = 'came over' }
+                      indexedDB = @{
+                          'sour-player/kv' = @{
+                              'ci-picture' = @{ __sourBlob = 'aGVsbG8='; type = 'text/plain'; name = 'probe.txt' }
+                              'ci-date' = @{ __sourDate = '2026-01-02T03:04:05.000Z' }
+                          }
+                          'keyval-store/keyval' = @{ 'ci-bytes' = @{ __sourBytes = 'AQID' } }
+                      }
+                  } | ConvertTo-Json -Depth 10 -Compress
+                  $r = (Start-First 'smoke-handoff' $old).page.legacy
+                  if ($r.marker.state -ne 'imported') { throw "handoff: state $($r.marker.state), not imported" }
+                  if ($r.localStorage -ne 'came over') { throw "handoff: localStorage came over as '$($r.localStorage)'" }
+                  if ($r.picture.name -ne 'probe.txt' -or $r.picture.text -ne 'hello' -or $r.picture.type -ne 'text/plain') {
+                      throw "handoff: the picture came over as $($r.picture | ConvertTo-Json -Compress)"
+                  }
+                  if ($r.date -ne '2026-01-02T03:04:05.000Z') { throw "handoff: the date came over as '$($r.date)'" }
+                  if (($r.bytes -join ',') -ne '1,2,3') { throw "handoff: the bytes came over as '$($r.bytes)'" }
+
+                  $b = (Start-First 'smoke-bad-handoff' '{"format":"sour-handoff","localStorage":{').page.legacy
+                  if ($b.marker.state -ne 'bad') { throw "damaged handoff: state $($b.marker.state), not bad" }
+                  Remove-Item -LiteralPath $handoff -Force
 
             - name: Keep the start-up check
               if: always() && runner.os == 'Windows'
