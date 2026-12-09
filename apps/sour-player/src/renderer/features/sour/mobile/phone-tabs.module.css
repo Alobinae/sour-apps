@@ -534,3 +534,471 @@
 .header > .primary {
     flex: none;
 }
+
+/* ---------- (0.17) the Sail look: Sail on a phone. The page (or Sail Home around the top of Home) brings the
+   --s-* tokens from home/sail/sail-tokens.module.css: Sail's big title, pills, soft surfaces with a thin line,
+   accent for what's on, covers rounded 24px, 44px targets, room at the bottom for the floating player and the
+   tab bar. ---------- */
+.sail.page {
+    padding: 4px 16px var(--phone-bottom-space, 140px);
+    color: var(--s-fg);
+}
+
+.sail .header {
+    gap: 12px;
+    min-height: 60px;
+    padding: 10px 0 8px;
+}
+
+.sail .header h1 {
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+}
+
+.sail .icon-button {
+    width: 44px;
+    height: 44px;
+    color: var(--s-fg);
+    background: var(--s-surface-2);
+}
+
+.sail .search-bar {
+    gap: 10px;
+    height: 48px;
+    padding: 0 18px;
+    font-size: 15px;
+    color: var(--s-muted);
+    background: var(--s-surface-2);
+    border: 1px solid var(--s-line);
+    border-radius: 999px;
+}
+
+.sail .search-bar svg {
+    color: var(--s-fg);
+}
+
+.sail .chips {
+    gap: 8px;
+    padding: 12px 16px 4px;
+    margin: 0 -16px;
+}
+
+.sail.home-top .chips {
+    padding-top: 0;
+}
+
+.sail .chip {
+    gap: 6px;
+    height: 40px;
+    padding: 0 16px;
+    font-size: 14px;
+    color: var(--s-fg);
+    background: var(--s-surface-2);
+}
+
+.sail .chip svg {
+    color: var(--s-accent);
+}
+
+.sail .segments {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    margin: 12px 0 18px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: 999px;
+}
+
+.sail .segment,
+.sail .segment-on {
+    flex: 1 1 0;
+    height: 40px;
+    padding: 0;
+    font-size: 14px;
+    color: var(--s-muted);
+    border-radius: 999px;
+    transition:
+        background-color 180ms var(--s-ease),
+        color 180ms var(--s-ease);
+}
+
+.sail .segment-on {
+    color: var(--s-on-accent);
+    background: var(--s-accent);
+}
+
+.sail .more,
+.sail .note {
+    color: var(--s-muted);
+}
+
+.sail .section {
+    margin-top: 28px;
+}
+
+.sail .section h2,
+.sail .library-section h2 {
+    margin-bottom: 12px;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.sail .card-list,
+.sail .storage {
+    gap: 12px;
+    padding: 16px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.sail .storage small {
+    color: var(--s-muted);
+}
+
+.sail .storage-bar {
+    height: 10px;
+    background: var(--s-surface-2);
+}
+
+.sail .storage-bar span {
+    background: var(--s-accent);
+}
+
+.sail .actions {
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.sail .primary,
+.sail .secondary,
+.sail .danger {
+    min-height: 48px;
+    padding: 0 20px;
+    font-size: 15px;
+}
+
+.sail .primary {
+    color: var(--s-on-accent);
+    background: var(--s-accent);
+}
+
+.sail .secondary {
+    color: var(--s-fg);
+    background: var(--s-surface-2);
+}
+
+.sail .danger {
+    background: color-mix(in srgb, #f87171 14%, transparent);
+}
+
+.sail .header > .secondary {
+    min-height: 44px;
+}
+
+.sail .limit select {
+    height: 40px;
+    padding: 0 12px;
+    color: var(--s-fg);
+    background: var(--s-surface-2);
+    border-radius: 999px;
+}
+
+.sail .album-grid {
+    gap: 18px 14px;
+}
+
+.sail .album-image {
+    border-radius: var(--s-r-l);
+}
+
+.sail .album-remove {
+    width: 44px;
+    height: 44px;
+    color: var(--s-muted);
+    background: transparent;
+}
+
+.sail .album-card .album-remove {
+    top: 8px;
+    right: 8px;
+    width: 40px;
+    height: 40px;
+    color: #fff;
+    background: rgb(0 0 0 / 50%);
+}
+
+.sail .list {
+    gap: 2px;
+}
+
+.sail .song-row {
+    gap: 12px;
+    min-height: 60px;
+    padding: 6px 8px;
+    border-radius: var(--s-r-m);
+}
+
+.sail .song-row:active,
+.sail .album-play:active {
+    background: var(--s-surface);
+    opacity: 1;
+}
+
+.sail .row-image {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+}
+
+.sail .row-text small,
+.sail .card-text small {
+    color: var(--s-muted);
+}
+
+/* Friends: Group Play */
+.sail .group-card,
+.sail .group-card-on {
+    padding: 14px 16px;
+    margin: 4px 0 18px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.sail .group-card-on {
+    background: color-mix(in srgb, var(--s-accent) 14%, transparent);
+    border-color: color-mix(in srgb, var(--s-accent) 40%, transparent);
+    box-shadow: none;
+}
+
+.sail .group-icon {
+    width: 44px;
+    height: 44px;
+    color: var(--s-accent);
+    background: color-mix(in srgb, var(--s-accent) 16%, transparent);
+    border-radius: 14px;
+}
+
+/* the top of Home: the search, the Library as tiles, then pills */
+.sail.home-top {
+    gap: 16px;
+}
+
+.sail .tiles {
+    gap: 8px;
+}
+
+.sail .tile {
+    gap: 8px;
+    min-height: 78px;
+    padding: 14px 4px 12px;
+    font-size: 12.5px;
+    color: var(--s-fg);
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-m);
+}
+
+.sail .tile svg {
+    color: var(--s-accent);
+}
+
+.sail .tile:active {
+    background: var(--s-surface-2);
+}
+
+/* the Library's covers and rows */
+.sail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(40vw, 168px), 1fr));
+    gap: 22px 14px;
+}
+
+.sail-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+.sail-art {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+}
+
+.sail-cover {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+    cursor: pointer;
+    background: var(--s-surface-2);
+    border: 0;
+    border-radius: var(--s-r-l);
+    box-shadow: 0 10px 26px -12px rgb(0 0 0 / 55%);
+}
+
+.sail-art-round,
+.sail-art-round .sail-cover {
+    border-radius: 50%;
+}
+
+.sail-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.sail-play {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    color: var(--s-on-accent);
+    cursor: pointer;
+    background: var(--s-accent);
+    border: 0;
+    border-radius: 50%;
+    box-shadow: 0 8px 20px -6px rgb(0 0 0 / 55%);
+}
+
+.sail-art-round .sail-play {
+    right: 4%;
+    bottom: 4%;
+}
+
+.sail-card-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: 0;
+}
+
+.sail-center {
+    align-items: center;
+    text-align: center;
+}
+
+.sail-card-title {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.sail-card-sub {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12.5px;
+    line-height: 18px;
+    color: var(--s-muted);
+    white-space: nowrap;
+}
+
+.sail-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.sail-row {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+    min-width: 0;
+    user-select: none;
+    border-radius: var(--s-r-m);
+    -webkit-touch-callout: none;
+}
+
+.sail-row:active {
+    background: var(--s-surface);
+}
+
+.sail-row-main {
+    display: flex;
+    flex: 1 1 auto;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+    min-height: 64px;
+    padding: 8px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: var(--s-r-m);
+}
+
+.sail-row-main:active {
+    transform: none;
+}
+
+.sail-row-image {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    overflow: hidden;
+    background: var(--s-surface-2);
+    border-radius: 12px;
+}
+
+.sail-row-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.sail-row-more {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: var(--s-muted);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 50%;
+}
+
+.sail-row-more:active {
+    background: var(--s-surface-2);
+}
+
+.sail-cover:focus-visible,
+.sail-play:focus-visible,
+.sail-row-main:focus-visible,
+.sail-row-more:focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: 2px;
+}

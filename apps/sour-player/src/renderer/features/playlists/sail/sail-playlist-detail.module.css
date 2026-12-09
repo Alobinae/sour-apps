@@ -167,3 +167,69 @@
     font-size: 13px;
     color: var(--s-muted);
 }
+
+/* ---- phones: the page's edges closer in, the bar in rows a thumb can use (the search on its own, then songs
+   or albums and the list's buttons in a row that scrolls sideways), room at the bottom for the floating player
+   and the tab bar ---- */
+:global(html.sour-phone) .head {
+    gap: 12px;
+    padding: 10px 16px 0;
+}
+
+:global(html.sour-phone) .list {
+    padding: 8px 6px var(--phone-bottom-space, 140px);
+}
+
+:global(html.sour-phone) .list:has(+ .rules) {
+    padding-bottom: 8px;
+}
+
+:global(html.sour-phone) .rules {
+    padding: 0 10px var(--phone-bottom-space, 140px);
+}
+
+:global(html.sour-phone) .toolbar {
+    gap: 6px;
+    border-radius: 24px;
+}
+
+:global(html.sour-phone) .toolbar > :first-child {
+    flex: 1 1 100%;
+    max-width: none;
+}
+
+:global(html.sour-phone) .tabs {
+    flex: none;
+}
+
+:global(html.sour-phone) .tab {
+    height: 38px;
+    padding: 0 16px;
+    font-size: 14px;
+}
+
+:global(html.sour-phone) .tools {
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    gap: 4px;
+    min-width: 0;
+    overflow: auto hidden;
+    scrollbar-width: none;
+}
+
+:global(html.sour-phone) .tools::-webkit-scrollbar {
+    display: none;
+}
+
+:global(html.sour-phone) .tools > * {
+    flex: none;
+}
+
+:global(html.sour-phone) .editing {
+    justify-content: flex-start;
+    padding-left: 6px;
+}
+
+:global(html.sour-phone) .editing-note {
+    flex: 1 1 100%;
+}

@@ -455,8 +455,64 @@
     }
 }
 
+/* ---- phones: nothing waits for a hover. The play button always shows (a finger's size), the marks and the
+   words on the cover stay, the cover doesn't lift; a press dips it a little instead ---- */
+.touch {
+    -webkit-touch-callout: none;
+}
+
+.touch .art,
+.touch:hover .art {
+    transform: none;
+}
+
+.touch .art:active {
+    transform: scale(0.97);
+}
+
+.touch .art:hover .marks,
+.touch .art:hover .overlay {
+    opacity: 1;
+}
+
+.touch .controls {
+    animation: none;
+}
+
+.touch .play {
+    animation: none;
+}
+
+.touch .play:hover {
+    background: var(--c-accent);
+    transform: none;
+}
+
+.touch .play:active,
+.touch .play[data-pressing='true'] {
+    transform: scale(0.92);
+}
+
+/* the small size's words sit at the bottom of the cover: the button goes to the top corner instead */
+.touch.compact .play {
+    top: 10px;
+    bottom: auto;
+}
+
+@container (width < 150px) {
+    .touch .play {
+        width: 40px;
+        height: 40px;
+    }
+
+    .touch.compact .play {
+        top: 8px;
+    }
+}
+
 /* ---- reduced motion or simple mode: fades only, nothing moves ---- */
 :global(html.sour-calm) .card:hover .art,
+:global(html.sour-calm) .touch .art:active,
 :global(html.sour-calm) .play:hover,
 :global(html.sour-calm) .play:active {
     transform: none;

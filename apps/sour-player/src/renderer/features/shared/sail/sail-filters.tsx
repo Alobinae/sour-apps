@@ -1,3 +1,6 @@
+import type { ContextType } from 'react';
+
+import { closeAllModals, openModal } from '@mantine/modals';
 import clsx from 'clsx';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
@@ -5,11 +8,12 @@ import { createPortal } from 'react-dom';
 
 import styles from './sail-list.module.css';
 
-import { useListContext } from '/@/renderer/context/list-context';
+import { ListContext, useListContext } from '/@/renderer/context/list-context';
 import { useAlbumListFilters } from '/@/renderer/features/albums/hooks/use-album-list-filters';
 import tokens from '/@/renderer/features/home/sail/sail-tokens.module.css';
 import { isFilterValueSet, ListFilters } from '/@/renderer/features/shared/components/list-filters';
 import { SaveAsCollectionButton } from '/@/renderer/features/shared/components/save-as-collection-button';
+import { useIsSailPhone } from '/@/renderer/features/shared/sail/use-sail-desktop';
 import { FILTER_KEYS } from '/@/renderer/features/shared/utils';
 import { useSongListFilters } from '/@/renderer/features/songs/hooks/use-song-list-filters';
 import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
@@ -22,6 +26,7 @@ import { ItemListKey } from '/@/shared/types/types';
  * (0.17) Filters in the Sail look: a "Filters" pill in the page's row of pills opens the same filter controls
  * the old Filters column had (artists, genres, years, favourites...) in a drawer on the right, with Reset and
  * "Save as collection". The drawer doesn't block the page: change a filter and the list follows at once.
+ * Phones get them in a sheet from the bottom instead (a dialog: Back closes it).
  */
 
 type FilterItem = LibraryItem.ALBUM | LibraryItem.SONG;
@@ -57,6 +62,8 @@ const useFiltersOn = (itemType: FilterItem) => {
 export const SailFilters = ({ itemType }: { itemType: FilterItem }) => {
     const [open, setOpen] = useState(false);
     const on = useFiltersOn(itemType);
+    const phone = useIsSailPhone();
+    const context = useListContext();
     // the queue opens in the same spot: opening it closes the filters, and opening the filters closes it
     const queueOpen = useSidebarRightExpanded();
     const { setSideBar } = useAppStoreActions();
@@ -66,10 +73,14 @@ export const SailFilters = ({ itemType }: { itemType: FilterItem }) => {
     return (
         <>
             <button
-                aria-expanded={open}
+                aria-expanded={phone ? undefined : open}
                 aria-pressed={on}
-                className={clsx(styles.tool, { [styles.toolOn]: on || open })}
+                className={clsx(styles.tool, styles.filters, { [styles.toolOn]: on || open })}
                 onClick={() => {
+                    if (phone) {
+                        openFiltersSheet(itemType, context);
+                        return;
+                    }
                     if (!open && queueOpen) setSideBar({ rightExpanded: false });
                     setOpen(!open);
                 }}
@@ -79,7 +90,9 @@ export const SailFilters = ({ itemType }: { itemType: FilterItem }) => {
                 <Icon icon="filter" size="sm" />
                 {on ? 'Filters on' : 'Filters'}
             </button>
-            <FiltersDrawer itemType={itemType} onClose={() => setOpen(false)} open={open} />
+            {!phone && (
+                <FiltersDrawer itemType={itemType} onClose={() => setOpen(false)} open={open} />
+            )}
         </>
     );
 };
@@ -171,5 +184,50 @@ const FiltersBody = ({ itemType, onClose }: { itemType: FilterItem; onClose: () 
                 <SaveAsCollectionButton fullWidth itemType={itemType} />
             </div>
         </>
+    );
+};
+
+// ---------- phones: the same filters in a sheet from the bottom ----------
+
+// (a dialog is drawn outside the page, so it gets the page's list with it: which list the filters change)
+const openFiltersSheet = (itemType: FilterItem, context: ContextType<typeof ListContext>) =>
+    openModal({
+        children: (
+            <ListContext.Provider value={context}>
+                <FiltersSheet itemType={itemType} />
+            </ListContext.Provider>
+        ),
+        title: 'Filters',
+    });
+
+const FiltersSheet = ({ itemType }: { itemType: FilterItem }) => {
+    const { pageKey } = useListContext();
+    const albums = useAlbumListFilters(pageKey as ItemListKey);
+    const songs = useSongListFilters(pageKey as ItemListKey);
+    const reset = itemType === LibraryItem.ALBUM ? albums.clear : songs.clear;
+    return (
+        <div className={clsx(tokens.tokens, styles.sheet)}>
+            <p className={styles.sheetSub}>
+                {itemType === LibraryItem.ALBUM
+                    ? 'Show only the albums you want. The list changes as you pick.'
+                    : 'Show only the songs you want. The list changes as you pick.'}
+            </p>
+            <ListFilters itemType={itemType} />
+            <div className={styles.sheetFoot}>
+                <SaveAsCollectionButton fullWidth itemType={itemType} />
+                <div className={styles.sheetButtons}>
+                    <button className={styles.tool} onClick={reset} type="button">
+                        Reset
+                    </button>
+                    <button
+                        className={clsx(tokens.pill, tokens.primary)}
+                        onClick={() => closeAllModals()}
+                        type="button"
+                    >
+                        Done
+                    </button>
+                </div>
+            </div>
+        </div>
     );
 };

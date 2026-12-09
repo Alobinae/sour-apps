@@ -546,3 +546,116 @@
     color: var(--s-fg);
     background: var(--s-surface-2);
 }
+
+/* ---- phones: a big cover in the middle, Play and Shuffle sharing the first row of buttons (the other buttons
+   round, under them), 44px targets; the slim top keeps its buttons in one row that scrolls sideways ---- */
+:global(html.sour-phone) .top {
+    --cover: min(58vw, 236px);
+
+    gap: 14px;
+}
+
+:global(html.sour-phone) .top-medium {
+    --cover: min(44vw, 176px);
+}
+
+:global(html.sour-phone) .info {
+    gap: 8px;
+}
+
+:global(html.sour-phone) .title-xl {
+    font-size: 34px;
+}
+
+:global(html.sour-phone) .title-l {
+    font-size: 28px;
+}
+
+:global(html.sour-phone) .title-m {
+    font-size: 23px;
+}
+
+:global(html.sour-phone) .top-medium .title-xl {
+    font-size: 30px;
+}
+
+:global(html.sour-phone) .top-medium .title-l {
+    font-size: 25px;
+}
+
+:global(html.sour-phone) .top-medium .title-m {
+    font-size: 21px;
+}
+
+:global(html.sour-phone) .byline {
+    font-size: 15px;
+}
+
+:global(html.sour-phone) .meta {
+    justify-content: center;
+    font-size: 13px;
+}
+
+:global(html.sour-phone) .actions {
+    gap: 8px;
+    width: 100%;
+}
+
+:global(html.sour-phone) .action {
+    height: 44px;
+}
+
+:global(html.sour-phone) .round {
+    width: 44px;
+}
+
+:global(html.sour-phone) .top:not(.compact) .actions > .action:not(.round) {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    height: 48px;
+}
+
+:global(html.sour-phone) .rating {
+    height: 44px;
+}
+
+/* no hover on a phone: the cover's own buttons (a playlist's picture) stay */
+:global(html.sour-phone) .cover-overlay {
+    pointer-events: auto;
+    opacity: 1;
+}
+
+:global(html.sour-phone) .compact {
+    --cover: 56px;
+
+    gap: 12px;
+}
+
+:global(html.sour-phone) .compact .title {
+    font-size: 19px;
+}
+
+:global(html.sour-phone) .compact .actions {
+    flex-wrap: nowrap;
+    padding: 2px 16px;
+    margin: -2px -16px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+}
+
+:global(html.sour-phone) .compact .actions::-webkit-scrollbar {
+    display: none;
+}
+
+:global(html.sour-phone) .find {
+    height: 44px;
+}
+
+:global(html.sour-phone) .find input {
+    font-size: 16px;
+}
+
+:global(html.sour-phone) .find-clear {
+    width: 36px;
+    height: 36px;
+}

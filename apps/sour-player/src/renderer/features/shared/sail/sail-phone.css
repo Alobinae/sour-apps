@@ -1,0 +1,103 @@
+/* stylelint-disable selector-class-pattern, no-descending-specificity */
+
+/*
+ * (0.17) Sail on phones: the song rows of the shared list (ItemTableList's phone rows: the cover, the title over
+ * the artist and a "…" button) inside a Sail page. The computer look is src/shared/styles/sail/tables.css; this
+ * is its phone side: rounded strips with no lines or stripes, the song playing now in an accent tint, a rounded
+ * cover and a round "…". Only under html.sour-sail.sour-phone, and only in the page (main): the older looks
+ * and the phone's own panels keep theirs.
+ */
+
+html.sour-sail.sour-phone main .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row {
+    background-color: transparent;
+    background-clip: padding-box;
+    border-top: 3px solid transparent;
+    border-bottom: 3px solid transparent;
+    box-shadow: none;
+    transition: background-color 140ms var(--sail-ease, ease);
+}
+
+html.sour-sail.sour-phone main .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row[data-row-start] {
+    padding-left: 8px;
+    border-top-left-radius: var(--sail-r-m, 16px);
+    border-bottom-left-radius: var(--sail-r-m, 16px);
+}
+
+html.sour-sail.sour-phone main .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row[data-row-end] {
+    padding-right: 4px;
+    border-top-right-radius: var(--sail-r-m, 16px);
+    border-bottom-right-radius: var(--sail-r-m, 16px);
+}
+
+/* a tap leaves the row "hovered" on a touch screen: no grey strip for that */
+html.sour-sail.sour-phone main .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row[data-row-hovered='true'] {
+    background-color: transparent;
+    box-shadow: none;
+}
+
+html.sour-sail.sour-phone main .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row:active {
+    background-color: var(--sail-surface, color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent));
+}
+
+html.sour-sail.sour-phone main .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row.fs-item-table-list-column-module-row-selected {
+    background-color: color-mix(in srgb, var(--theme-colors-foreground) 12%, transparent);
+    box-shadow: none;
+}
+
+html.sour-sail.sour-phone main .fs-item-table-list-column-module-container.fs-item-table-list-column-module-data-row[data-row-playing] {
+    background-color: color-mix(
+        in srgb,
+        var(--sail-accent, var(--theme-colors-primary-filled, var(--theme-colors-primary))) 14%,
+        transparent
+    );
+}
+
+html.sour-sail.sour-phone main .fs-item-table-list-column-module-data-row[data-row-playing]
+    :is(.fs-title-combined-column-module-title, .fs-title-artist-column-module-title, .fs-title-column-module-name-container) {
+    color: var(--sail-accent, var(--theme-colors-primary-filled, var(--theme-colors-primary)));
+}
+
+/* no lines between rows, no zebra stripes */
+html.sour-sail.sour-phone main .fs-item-table-list-column-module-container:is(
+        .fs-item-table-list-column-module-with-horizontal-border,
+        .fs-item-table-list-column-module-with-vertical-border
+    ) {
+    border-right-color: transparent;
+}
+
+html.sour-sail.sour-phone main .fs-item-table-list-column-module-container:is(
+        .fs-item-table-list-column-module-alternate-row-even,
+        .fs-item-table-list-column-module-alternate-row-odd
+    ) {
+    background-color: transparent;
+}
+
+/* the cover: rounded, like every Sail cover */
+html.sour-sail.sour-phone main .fs-item-table-list-column-module-data-row
+    :is(.fs-title-combined-column-module-image-container, .fs-image-column-module-image-container) {
+    overflow: hidden;
+    border-radius: 12px;
+}
+
+html.sour-sail.sour-phone main .fs-item-table-list-column-module-data-row
+    :is(.fs-title-combined-column-module-image-container, .fs-image-column-module-image-container)
+    :is(.fs-image-module-image-container, .fs-image-module-image) {
+    border-radius: 12px;
+}
+
+/* the words: the title strong, the artist under it quiet */
+html.sour-sail.sour-phone main .fs-item-table-list-column-module-data-row
+    :is(.fs-title-combined-column-module-title, .fs-title-artist-column-module-title, .fs-title-column-module-name-container) {
+    letter-spacing: -0.01em;
+}
+
+html.sour-sail.sour-phone main .fs-item-table-list-column-module-data-row
+    :is(.fs-title-combined-column-module-text-container, .fs-title-artist-column-module-text-container) {
+    gap: 2px;
+}
+
+/* the "…" button: round, quiet, a finger's size */
+html.sour-sail.sour-phone main .fs-item-table-list-column-module-data-row .hover-only {
+    color: var(--sail-muted, var(--theme-colors-foreground-muted));
+    border-radius: 50%;
+}

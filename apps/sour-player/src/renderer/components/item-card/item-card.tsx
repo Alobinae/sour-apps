@@ -21,7 +21,10 @@ import {
 } from '/@/renderer/components/item-list/helpers/item-list-state';
 import { ItemControls } from '/@/renderer/components/item-list/types';
 import { JoinedArtists } from '/@/renderer/features/albums/components/joined-artists';
-import { useIsSailDesktop } from '/@/renderer/features/shared/sail/use-sail-desktop';
+import {
+    useIsSailDesktop,
+    useIsSailPhone,
+} from '/@/renderer/features/shared/sail/use-sail-desktop';
 import { useDragDrop } from '/@/renderer/hooks/use-drag-drop';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useShowFavorites, useShowRatings } from '/@/renderer/store';
@@ -96,8 +99,11 @@ export const ItemCard = ({
 }: ItemCardProps) => {
     const showRatings = useShowRatings();
     const showFavorites = useShowFavorites();
-    // (0.17) Sail on computers: the Sail cover card (sail-item-card.tsx)
-    const sail = useIsSailDesktop();
+    // (0.17) Sail: the Sail cover card (sail-item-card.tsx); on phones its touch version (the play button always
+    // shows, a long-press opens the menu)
+    const sailDesktop = useIsSailDesktop();
+    const touch = useIsSailPhone();
+    const sail = sailDesktop || touch;
     const imageUrl = getImageUrl(data);
     const rows = providedRows || [];
 
@@ -121,6 +127,7 @@ export const ItemCard = ({
                     sail={sail}
                     showFavorite={showFavorites}
                     showRating={showRatings}
+                    touch={touch}
                     withControls={withControls}
                 />
             );
@@ -143,6 +150,7 @@ export const ItemCard = ({
                     sail={sail}
                     showFavorite={showFavorites}
                     showRating={showRatings}
+                    touch={touch}
                     withControls={withControls}
                 />
             );
@@ -165,6 +173,7 @@ export const ItemCard = ({
                     sail={sail}
                     showFavorite={showFavorites}
                     showRating={showRatings}
+                    touch={touch}
                     withControls={withControls}
                 />
             );
@@ -183,6 +192,8 @@ export interface ItemCardDerivativeProps extends Omit<ItemCardProps, 'type'> {
     sail?: boolean;
     showFavorite: boolean;
     showRating: boolean;
+    // the Sail card on a phone
+    touch?: boolean;
 }
 
 type ItemCardData = NonNullable<ItemCardProps['data']>;
@@ -499,6 +510,7 @@ const CompactItemCard = ({
     sail,
     showFavorite,
     showRating,
+    touch,
     withControls,
 }: ItemCardDerivativeProps) => {
     const itemRowId =
@@ -656,7 +668,10 @@ const CompactItemCard = ({
                     isSelected={isSelected}
                     itemType={itemType}
                     linkTo={
-                        enableNavigation && navigationPath && (imageAsLink ?? !internalState)
+                        // (on a phone a tap on the cover always opens it: there's no ctrl/shift picking)
+                        enableNavigation &&
+                        navigationPath &&
+                        (touch || (imageAsLink ?? !internalState))
                             ? navigationPath
                             : null
                     }
@@ -666,6 +681,7 @@ const CompactItemCard = ({
                     rows={rows}
                     showFavorite={showFavorite}
                     showRating={showRating}
+                    touch={touch}
                     withControls={withControls}
                 />
             );
@@ -755,6 +771,7 @@ const DefaultItemCard = ({
     sail,
     showFavorite,
     showRating,
+    touch,
     withControls,
 }: ItemCardDerivativeProps) => {
     const itemRowId =
@@ -844,7 +861,10 @@ const DefaultItemCard = ({
                     isSelected={isSelected}
                     itemType={itemType}
                     linkTo={
-                        enableNavigation && navigationPath && (imageAsLink ?? !internalState)
+                        // (on a phone a tap on the cover always opens it: there's no ctrl/shift picking)
+                        enableNavigation &&
+                        navigationPath &&
+                        (touch || (imageAsLink ?? !internalState))
                             ? navigationPath
                             : null
                     }
@@ -854,6 +874,7 @@ const DefaultItemCard = ({
                     rows={rows}
                     showFavorite={showFavorite}
                     showRating={showRating}
+                    touch={touch}
                     withControls={withControls}
                 />
             );
@@ -957,6 +978,7 @@ const PosterItemCard = ({
     sail,
     showFavorite,
     showRating,
+    touch,
     withControls,
 }: ItemCardDerivativeProps) => {
     const itemRowId =
@@ -1113,7 +1135,10 @@ const PosterItemCard = ({
                     isSelected={isSelected}
                     itemType={itemType}
                     linkTo={
-                        enableNavigation && navigationPath && (imageAsLink ?? !internalState)
+                        // (on a phone a tap on the cover always opens it: there's no ctrl/shift picking)
+                        enableNavigation &&
+                        navigationPath &&
+                        (touch || (imageAsLink ?? !internalState))
                             ? navigationPath
                             : null
                     }
@@ -1123,6 +1148,7 @@ const PosterItemCard = ({
                     rows={rows}
                     showFavorite={showFavorite}
                     showRating={showRating}
+                    touch={touch}
                     withControls={withControls}
                 />
             );

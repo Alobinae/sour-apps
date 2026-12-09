@@ -30,6 +30,7 @@ import {
     SailGlow,
 } from '/@/renderer/features/shared/sail-detail/sail-detail';
 import detail from '/@/renderer/features/shared/sail-detail/sail-detail.module.css';
+import { useIsSailPhone } from '/@/renderer/features/shared/sail/use-sail-desktop';
 import { getPlaylistLeafName } from '/@/renderer/features/sidebar/components/playlist-folder-tree';
 import { applyPlaylistCrossfade } from '/@/renderer/features/sour/components/look';
 import {
@@ -115,6 +116,9 @@ const SailPlaylistTop = ({
     const foldersEnabled = useSidebarPlaylistFolders();
     const folderSeparator = useSidebarPlaylistFolderSeparator();
     const { userId, ...permissions } = usePermissions();
+    // phones: Play and Shuffle with their words, the other buttons round (they'd fill three rows otherwise)
+    const phone = useIsSailPhone();
+    const small = compact || phone;
 
     const songs = (listData ?? []) as Song[];
     const name = playlist?.name
@@ -176,7 +180,7 @@ const SailPlaylistTop = ({
                         onClick={() => play(Play.SHUFFLE)}
                     />
                     <SailAddMenu
-                        compact={compact}
+                        compact={small}
                         onAddToPlaylist={() =>
                             openAddToPlaylist(LibraryItem.PLAYLIST, [playlistId])
                         }
@@ -184,7 +188,7 @@ const SailPlaylistTop = ({
                     />
                     {playlist && canEdit && (
                         <SailAction
-                            compact={compact}
+                            compact={small}
                             icon="edit"
                             label="Edit details"
                             onClick={() => openUpdatePlaylistModal({ playlist })}
@@ -192,14 +196,14 @@ const SailPlaylistTop = ({
                     )}
                     {mode !== 'edit' && (
                         <SailAction
-                            compact={compact}
+                            compact={small}
                             icon={isSmartPlaylist ? 'queryBuilder' : 'dragVertical'}
                             label={isSmartPlaylist ? 'Edit rules' : 'Reorder songs'}
                             onClick={() => setMode?.('edit')}
                         />
                     )}
                     <SailAction
-                        compact={compact}
+                        compact={small}
                         icon="palette"
                         label="Theme"
                         onClick={() => openPlaylistTheme(playlistId)}

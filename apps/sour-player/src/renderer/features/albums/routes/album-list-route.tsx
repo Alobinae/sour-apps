@@ -6,6 +6,7 @@ import { ListContext } from '/@/renderer/context/list-context';
 import { AlbumListContent } from '/@/renderer/features/albums/components/album-list-content';
 import { AlbumListHeader } from '/@/renderer/features/albums/components/album-list-header';
 import { SailAlbumListHeader } from '/@/renderer/features/albums/sail/sail-album-list-header';
+import { useIsSail } from '/@/renderer/features/home/sail/use-sail';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { ListWithSidebarContainer } from '/@/renderer/features/shared/components/list-with-sidebar-container';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
@@ -14,7 +15,6 @@ import {
     SailListTitle,
     useListDisplay,
 } from '/@/renderer/features/shared/sail/sail-list';
-import { useIsSailDesktop } from '/@/renderer/features/shared/sail/use-sail-desktop';
 import { isModern } from '/@/renderer/features/sour/skins/look-kind';
 import { useUi } from '/@/renderer/features/sour/store/sour.store';
 import { usePageSidebar } from '/@/renderer/store/app.store';
@@ -70,9 +70,9 @@ const AlbumListRoute = () => {
         window.location.hash.includes('tab=tools') ? 'tools' : 'albums',
     );
     const showTools = canTools && tools === 'tools';
-    // (0.17) Sail on computers: a Sail title and row of pills; the filters open in a drawer instead of the
+    // (0.17) Sail (computers and phones): a Sail title and row of pills; the filters open in a drawer instead of the
     // column on the left (which stays closed here)
-    const sail = useIsSailDesktop();
+    const sail = useIsSail();
     const display = useListDisplay(ItemListKey.ALBUM);
 
     const customFilters: Partial<AlbumListQuery> = useMemo(() => {

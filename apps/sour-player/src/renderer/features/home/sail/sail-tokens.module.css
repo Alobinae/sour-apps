@@ -133,3 +133,33 @@
     font-size: 13px;
     color: var(--s-muted);
 }
+
+/* ---- phones (html.sour-phone: the Android app, a narrow window, the iPhone app): buttons a finger can hit,
+   and room at the bottom of a page for the floating player and the tab bar (from the phone shell) ---- */
+:global(html.sour-phone) .page {
+    padding-bottom: var(--phone-bottom-space, 140px);
+}
+
+:global(html.sour-phone) .pill {
+    height: 40px;
+    padding: 0 16px;
+    font-size: 14px;
+}
+
+:global(html.sour-phone) .primary {
+    height: 44px;
+    padding: 0 22px;
+}
+
+:global(html.sour-phone) .icon-button {
+    width: 44px;
+    height: 44px;
+}
+
+:global(html.sour-phone) .section-head {
+    margin-bottom: 12px;
+}
+
+:global(html.sour-phone) .section-title {
+    font-size: 20px;
+}

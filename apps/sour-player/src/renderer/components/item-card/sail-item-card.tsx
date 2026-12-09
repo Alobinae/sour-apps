@@ -40,8 +40,9 @@ import { stringToColor } from '/@/shared/utils/string-to-color';
 /*
  * (0.17) The Sail cover card (docs/sail.md): the cover first (round for artists), the title (14px, 600) and
  * the muted lines under it. Hovering lifts it 4px and shows a round accent play button in the cover's
- * bottom-right corner, with the heart and "more" in the top-right one. ItemCard draws this in the Sail look on
- * computers; it keeps ItemCard's own clicks, selection, drag and drop and context menu (they come in as props).
+ * bottom-right corner, with the heart and "more" in the top-right one. ItemCard draws this in the Sail look; it
+ * keeps ItemCard's own clicks, selection, drag and drop and context menu (they come in as props). On phones
+ * (touch) nothing waits for a hover: the play button always shows and a long-press opens the menu.
  */
 
 type CardData = Album | AlbumArtist | Artist | Genre | Playlist | Song;
@@ -86,6 +87,8 @@ interface SailItemCardProps {
     rows: DataRow[];
     showFavorite: boolean;
     showRating: boolean;
+    // a phone: the play button always shows (there's no hover), a long-press opens the menu
+    touch?: boolean;
     withControls?: boolean;
 }
 
@@ -108,6 +111,7 @@ export const SailItemCard = ({
     rows,
     showFavorite,
     showRating,
+    touch,
     withControls,
 }: SailItemCardProps) => {
     const [hovered, setHovered] = useState(false);
@@ -127,6 +131,7 @@ export const SailItemCard = ({
                 [styles.compact]: compact,
                 [styles.dragging]: isDragging,
                 [styles.selected]: isSelected,
+                [styles.touch]: touch,
             })}
             ref={dragRef}
         >
@@ -175,7 +180,15 @@ export const SailItemCard = ({
                         <CardLines data={data} rows={lines} />
                     </div>
                 )}
-                {withControls && hovered && (
+                {withControls && touch && controls?.onPlay && (
+                    <SailTouchPlay
+                        controls={controls}
+                        internalState={internalState}
+                        item={data}
+                        itemType={itemType}
+                    />
+                )}
+                {withControls && hovered && !touch && (
                     <SailCardControls
                         controls={controls}
                         enableExpansion={enableExpansion}
@@ -410,6 +423,39 @@ const SailCardControls = ({
                 </button>
             )}
             {controls?.onPlay && <PlayControl onClick={playNow} onLongPress={playShuffle} />}
+        </div>
+    );
+};
+
+// phones: just the play button, always there (a long-press on it shuffles, so it doesn't open the menu too)
+const SailTouchPlay = ({
+    controls,
+    internalState,
+    item,
+    itemType,
+}: {
+    controls?: ItemControls;
+    internalState?: ItemListStateActions;
+    item: CardData;
+    itemType: LibraryItem;
+}) => {
+    const playNow = useMemo(
+        () => createPlayHandler(controls, item, internalState, itemType, Play.NOW),
+        [controls, item, internalState, itemType],
+    );
+    const playShuffle = useMemo(
+        () => createPlayHandler(controls, item, internalState, itemType, Play.SHUFFLE),
+        [controls, item, internalState, itemType],
+    );
+    return (
+        <div
+            className={styles.controls}
+            onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+            }}
+        >
+            <PlayControl onClick={playNow} onLongPress={playShuffle} />
         </div>
     );
 };

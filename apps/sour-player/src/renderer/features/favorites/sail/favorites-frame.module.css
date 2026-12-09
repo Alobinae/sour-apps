@@ -344,3 +344,65 @@
 :global(html.sour-calm) .hero:hover .stack-cover[data-slot='2'] {
     transform: translate(-28%, -48%) rotate(8deg) scale(0.84);
 }
+
+/* ---- phones: a smaller title (it fits 320px), the three tabs sharing the width, the search the whole width,
+   44px targets ---- */
+:global(html.sour-phone) .hero {
+    gap: 18px;
+    min-height: 0;
+    padding: 24px 18px;
+}
+
+:global(html.sour-phone) .title {
+    font-size: clamp(34px, 11vw, 44px);
+}
+
+:global(html.sour-phone) .stats {
+    font-size: 14px;
+}
+
+:global(html.sour-phone) .actions {
+    justify-content: center;
+    width: 100%;
+}
+
+:global(html.sour-phone) .toolbar {
+    gap: 10px;
+    margin-top: -8px;
+}
+
+:global(html.sour-phone) .tabs {
+    flex: 1 1 100%;
+}
+
+:global(html.sour-phone) .tab {
+    flex: 1 1 0;
+    height: 40px;
+    padding: 0 10px;
+    font-size: 14px;
+}
+
+:global(html.sour-phone) .tools {
+    flex: 1 1 100%;
+    gap: 8px;
+}
+
+:global(html.sour-phone) .filter {
+    flex: 1 1 160px;
+    width: auto;
+    min-width: 0;
+    height: 44px;
+}
+
+:global(html.sour-phone) .filter input {
+    font-size: 16px;
+}
+
+:global(html.sour-phone) .clear {
+    width: 32px;
+    height: 32px;
+}
+
+:global(html.sour-phone) .bed {
+    padding: 14px 10px;
+}

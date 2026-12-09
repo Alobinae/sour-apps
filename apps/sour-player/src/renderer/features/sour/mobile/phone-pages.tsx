@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import clsx from 'clsx';
 import { nanoid } from 'nanoid/non-secure';
 import { ReactNode, useState } from 'react';
 import { createSearchParams, generatePath, useNavigate } from 'react-router';
@@ -10,7 +11,9 @@ import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { openRequestWindow } from '/@/renderer/features/hermes-request/components/request-button';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
+import tokens from '/@/renderer/features/home/sail/sail-tokens.module.css';
 import { playlistsQueries } from '/@/renderer/features/playlists/api/playlists-api';
+import { useIsSailPhone } from '/@/renderer/features/shared/sail/use-sail-desktop';
 import { FindSong } from '/@/renderer/features/sour/components/extras10';
 import { openFeedback } from '/@/renderer/features/sour/components/feedback';
 import { MoodTiles } from '/@/renderer/features/sour/components/home-plus';
@@ -46,7 +49,7 @@ import {
 } from '/@/shared/types/domain-types';
 
 // The phone tabs that aren't a normal page: Library (everything you have), Search (find, browse,
-// request) and You (your profile, inbox, shop, settings...).
+// request) and You (your profile, inbox, shop, settings...). (0.17) In the Sail look they wear Sail.
 
 type IconName = Parameters<typeof Icon>[0]['icon'];
 
@@ -58,15 +61,18 @@ const PhonePage = ({
     children: ReactNode;
     right?: ReactNode;
     title: string;
-}) => (
-    <div className={styles.page}>
-        <header className={styles.header}>
-            <h1>{title}</h1>
-            {right}
-        </header>
-        {children}
-    </div>
-);
+}) => {
+    const sail = useIsSailPhone();
+    return (
+        <div className={clsx(styles.page, sail && [tokens.tokens, styles.sail])}>
+            <header className={styles.header}>
+                <h1>{title}</h1>
+                {right}
+            </header>
+            {children}
+        </div>
+    );
+};
 
 const Row = ({
     badge,

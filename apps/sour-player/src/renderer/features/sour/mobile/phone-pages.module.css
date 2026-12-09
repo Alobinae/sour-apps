@@ -316,3 +316,158 @@
     color: var(--theme-colors-foreground-muted);
     text-align: center;
 }
+
+/* ---------- (0.17) the Sail look: Sail on a phone. The page brings the --s-* tokens (home/sail/
+   sail-tokens.module.css): Sail's big title, groups of rows on a soft surface with a thin line, accent icon
+   chips, pills, 44px targets, room at the bottom for the floating player and the tab bar. ---------- */
+.sail.page {
+    gap: 20px;
+    padding: 4px 16px var(--phone-bottom-space, 140px);
+    color: var(--s-fg);
+}
+
+.sail .header {
+    min-height: 60px;
+}
+
+.sail .header h1 {
+    font-size: 30px;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+}
+
+.sail .list {
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.sail .row {
+    position: relative;
+    min-height: 60px;
+    padding: 8px 14px 8px 12px;
+    color: var(--s-fg);
+    border-bottom: 0;
+}
+
+/* a quiet line between two rows, starting after the icon */
+.sail .row + .row::before {
+    position: absolute;
+    top: 0;
+    right: 14px;
+    left: 62px;
+    height: 1px;
+    content: '';
+    background: var(--s-line);
+}
+
+.sail .row:active {
+    background: var(--s-surface);
+}
+
+.sail .row > svg:last-child {
+    color: var(--s-muted);
+}
+
+.sail .row-icon {
+    width: 36px;
+    height: 36px;
+    color: var(--s-accent);
+    background: color-mix(in srgb, var(--s-accent) 16%, transparent);
+    border-radius: 12px;
+}
+
+.sail .row-label small {
+    color: var(--s-muted);
+}
+
+/* how many messages wait: the accent, like everything that's on in Sail */
+.sail .badge {
+    color: var(--s-on-accent);
+    background: var(--s-accent);
+}
+
+.sail .section h2 {
+    font-size: 20px;
+    letter-spacing: -0.02em;
+}
+
+.sail .link {
+    min-height: 40px;
+    padding: 0 4px;
+    color: var(--s-accent);
+}
+
+.sail .search-box {
+    height: 52px;
+    padding: 0 18px;
+    color: var(--s-muted);
+    background: var(--s-surface-2);
+    border: 1px solid var(--s-line);
+    border-radius: 999px;
+    transition: border-color 160ms var(--s-ease);
+}
+
+.sail .search-box:focus-within {
+    color: var(--s-fg);
+    border-color: var(--s-accent);
+}
+
+.sail .search-box input {
+    font-weight: 500;
+    color: var(--s-fg);
+}
+
+.sail .search-box input::placeholder {
+    color: var(--s-muted);
+}
+
+.sail .chip {
+    min-height: 40px;
+    padding: 0 16px;
+    color: var(--s-fg);
+    background: var(--s-surface-2);
+}
+
+.sail .card {
+    padding: 16px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.sail .wide {
+    min-height: 52px;
+    color: var(--s-on-accent);
+    background: var(--s-accent);
+}
+
+/* your profile: a card of its own, the accent soft behind it */
+.sail .profile {
+    gap: 16px;
+    padding: 16px;
+    color: var(--s-fg);
+    background:
+        radial-gradient(
+            120% 140% at 0% 0%,
+            color-mix(in srgb, var(--s-accent) 22%, transparent),
+            transparent 70%
+        ),
+        var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.sail .profile-text strong {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.sail .profile-text small {
+    color: var(--s-muted);
+}
+
+.sail .footer {
+    color: var(--s-muted);
+}

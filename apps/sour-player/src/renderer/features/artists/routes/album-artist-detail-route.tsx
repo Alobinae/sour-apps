@@ -144,7 +144,7 @@ const AlbumArtistDetailRoute = () => {
 };
 
 const AlbumArtistDetailRouteWithBoundary = () => {
-    // 0.17: the Sail look has its own artist page on computers (phones and the older looks keep this one)
+    // 0.17: the Sail look has its own artist page, on computers and phones (the older looks keep this one)
     const sail = useSailArtist();
     return (
         <PageErrorBoundary>{sail ? <SailArtist /> : <AlbumArtistDetailRoute />}</PageErrorBoundary>
