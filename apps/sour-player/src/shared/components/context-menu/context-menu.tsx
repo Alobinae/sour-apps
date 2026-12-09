@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react';
+import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 
 import * as RadixContextMenu from '@radix-ui/react-context-menu';
 import clsx from 'clsx';
@@ -232,6 +232,11 @@ function SubmenuContent(props: SubmenuContentProps) {
         setOpen(true);
     };
 
+    // the keyboard: the left arrow closes it (Radix then puts the focus back on its item)
+    const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+        if (event.key === 'ArrowLeft') setOpen(false);
+    };
+
     const handleMouseLeave = () => {
         if (isCloseDisabled) {
             const timeout = setTimeout(() => {
@@ -249,6 +254,7 @@ function SubmenuContent(props: SubmenuContentProps) {
                 <RadixContextMenu.Portal forceMount>
                     <RadixContextMenu.SubContent
                         className={styles.content}
+                        onKeyDown={handleKeyDown}
                         onMouseEnter={handleMouseEnter}
                         onMouseLeave={handleMouseLeave}
                     >
@@ -279,14 +285,25 @@ if (typeof document !== 'undefined') {
         },
         { capture: true, passive: true },
     );
+    // a real mouse moving again (a touchscreen laptop): hover works again (a tap's pretend mouse sends no
+    // pointer events, so it can't do this)
+    document.addEventListener(
+        'pointermove',
+        (event) => {
+            if (event.pointerType === 'mouse') lastPointer = 'mouse';
+        },
+        { capture: true, passive: true },
+    );
 }
 
 function SubmenuTarget(props: SubmenuTargetProps) {
     const { children } = props;
-    const { cancelCloseTimeout, disabled, setCloseTimeout, setOpen } = useContext(
+    const { cancelCloseTimeout, disabled, open, setCloseTimeout, setOpen } = useContext(
         SubmenuContext,
     ) as SubmenuContext;
     const openTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    // open or not when the finger came down (the pretend mouse leaving the submenu may close it before the tap)
+    const openAtPress = useRef(false);
 
     useEffect(() => {
         return () => {
@@ -315,7 +332,14 @@ function SubmenuTarget(props: SubmenuTargetProps) {
     const handleClick = () => {
         if (disabled || lastPointer === 'mouse') return;
         cancelCloseTimeout();
-        setOpen((open) => !open);
+        setOpen(!openAtPress.current);
+    };
+
+    // the keyboard: the right arrow, Enter or Space opens it (Radix then moves the focus into it)
+    const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+        if (disabled || ![' ', 'ArrowRight', 'Enter'].includes(event.key)) return;
+        cancelCloseTimeout();
+        setOpen(true);
     };
 
     const handleMouseLeave = () => {
@@ -335,8 +359,12 @@ function SubmenuTarget(props: SubmenuTargetProps) {
             className={clsx({ [styles.disabled]: disabled })}
             disabled={disabled}
             onClick={handleClick}
+            onKeyDown={handleKeyDown}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            onPointerDown={() => {
+                openAtPress.current = open;
+            }}
         >
             {children}
         </RadixContextMenu.SubTrigger>

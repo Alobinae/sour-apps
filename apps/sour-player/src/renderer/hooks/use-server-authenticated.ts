@@ -206,8 +206,10 @@ export const useServerAuthenticated = () => {
             retrying.current = false;
             if (!alive) return;
             const server = getServerById(serverId);
-            if (found && server) authenticateServer(server).catch(console.error);
-            else setRetries((n) => n + 1);
+            if (found && server) {
+                setRetries(0); // a later outage starts again with short waits
+                authenticateServer(server).catch(console.error);
+            } else setRetries((n) => n + 1);
         };
         const timer = window.setTimeout(tryAgain, Math.min(30000, 5000 + retries * 5000));
         const onVisible = () => {
