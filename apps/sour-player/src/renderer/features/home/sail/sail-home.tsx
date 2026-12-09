@@ -8,6 +8,7 @@ import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/nati
 import { YourMostPlayed } from '/@/renderer/features/hermes-plays/components/your-most-played';
 import { ContinueCard } from '/@/renderer/features/home/sail/continue-card';
 import { HomeLeaderboard, useLeaderboard } from '/@/renderer/features/home/sail/home-leaderboard';
+import { HomePlaylists } from '/@/renderer/features/home/sail/home-playlists';
 import { NewlyAdded } from '/@/renderer/features/home/sail/newly-added';
 import { AlbumShelf, PlaylistShelf } from '/@/renderer/features/home/sail/sail-shelves';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
@@ -34,7 +35,7 @@ const NOT_IN_LIST = new Set<string>([
 ]);
 
 // (0.17) Home in the Sail look: Newly added first (with Continue where you left off under it) and this week's
-// leaderboard on the right, then the rest of your Home sections in the order you set in Settings. The older
+// leaderboard on the right with every playlist under it, then the rest of your Home sections in the order you set in Settings. The older
 // looks keep the old Home (home-route.tsx).
 export const SailHome = () => {
     const { t } = useTranslation();
@@ -43,6 +44,9 @@ export const SailHome = () => {
     const items = useHomeItems().filter((item) => !item.disabled);
     const boardOn = !simple && items.some((item) => item.id === HomeItem.LEADERBOARD);
     const board = !!useLeaderboard().data?.length && boardOn;
+    // (0.17) the playlists sit under the leaderboard on computers (phones keep them as a shelf further down)
+    const sidePlaylists = !phone && items.some((item) => item.id === HomeItem.PLAYLISTS);
+    const side = board || sidePlaylists;
 
     return (
         <AnimatedPage>
@@ -50,7 +54,7 @@ export const SailHome = () => {
             <NativeScrollArea>
                 <div className={clsx(tokens.tokens, tokens.page)}>
                     {phone && <PhoneHomeTop />}
-                    <div className={clsx(styles.top, !board && styles.topSingle)}>
+                    <div className={clsx(styles.top, !side && styles.topSingle)}>
                         <div className={styles.topLeft}>
                             <SourSafe name="home: newly added">
                                 <NewlyAdded />
@@ -59,10 +63,21 @@ export const SailHome = () => {
                                 <ContinueCard />
                             </SourSafe>
                         </div>
-                        {board && (
-                            <SourSafe name="home: leaderboard">
-                                <HomeLeaderboard />
-                            </SourSafe>
+                        {side && (
+                            <div className={styles.side}>
+                                <div className={styles.sideInner}>
+                                    {board && (
+                                        <SourSafe name="home: leaderboard">
+                                            <HomeLeaderboard />
+                                        </SourSafe>
+                                    )}
+                                    {sidePlaylists && (
+                                        <SourSafe name="home: playlists">
+                                            <HomePlaylists />
+                                        </SourSafe>
+                                    )}
+                                </div>
+                            </div>
                         )}
                     </div>
                     {items.map((item) => {
@@ -75,6 +90,8 @@ export const SailHome = () => {
                             case HomeItem.MOST_PLAYED:
                                 return <YourMostPlayed key={item.id} />;
                             case HomeItem.PLAYLISTS:
+                                // under the leaderboard instead (computers)
+                                if (sidePlaylists) return null;
                                 return (
                                     <PlaylistShelf key={item.id} title={t('page.home.playlists')} />
                                 );

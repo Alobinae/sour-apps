@@ -33,9 +33,32 @@
     min-width: 0;
 }
 
+/* the right column: as tall as the left one, never taller (the playlist list scrolls inside it) */
+.side {
+    position: relative;
+    align-self: stretch;
+    min-width: 0;
+}
+
+.side-inner {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
 @media (width < 1000px) {
     .top {
         grid-template-columns: minmax(0, 1fr);
+    }
+
+    .side-inner {
+        position: static;
+    }
+
+    .lists {
+        max-height: 420px;
     }
 }
 
@@ -373,7 +396,145 @@
     color: var(--s-muted);
 }
 
-/* ---- shelves further down (Explore, Recently played, Playlists) ---- */
+/* ---- every playlist, under the leaderboard ---- */
+.lists {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    padding: 18px 10px 10px 16px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.lists .board-head {
+    padding-right: 6px;
+}
+
+.lists-count {
+    padding: 1px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--s-muted);
+    letter-spacing: 0;
+    background: var(--s-surface-2);
+    border-radius: 999px;
+}
+
+.lists-note {
+    padding: 4px;
+    font-size: 13px;
+    color: var(--s-muted);
+}
+
+.lists-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 0;
+    padding: 0 6px 0 0;
+    margin: 0;
+    overflow-y: auto;
+    list-style: none;
+    scrollbar-width: thin;
+}
+
+.list-row {
+    display: flex;
+    flex-shrink: 0;
+    gap: 6px;
+    align-items: center;
+    padding-right: 6px;
+    border-radius: var(--s-r-s);
+    transition: background-color 180ms var(--s-ease);
+}
+
+.list-row:hover,
+.list-row:focus-within {
+    background: var(--s-surface);
+}
+
+.list-link {
+    display: flex;
+    flex: 1;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+    padding: 6px;
+    color: inherit;
+    text-decoration: none;
+    border-radius: var(--s-r-s);
+}
+
+.list-link:focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: -2px;
+}
+
+.list-cover {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    background: var(--s-surface-2);
+    border-radius: 8px;
+}
+
+.list-cover-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.list-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.list-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.list-sub {
+    font-size: 12px;
+    color: var(--s-muted);
+}
+
+.list-play {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: var(--s-on-accent);
+    cursor: pointer;
+    background: var(--s-accent);
+    border: 0;
+    border-radius: 50%;
+    opacity: 0;
+    transform: scale(0.85);
+    transition:
+        opacity 160ms var(--s-ease),
+        transform 160ms var(--s-ease);
+}
+
+.list-row:hover .list-play,
+.list-play:focus-visible {
+    opacity: 1;
+    transform: none;
+}
+
+/* ---- shelves further down (Explore, Recently played) ---- */
 .shelf {
     display: grid;
     grid-auto-columns: 180px;
