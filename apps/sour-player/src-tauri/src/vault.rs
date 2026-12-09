@@ -26,6 +26,17 @@ fn read(key: &str) -> Result<Option<String>, String> {
     }
 }
 
+/// Keeps a value only where the vault has none yet (true when it was written). For the old app's saved
+/// passwords (old_passwords.rs); blocking.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn put_new(key: &str, value: &str) -> Result<bool, String> {
+    if read(key)?.is_some() {
+        return Ok(false);
+    }
+    entry(key)?.set_password(value).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
 #[tauri::command]
 pub async fn vault_available() -> bool {
     blocking(|| match entry("sour-vault-check") {

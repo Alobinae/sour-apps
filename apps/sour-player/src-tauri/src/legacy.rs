@@ -11,7 +11,8 @@
 //! already has is never overwritten. Then it reports through legacy_imported and goes on to the app, which
 //! starts signed in and set up as before. On the same start, before the window is made, the old settings file
 //! (config.json: the window's place, theme, tray options...) and custom.css come over. That also happens only
-//! while this app has no settings of its own yet.
+//! while this app has no settings of its own yet. Once the page's data is in, the old app's saved server
+//! passwords move into the vault on Windows (old_passwords.rs).
 //!
 //! legacy.json in app_data_dir remembers how it went, so all this happens once. A file that can't be read, or
 //! an import page that never reports back, is given up on and the app starts as usual. Without a handoff file
@@ -148,12 +149,22 @@ fn write_marker(app: &AppHandle, marker: &Marker) {
     }
 }
 
-fn finish(app: &AppHandle, state: &str, report: Option<Value>) {
+/// one change to legacy.json at a time (the import page, the watchdog and the old app's removal can overlap)
+static MARKER_LOCK: Mutex<()> = Mutex::new(());
+
+fn update_marker(app: &AppHandle, change: impl FnOnce(&mut Marker)) {
+    let _one_at_a_time = lock(&MARKER_LOCK);
     let mut marker = read_marker(app).unwrap_or_default();
-    marker.state = state.into();
-    marker.at = Some(now());
-    marker.report = report;
+    change(&mut marker);
     write_marker(app, &marker);
+}
+
+fn finish(app: &AppHandle, state: &str, report: Option<Value>) {
+    update_marker(app, |marker| {
+        marker.state = state.into();
+        marker.at = Some(now());
+        marker.report = report;
+    });
 }
 
 fn handoff_path(app: &AppHandle) -> Option<PathBuf> {
@@ -194,15 +205,14 @@ pub fn prepare(app: &AppHandle, fresh: bool) {
         finish(app, "gave-up", None);
         return;
     }
-    write_marker(
-        app,
-        &Marker {
+    update_marker(app, |marker| {
+        *marker = Marker {
             state: "started".into(),
             tries: tries + 1,
             at: Some(now()),
             ..Marker::default()
-        },
-    );
+        }
+    });
     if fresh {
         import_settings(app);
     }
@@ -289,14 +299,17 @@ pub async fn legacy_handoff(app: AppHandle) -> Result<tauri::ipc::Response, Stri
 }
 
 /// What the import page did: { state: imported | kept | bad | failed, and how many keys and records }.
-/// The page goes on to the app by itself afterwards.
+/// With the page's data in, the old app's saved passwords come over too (Windows, old_passwords.rs). The page
+/// goes on to the app once this has answered.
 #[tauri::command]
-pub fn legacy_imported(app: AppHandle, report: Value) {
-    let legacy = app.state::<Legacy>();
-    if lock(&legacy.pending).take().is_none() {
-        return;
+pub async fn legacy_imported(app: AppHandle, report: Value) {
+    {
+        let legacy = app.state::<Legacy>();
+        if lock(&legacy.pending).take().is_none() {
+            return;
+        }
+        legacy.reported.store(true, Ordering::SeqCst);
     }
-    legacy.reported.store(true, Ordering::SeqCst);
     let state = report
         .get("state")
         .and_then(Value::as_str)
@@ -315,6 +328,20 @@ pub fn legacy_imported(app: AppHandle, report: Value) {
                     kept.insert(key.clone(), Value::String(s.chars().take(200).collect()));
                 }
                 _ => {}
+            }
+        }
+    }
+    #[cfg(windows)]
+    {
+        if state == "imported" {
+            if let Some(old) = old_data_dir(&app) {
+                let (moved, saved) = tauri::async_runtime::spawn_blocking(move || {
+                    crate::old_passwords::import(&old)
+                })
+                .await
+                .unwrap_or((0, 0));
+                kept.insert("passwords".into(), moved.into());
+                kept.insert("savedPasswords".into(), saved.into());
             }
         }
     }
@@ -338,7 +365,7 @@ pub fn legacy_done(app: AppHandle) {
     if crate::smoke::enabled() {
         return;
     }
-    let Some(mut marker) = read_marker(&app) else {
+    let Some(marker) = read_marker(&app) else {
         return;
     };
     if marker.state != "imported" || marker.done {
@@ -347,15 +374,11 @@ pub fn legacy_done(app: AppHandle) {
     if app.state::<Legacy>().cleaning.swap(true, Ordering::SeqCst) {
         return;
     }
-    marker.done = true;
-    write_marker(&app, &marker);
+    update_marker(&app, |marker| marker.done = true);
     std::thread::spawn(move || {
         let outcome = cleanup(&app);
         log::info!("The old app: {outcome}");
-        if let Some(mut marker) = read_marker(&app) {
-            marker.cleanup = Some(outcome);
-            write_marker(&app, &marker);
-        }
+        update_marker(&app, |marker| marker.cleanup = Some(outcome));
     });
 }
 

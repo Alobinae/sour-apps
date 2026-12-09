@@ -159,9 +159,50 @@ jobs:
                       return (Get-Content $env:SOUR_SMOKE_OUT -Raw | ConvertFrom-Json)
                   }
 
+                  # a saved server password the way Electron 0.16 kept it: safeStorage (Chromium's OSCrypt) in the old
+                  # app's config.json, "v10" + nonce + AES-256-GCM, its key in the old Local State protected by DPAPI
+                  Add-Type -TypeDefinition @'
+                  using System;
+                  using System.Runtime.InteropServices;
+                  public static class SourDpapi {
+                      [StructLayout(LayoutKind.Sequential)] struct Blob { public int Size; public IntPtr Data; }
+                      [DllImport("crypt32.dll", SetLastError = true)]
+                      static extern bool CryptProtectData(ref Blob input, string description, IntPtr entropy, IntPtr reserved, IntPtr prompt, int flags, out Blob output);
+                      [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr memory);
+                      public static byte[] Protect(byte[] data) {
+                          var input = new Blob { Size = data.Length, Data = Marshal.AllocHGlobal(data.Length) };
+                          Marshal.Copy(data, 0, input.Data, data.Length);
+                          try {
+                              Blob output;
+                              if (!CryptProtectData(ref input, null, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 1, out output)) throw new InvalidOperationException("CryptProtectData failed: " + Marshal.GetLastWin32Error());
+                              var result = new byte[output.Size];
+                              Marshal.Copy(output.Data, result, 0, output.Size);
+                              LocalFree(output.Data);
+                              return result;
+                          } finally { Marshal.FreeHGlobal(input.Data); }
+                      }
+                  }
+                  '@
+                  $oldDir = Join-Path $env:APPDATA 'Sour Player'
+                  New-Item -ItemType Directory -Force $oldDir | Out-Null
+                  $key = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
+                  $wrapped = [byte[]]([System.Text.Encoding]::ASCII.GetBytes('DPAPI') + [SourDpapi]::Protect($key))
+                  $state = @{ os_crypt = @{ encrypted_key = [Convert]::ToBase64String($wrapped) } } | ConvertTo-Json -Compress
+                  [System.IO.File]::WriteAllText((Join-Path $oldDir 'Local State'), $state)
+                  $ciPassword = 'ci-' + [guid]::NewGuid().ToString('N')
+                  $plain = [System.Text.Encoding]::UTF8.GetBytes($ciPassword)
+                  $nonce = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(12)
+                  $sealed = [byte[]]::new($plain.Length)
+                  $tag = [byte[]]::new(16)
+                  $gcm = [System.Security.Cryptography.AesGcm]::new($key, 16)
+                  $gcm.Encrypt($nonce, $plain, $sealed, $tag, [byte[]]::new(0))
+                  $blob = [byte[]]([System.Text.Encoding]::ASCII.GetBytes('v10') + $nonce + $sealed + $tag)
+                  $config = @{ server = @{ 'ci-server' = [Convert]::ToHexString($blob).ToLowerInvariant() } } | ConvertTo-Json -Compress
+                  [System.IO.File]::WriteAllText((Join-Path $oldDir 'config.json'), $config)
+
                   $old = @{
                       format = 'sour-handoff'; v = 1; at = '2026-12-01T00:00:00.000Z'; appVersion = '0.16.3'
-                      localStorage = @{ sour_ci_probe = 'came over' }
+                      localStorage = @{ sour_ci_probe = 'came over'; sour_ci_password = $ciPassword }
                       indexedDB = @{
                           'sour-player/kv' = @{
                               'ci-picture' = @{ __sourBlob = 'aGVsbG8='; type = 'text/plain'; name = 'probe.txt' }
@@ -178,6 +219,9 @@ jobs:
                   }
                   if ($r.date -ne '2026-01-02T03:04:05.000Z') { throw "handoff: the date came over as '$($r.date)'" }
                   if (($r.bytes -join ',') -ne '1,2,3') { throw "handoff: the bytes came over as '$($r.bytes)'" }
+                  if ($r.password -ne $true -or $r.marker.report.passwords -ne 1) {
+                      throw "handoff: the saved password did not come over ($($r.password), $($r.marker.report.passwords) moved)"
+                  }
 
                   $b = (Start-First 'smoke-bad-handoff' '{"format":"sour-handoff","localStorage":{').page.legacy
                   if ($b.marker.state -ne 'bad') { throw "damaged handoff: state $($b.marker.state), not bad" }

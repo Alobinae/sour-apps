@@ -143,11 +143,15 @@ const legacyCheck = async () => {
     const picture = await idbGet<unknown>('ci-picture', sour).catch(() => undefined);
     const date = await idbGet<unknown>('ci-date', sour).catch(() => undefined);
     const bytes = await idbGet<unknown>('ci-bytes').catch(() => undefined);
+    // the old app's saved password, now in the vault: only whether it is the one CI saved, never the password
+    const expected = localStorage.getItem('sour_ci_password');
+    const saved = await sourVault.get('pw:ci-server').catch(() => null);
     return {
         bytes: bytes instanceof Uint8Array ? Array.from(bytes) : String(bytes),
         date: date instanceof Date ? date.toISOString() : String(date),
         localStorage: localStorage.getItem('sour_ci_probe'),
         marker,
+        password: expected === null ? null : saved === expected,
         picture:
             picture instanceof File
                 ? { name: picture.name, text: await picture.text(), type: picture.type }

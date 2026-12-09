@@ -7,6 +7,8 @@ mod discord;
 mod files;
 mod icon;
 mod legacy;
+#[cfg(windows)]
+mod old_passwords;
 mod power;
 mod settings;
 mod smoke;
