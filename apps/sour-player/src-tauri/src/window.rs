@@ -111,14 +111,16 @@ fn on_a_screen(window: &WebviewWindow, b: Bounds) -> bool {
 
 fn browser_args(settings: &Settings) -> String {
     // Tauri's own defaults are replaced by this list, so they come first
-    let mut disabled = vec!["msWebOOUI", "msPdfOOUI", "msSmartScreenProtection"];
-    let media_session = settings.bool("mediaSession")
-        && settings.string("playbackType").as_deref().unwrap_or("web") == "web";
-    if !media_session {
-        // the app's own media keys (global shortcuts) instead of the web page's
-        disabled.push("HardwareMediaKeyHandling");
-        disabled.push("MediaSessionService");
-    }
+    // The web view's own media session is off: the app shows itself in Windows' media controls (media.rs,
+    // whichever player plays) and the media keys reach it through those, or through its global shortcuts.
+    // With both on, the app would show up twice.
+    let disabled = [
+        "msWebOOUI",
+        "msPdfOOUI",
+        "msSmartScreenProtection",
+        "HardwareMediaKeyHandling",
+        "MediaSessionService",
+    ];
     let mut args = format!(
         "--disable-features={} --autoplay-policy=no-user-gesture-required \
          --disable-background-timer-throttling --disable-renderer-backgrounding \

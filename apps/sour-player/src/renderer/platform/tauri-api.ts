@@ -1,3 +1,4 @@
+import type { QueueSong } from '/@/shared/types/domain-types';
 import type { SetActivity } from '@xhayper/discord-rpc';
 
 import { invoke } from '@tauri-apps/api/core';
@@ -71,7 +72,10 @@ const send = (channel: string, ...args: any[]) => {
             void setQuickRequest(!!args[0]);
             return;
         case 'sour-thumbar':
-            // TODO(tauri): Windows taskbar thumbnail buttons (ITaskbarList3) - not in the first version
+            // Windows: previous, play / pause and next under the taskbar thumbnail (src-tauri/src/thumbar.rs)
+            if (info.platform === 'windows') {
+                fire('thumbar_set', { playing: !!args[0] });
+            }
             return;
         case 'sour-update-ring':
             void setUpdateRing(String(args[0]));
@@ -294,7 +298,7 @@ const mpvPlayerListener: Api['mpvPlayerListener'] = {
     rendererAutoNext: onData('renderer-player-auto-next'),
     rendererCurrentTime: onData('renderer-player-current-time'),
     rendererError: onData('renderer-player-error'),
-    rendererMpvReconnect: onData('renderer-player-mpv-reconnect'),
+    rendererMpvReconnect: onData('renderer-mpv-reconnect'),
     rendererNext: onData('renderer-player-next'),
     rendererNextAlbum: onData('renderer-player-next-album'),
     rendererPause: onData('renderer-player-pause'),
@@ -315,51 +319,416 @@ const mpvPlayerListener: Api['mpvPlayerListener'] = {
     rendererVolumeUp: onData('renderer-player-volume-up'),
 };
 
-// TODO(tauri): the mpv engine. The page only plays through the browser engine in the desktop app for
-// now (install.ts moves a saved "mpv" choice back to it).
-const mpvPlayer: Api['mpvPlayer'] = {
-    autoNext: noop,
-    cleanup: nothing,
-    currentTime: noop,
-    getAudioDevices: async () => [],
-    getCurrentTime: async () => 0,
-    getMetadata: nothing,
-    getStreamMetadata: nothing,
-    initialize: nothing,
-    isRunning: async () => false,
-    mute: noop,
-    next: noop,
-    pause: noop,
-    play: noop,
-    previous: noop,
-    quit: noop,
-    restart: nothing,
-    seek: noop,
-    seekTo: noop,
-    setProperties: noop,
-    setQueue: noop,
-    setQueueNext: noop,
-    stop: noop,
-    updateMetadata: noop,
-    volume: noop,
+// The mpv engine (src-tauri/src/mpv.rs): mpv runs beside the app, driven over its control pipe. Calls go one at
+// a time, in order, as they did through Electron's ipc. Without mpv the page says so and plays through the
+// browser engine instead.
+type MpvStartData = {
+    binaryPath?: string;
+    extraParameters?: string[];
+    properties?: Record<string, any>;
+};
+type MpvStarted = { error?: null | string; missing: boolean; ok: boolean; path?: null | string };
+
+let mpvTurn: Promise<unknown> = Promise.resolve();
+const mpvInTurn = <T>(job: () => Promise<T>): Promise<T> => {
+    const run = mpvTurn.then(job);
+    mpvTurn = run.catch(noop);
+    return run;
+};
+const mpvCommand = (...args: unknown[]) => invoke<unknown>('mpv_command', { args });
+// mpv not running (yet, or any more) is not news: the engine starts it again when it needs it
+const mpvQuietly = (what: string) => (error: unknown) =>
+    console.debug(`[desktop] mpv ${what}`, error);
+const mpvSend = (...args: unknown[]) => {
+    mpvInTurn(() => mpvCommand(...args)).catch(mpvQuietly(String(args[0])));
+};
+const mpvToast = async (kind: 'error' | 'success' | 'warn', message: string) => {
+    const { toast } = await import('/@/shared/components/toast/toast');
+    toast[kind]({ id: 'sour-mpv', message });
 };
 
-// TODO(tauri): system media controls (Windows SMTC / MPRIS / macOS Now Playing) through the Rust side
+// no mpv: play through the browser engine (the setting, so it stays so after a restart)
+const mpvToBrowserEngine = async () => {
+    const [{ useSettingsStore }, { PlayerType }] = await Promise.all([
+        import('/@/renderer/store/settings.store'),
+        import('/@/shared/types/types'),
+    ]);
+    useSettingsStore.getState().actions.setSettings({ playback: { type: PlayerType.WEB } });
+    await setSetting('playbackType', PlayerType.WEB);
+};
+
+const mpvStart = (data: MpvStartData | undefined, restart: boolean) =>
+    mpvInTurn(async () => {
+        let started: MpvStarted;
+        try {
+            started = await invoke<MpvStarted>('mpv_start', {
+                binaryPath: data?.binaryPath || null,
+                extraParameters: data?.extraParameters ?? [],
+                properties: data?.properties ?? {},
+            });
+        } catch (error) {
+            started = { error: String(error), missing: false, ok: false };
+        }
+        bus.emit('renderer-player-fallback', !started.ok);
+        if (started.ok) {
+            if (restart) {
+                void mpvToast('success', 'mpv restarted.');
+            }
+            return;
+        }
+        if (started.missing) {
+            const where = started.path
+                ? `Sour Player couldn't find mpv at ${started.path}`
+                : "mpv isn't installed";
+            void mpvToast(
+                'warn',
+                `${where}, so it's playing with its built-in player. Install mpv, then pick MPV again in Settings > Playback.`,
+            );
+            await mpvToBrowserEngine().catch(mpvQuietly('fallback'));
+            return;
+        }
+        void mpvToast('error', `mpv didn't start: ${started.error ?? 'no reason given'}`);
+    });
+
+// node-mpv's play(): after the queue ran out mpv is idle, so it starts again from the top
+const mpvPlayNow = async () => {
+    const idle = await mpvCommand('get_property', 'idle-active').catch(() => false);
+    if (idle === true) {
+        const count = await mpvCommand('get_property', 'playlist-count').catch(() => 0);
+        if (typeof count === 'number' && count > 0) {
+            await mpvCommand('set_property', 'playlist-pos', 0);
+        }
+    }
+    await mpvCommand('set_property', 'pause', false);
+};
+
+const mpvLoad = async (url: string, mode: 'append' | 'replace') => {
+    try {
+        await mpvCommand('loadfile', url, mode);
+    } catch (error) {
+        void mpvToast('error', `mpv couldn't load the song: ${String(error)}`);
+        throw error;
+    }
+};
+
+let mpvMetadata: unknown = null;
+
+// radio: "Artist - Title" in one field, or the two apart (as the Electron app read mpv's metadata)
+const SEPARATOR = /^(.*?)\s*[-–—]\s*(.+)$/;
+const toStreamMetadata = (metadata: unknown) => {
+    if (!metadata || typeof metadata !== 'object') {
+        return null;
+    }
+    const m = metadata as Record<string, unknown>;
+    const text = (...keys: string[]) => {
+        for (const key of keys) {
+            const value = m[key];
+            if (typeof value === 'string' && value) {
+                return value;
+            }
+        }
+        return null;
+    };
+    let artist = text('artist', 'ARTIST', 'icy-artist');
+    let title = text('title', 'TITLE');
+    const combined = text('icy-title', 'StreamTitle', 'stream-title');
+    if (!title && !artist) {
+        const match = combined?.match(SEPARATOR);
+        if (match) {
+            artist = match[1].trim() || null;
+            title = match[2].trim() || null;
+        } else {
+            title = combined;
+        }
+    } else if (!title) {
+        title = combined;
+    } else if (!artist && combined && combined !== title) {
+        const match = combined.match(SEPARATOR);
+        if (match && match[2].trim() === title) {
+            artist = match[1].trim() || null;
+        }
+    }
+    return { artist, title };
+};
+
+const mpvPlayer: Api['mpvPlayer'] = {
+    // the queue keeps the playing song first: it went, the next one moves up
+    autoNext: (url?: string) => {
+        mpvInTurn(async () => {
+            await mpvCommand('playlist-remove', 0).catch(() =>
+                mpvCommand('set_property', 'pause', true).catch(noop),
+            );
+            if (url) {
+                await mpvLoad(url, 'append');
+            }
+        }).catch(mpvQuietly('next song'));
+    },
+    cleanup: () =>
+        mpvInTurn(async () => {
+            await mpvCommand('stop').catch(noop);
+            await mpvCommand('playlist-clear').catch(noop);
+        }),
+    currentTime: noop,
+    getAudioDevices: async () => {
+        const list = await mpvInTurn(() => mpvCommand('get_property', 'audio-device-list')).catch(
+            () => null,
+        );
+        if (!Array.isArray(list)) {
+            return [];
+        }
+        return list.map((device: { description?: string; name?: string }) => {
+            const name = device.name || device.description || 'Unknown Device';
+            const description = device.description || '';
+            return { label: description ? `${name} (${description})` : name, value: name };
+        });
+    },
+    // from mpv's own messages, so no wait behind the queue
+    getCurrentTime: () =>
+        invoke<null | number>('mpv_time')
+            .then((time) => time ?? undefined)
+            .catch(() => undefined),
+    getMetadata: async () => mpvMetadata as Awaited<ReturnType<Api['mpvPlayer']['getMetadata']>>,
+    getStreamMetadata: () =>
+        mpvInTurn(() => mpvCommand('get_property', 'metadata'))
+            .then(toStreamMetadata)
+            .catch(() => null),
+    initialize: (data) => mpvStart(data, false),
+    isRunning: () => invoke<boolean>('mpv_running').catch(() => false),
+    mute: (mute: boolean) => mpvSend('set_property', 'mute', !!mute),
+    next: () => mpvSend('playlist-next', 'weak'),
+    pause: () => mpvSend('set_property', 'pause', true),
+    play: () => {
+        mpvInTurn(mpvPlayNow).catch(mpvQuietly('play'));
+    },
+    previous: () => mpvSend('playlist-prev', 'weak'),
+    quit: () => {
+        mpvInTurn(() => invoke('mpv_quit')).catch(mpvQuietly('quit'));
+    },
+    restart: (data) => mpvStart(data, true),
+    seek: (seconds: number) => mpvSend('seek', Number(seconds) || 0, 'relative+exact'),
+    seekTo: (seconds: number) =>
+        mpvSend('seek', Math.max(0, Number(seconds) || 0), 'absolute+exact'),
+    setProperties: (data: Record<string, any>) => {
+        for (const [name, value] of Object.entries(data ?? {})) {
+            if (value !== undefined && value !== null) {
+                mpvSend('set_property', name, value);
+            }
+        }
+    },
+    // the song to play now and the one after it; pause: true loads it paused (its start-up moves stay quiet)
+    setQueue: (current?: string, next?: string, pause?: boolean) => {
+        mpvInTurn(async () => {
+            if (!current && !next) {
+                await mpvCommand('playlist-clear').catch(noop);
+                await mpvCommand('set_property', 'pause', true).catch(noop);
+                return;
+            }
+            const quiet = pause === true;
+            if (quiet) {
+                await invoke('mpv_quiet', { on: true });
+            }
+            try {
+                if (current) {
+                    await mpvLoad(current, 'replace').catch(() => mpvPlayNow().catch(noop));
+                    if (next) {
+                        await mpvLoad(next, 'append');
+                    }
+                }
+                if (pause) {
+                    await mpvCommand('set_property', 'pause', true);
+                } else if (pause === false) {
+                    await mpvPlayNow();
+                }
+            } finally {
+                if (quiet) {
+                    await invoke('mpv_quiet', { on: false }).catch(noop);
+                }
+            }
+        }).catch(mpvQuietly('queue'));
+    },
+    // a new next song (the queue changed while this one plays)
+    setQueueNext: (url?: string) => {
+        mpvInTurn(async () => {
+            const count = await mpvCommand('get_property', 'playlist-count');
+            if (typeof count === 'number' && count > 1) {
+                await mpvCommand('playlist-remove', 1);
+            }
+            if (url) {
+                await mpvLoad(url, 'append');
+            }
+        }).catch(mpvQuietly('next song'));
+    },
+    stop: () => mpvSend('stop'),
+    updateMetadata: (data) => {
+        mpvMetadata = data;
+    },
+    volume: (value: number) => {
+        const volume = Number(value);
+        if (Number.isFinite(volume) && volume >= 0 && volume <= 100) {
+            mpvSend('set_property', 'volume', volume);
+        }
+    },
+};
+
+// The system's media controls (src-tauri/src/media.rs): Windows' media overlay, lock screen and media keys
+// (SMTC), MPRIS on Linux. The page's MPRIS hook sends what plays on Linux (and macOS, which has none yet);
+// on Windows the player store does (startWindowsMedia, below).
+type MediaSong = QueueSong | undefined;
+
+const mediaUpdate = (update: Record<string, unknown> & { kind: string }) =>
+    fire('media_update', { update });
+
+const names = (list?: null | { name?: null | string }[]) =>
+    (list ?? []).map((item) => item?.name ?? '').filter(Boolean);
+
+// a radio station is a song without a server
+const toMediaSong = (song: MediaSong, imageUrl?: null | string) => {
+    if (!song?.id) {
+        return null;
+    }
+    const radio = song._serverId === '';
+    const artists = names(song.artists);
+    const whole = (n?: null | number) => (n && n > 0 ? Math.round(n) : null);
+    return {
+        album: song.album ?? '',
+        albumArtists: names(song.albumArtists),
+        artists: artists.length ? artists : song.artistName ? [song.artistName] : [],
+        // the system fetches the cover itself: only a web address will do
+        artUrl: !radio && imageUrl && /^https?:\/\//i.test(imageUrl) ? imageUrl : null,
+        discNumber: whole(song.discNumber),
+        // the page keeps milliseconds
+        duration: !radio && song.duration ? song.duration / 1000 : null,
+        genres: names(song.genres),
+        id: String(song.id),
+        radio,
+        title: song.name ?? '',
+        trackNumber: whole(song.trackNumber),
+    };
+};
+
 const mpris: Api['mpris'] = {
     requestPosition: onData('request-position'),
     requestSeek: onData('request-seek'),
     requestToggleRepeat: onData('mpris-request-toggle-repeat'),
     requestToggleShuffle: onData('mpris-request-toggle-shuffle'),
     requestVolume: onData('request-volume'),
-    updateLyrics: noop,
-    updatePosition: noop,
-    updateRepeat: noop,
-    updateSeek: noop,
-    updateShuffle: noop,
-    updateSong: noop,
-    updateStatus: noop,
-    updateVolume: noop,
+    updateLyrics: (text) => mediaUpdate({ kind: 'lyrics', text: String(text ?? '') }),
+    updatePosition: (seconds) => mediaUpdate({ kind: 'position', seconds: Number(seconds) || 0 }),
+    updateRepeat: (repeat) => mediaUpdate({ kind: 'repeat', repeat }),
+    updateSeek: (seconds) => mediaUpdate({ kind: 'seeked', seconds: Number(seconds) || 0 }),
+    updateShuffle: (on) => mediaUpdate({ kind: 'shuffle', on: !!on }),
+    updateSong: (song, imageUrl) =>
+        mediaUpdate({ kind: 'song', song: toMediaSong(song, imageUrl) }),
+    updateStatus: (status) => mediaUpdate({ kind: 'status', status }),
+    updateVolume: (volume) => mediaUpdate({ kind: 'volume', volume: Number(volume) || 0 }),
 };
+
+// Windows: the page's MPRIS hook is for Linux and macOS, so the player store (and the radio) feed Windows'
+// media controls from here, and their shuffle, repeat and position requests go back to it. The stores are
+// loaded once the page has started (they read window.api as they load, which install.ts sets).
+const startWindowsMedia = async () => {
+    const [players, timestamps, radios, images, events, types] = await Promise.all([
+        import('/@/renderer/store/player.store'),
+        import('/@/renderer/store/timestamp.store'),
+        import('/@/renderer/features/radio/hooks/use-radio-player'),
+        import('/@/renderer/components/item-image/item-image'),
+        import('/@/renderer/events/event-emitter'),
+        import('/@/shared/types/domain-types'),
+    ]);
+    const store = players.usePlayerStoreBase;
+    const radioStore = radios.useRadioStore;
+
+    let shownSong = '';
+    let shownStatus = '';
+    const show = () => {
+        const radio = radioStore.getState();
+        let song: null | ReturnType<typeof toMediaSong>;
+        let status: string;
+        if (radio.currentStreamUrl) {
+            const station = radio.stationName || '';
+            const artist = radio.metadata?.artist || station;
+            song = {
+                album: station,
+                albumArtists: [],
+                artists: artist ? [artist] : [],
+                artUrl: null,
+                discNumber: null,
+                duration: null,
+                genres: [],
+                id: `radio-${station || 'unknown'}`,
+                radio: true,
+                title: radio.metadata?.title || station || 'Radio',
+                trackNumber: null,
+            };
+            status = radio.isPlaying ? 'playing' : 'paused';
+        } else {
+            const current = store.getState().getCurrentSong();
+            const image = current
+                ? images.getItemImageUrl({
+                      id: current.imageId || undefined,
+                      imageUrl: current.imageUrl,
+                      itemType: types.LibraryItem.SONG,
+                      type: 'itemCard',
+                  })
+                : undefined;
+            song = toMediaSong(current, image);
+            status = store.getState().player.status;
+        }
+        const key = JSON.stringify(song);
+        if (key !== shownSong) {
+            shownSong = key;
+            mediaUpdate({ kind: 'song', song });
+        }
+        if (status !== shownStatus) {
+            shownStatus = status;
+            mediaUpdate({ kind: 'status', status });
+        }
+    };
+
+    const { player } = store.getState();
+    show();
+    mediaUpdate({ kind: 'repeat', repeat: player.repeat });
+    mediaUpdate({ kind: 'shuffle', on: player.shuffle !== 'none' });
+    players.subscribeCurrentTrack(show);
+    players.subscribePlayerStatus(show);
+    radioStore.subscribe(show);
+    players.subscribePlayerRepeat(({ repeat }) => mediaUpdate({ kind: 'repeat', repeat }));
+    players.subscribePlayerShuffle(({ shuffle }) =>
+        mediaUpdate({ kind: 'shuffle', on: shuffle !== 'none' }),
+    );
+    // the overlay's progress bar: often enough (the Rust side shows it every few seconds while playing)
+    let sentAt = 0;
+    timestamps.subscribePlayerProgress(({ timestamp }) => {
+        if (Date.now() - sentAt >= 1000) {
+            sentAt = Date.now();
+            mediaUpdate({ kind: 'position', seconds: Number(timestamp) || 0 });
+        }
+    });
+    events.eventEmitter.on('PLAYER_SEEK_TO_TIMESTAMP', ({ timestamp }) => {
+        sentAt = Date.now();
+        mediaUpdate({ kind: 'seeked', seconds: Number(timestamp) || 0 });
+    });
+
+    bus.on('request-position', (_event, data: { position: number }) =>
+        store.getState().mediaSeekToTimestamp(data.position),
+    );
+    bus.on('mpris-request-toggle-repeat', () => store.getState().toggleRepeat());
+    bus.on('mpris-request-toggle-shuffle', () => store.getState().toggleShuffle());
+};
+
+if (info.platform === 'windows') {
+    const start = () =>
+        setTimeout(() => {
+            startWindowsMedia().catch((error) =>
+                console.warn('[desktop] Windows media controls', error),
+            );
+        }, 1000);
+    if (document.readyState === 'complete') {
+        start();
+    } else {
+        window.addEventListener('load', start, { once: true });
+    }
+}
 
 // TODO(tauri): the phone remote (an http + websocket server in the Electron main process)
 const remoteOff = async (enabled?: boolean) => (enabled ? NOT_YET : null);
