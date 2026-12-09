@@ -97,11 +97,14 @@ const Mosaic = ({ songs }: { songs: Song[] }) => {
 const SailPlaylistTop = ({
     compact,
     isSmartPlaylist,
+    mosaic,
     playlist,
     playlistId,
 }: {
     compact: boolean;
     isSmartPlaylist: boolean;
+    // the playlist's own albums for its cover (empty when it has a picture of its own)
+    mosaic: Song[];
     playlist: Playlist | undefined;
     playlistId: string;
 }) => {
@@ -120,8 +123,6 @@ const SailPlaylistTop = ({
             : playlist.name
         : '';
     const description = playlist?.description?.trim();
-    const hasPicture = !!playlist?.imageId || !!playlist?.imageUrl;
-    const mosaic = hasPicture ? [] : mosaicSongs(songs);
     // someone else's public playlist: only an admin may change it (as in its right-click menu)
     const canEdit =
         permissions.playlists.editPublic || !(playlist?.public && playlist.ownerId !== userId);
@@ -262,6 +263,8 @@ const SailPlaylistTop = ({
 const useScrolledDown = (head: RefObject<HTMLDivElement | null>) => {
     const [scrolled, setScrolled] = useState(false);
     const [element, setElement] = useState<HTMLDivElement | null>(null);
+    // the songs' own scroller (the last one that scrolled up and down)
+    const scroller = useRef<HTMLElement | null>(null);
 
     useEffect(() => {
         if (!element) return undefined;
@@ -272,8 +275,13 @@ const useScrolledDown = (head: RefObject<HTMLDivElement | null>) => {
             cancelAnimationFrame(frame);
             frame = requestAnimationFrame(() => {
                 const room = target.scrollHeight - target.clientHeight;
-                // the table's header rows only move sideways: not what we're after
-                if (room < 2) return;
+                // the table's header rows only move sideways: not what we're after (but the songs' own
+                // list getting too short to scroll, after a search or a filter, is back at its top)
+                if (room < 2) {
+                    if (target === scroller.current) setScrolled(false);
+                    return;
+                }
+                scroller.current = target;
                 if (target.scrollTop <= 4) setScrolled(false);
                 else if (target.scrollTop > 96 && room > (head.current?.offsetHeight ?? 420))
                     setScrolled(true);
@@ -288,7 +296,19 @@ const useScrolledDown = (head: RefObject<HTMLDivElement | null>) => {
 
     const ref = useCallback((node: HTMLDivElement | null) => setElement(node), []);
     const reset = useCallback(() => setScrolled(false), []);
-    return { ref, reset, scrolled };
+    // after the list was replaced (songs or albums, a search, the sort, a refresh) no scroll event may come:
+    // a new list starts at its top, a short one can't scroll. So look at the scroller itself.
+    const recheck = useCallback(() => {
+        const node = scroller.current;
+        if (
+            !node?.isConnected ||
+            node.scrollTop <= 4 ||
+            node.scrollHeight - node.clientHeight < 2
+        ) {
+            setScrolled(false);
+        }
+    }, []);
+    return { recheck, ref, reset, scrolled };
 };
 
 interface SailPlaylistBodyProps {
@@ -308,12 +328,19 @@ const SailPlaylistBody = ({
 }: SailPlaylistBodyProps) => {
     const server = useCurrentServer();
     const location = useLocation();
-    const { listData, mode } = useListContext();
+    const { listData, listKey, mode } = useListContext();
     const detailQuery = useQuery({
         ...playlistsQueries.detail({ query: { id: playlistId }, serverId: server?.id }),
         placeholderData: location.state?.item,
     });
     const playlist = detailQuery.data as Playlist | undefined;
+    // the whole playlist in its own order (the same songs the list below loads), not what the search, the
+    // filters and the sort leave: the cover and the glow show the playlist, not the current view
+    const songsQuery = useQuery(
+        playlistsQueries.songList({ query: { id: playlistId }, serverId: server?.id }),
+    );
+    const hasPicture = !!playlist?.imageId || !!playlist?.imageUrl;
+    const mosaic = hasPicture ? [] : mosaicSongs(songsQuery.data?.items ?? []);
     const theme = usePlaylistTheme(playlistId).data;
     const head = useRef<HTMLDivElement>(null);
     const list = useScrolledDown(head);
@@ -323,15 +350,25 @@ const SailPlaylistBody = ({
         key: 'playlist-header-collapsed',
     });
     // short windows (and narrow, not very tall ones) start with the slim top; the bar's arrow still shows
-    // the big one for a while
-    const short = useMediaQuery('(max-height: 680px), (max-width: 899px) and (max-height: 800px)');
+    // the big one for a while (read on the first render, so a short window never paints the big top first)
+    const short = useMediaQuery(
+        '(max-height: 680px), (max-width: 899px) and (max-height: 800px)',
+        undefined,
+        { getInitialValueInEffect: false },
+    );
     const [bigOnShort, setBigOnShort] = useState(false);
     const collapsed = short ? !bigOnShort : hidden;
     const compact = collapsed || list.scrolled || mode === 'edit';
 
+    // the list has new rows (or is another list): once it has drawn them, is it still scrolled down?
+    const { recheck } = list;
+    useEffect(() => {
+        const frame = requestAnimationFrame(recheck);
+        return () => cancelAnimationFrame(frame);
+    }, [listData, listKey, recheck]);
+
     // the playlist's own theme (colour or picture) takes the place of the cover's glow
-    const glowSong =
-        playlist?.imageId || playlist?.imageUrl ? null : mosaicSongs((listData ?? []) as Song[])[0];
+    const glowSong = mosaic[0];
     const showGlow = !theme?.color && !theme?.image;
 
     return (
@@ -354,6 +391,7 @@ const SailPlaylistBody = ({
                 <SailPlaylistTop
                     compact={compact}
                     isSmartPlaylist={isSmartPlaylist}
+                    mosaic={mosaic}
                     playlist={playlist}
                     playlistId={playlistId}
                 />
