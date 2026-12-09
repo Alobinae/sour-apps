@@ -6,7 +6,11 @@ import styles from './sour-studio.module.css';
 
 import { Customize } from '/@/renderer/features/sour/components/customize';
 import { fontFamily, SOUR_FONTS } from '/@/renderer/features/sour/fonts';
-import { IconSetPicker, LookPicker } from '/@/renderer/features/sour/sail/look-picker';
+import {
+    AppSizePicker,
+    IconSetPicker,
+    LookPicker,
+} from '/@/renderer/features/sour/sail/look-picker';
 import { drawAppIcon, ICON_PACKS } from '/@/renderer/features/sour/skins/app-icon';
 import { setCitrusMode } from '/@/renderer/features/sour/skins/citrus-mode';
 import { currentHoliday, HOLIDAY_LIST } from '/@/renderer/features/sour/skins/holidays';
@@ -239,6 +243,7 @@ const Layout = () => {
                 <LookPicker />
             </Stack>
             <IconSetPicker />
+            <AppSizePicker />
             {sail ? (
                 <Text isMuted size="xs">
                     Sail has its own floating player and a shelf instead of the sidebar, so the
@@ -505,6 +510,7 @@ const STUDIO_INDEX: [string, string][] = [
     ['visualizer player bar strip mix', 'visualizer'],
     ['app look sail bubble liquid new v2 classic older looks player bar corners', 'layout'],
     ['pixel icons line icons icon set drawings', 'layout'],
+    ['app size zoom bigger smaller scale big screen 4k', 'layout'],
     ['font app font name font playlist font', 'fonts'],
     ['app icon icon pack', 'icon'],
     ['theme builder colours accent', 'customize'],

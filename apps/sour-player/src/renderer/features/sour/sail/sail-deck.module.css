@@ -40,7 +40,7 @@
 /* ---------- the record ---------- */
 .record {
     gap: 12px;
-    width: clamp(330px, 36vw, 480px);
+    width: clamp(330px, 36vw, max(480px, 16vw));
     min-width: 0;
     padding: 0 10px 0 5px;
 }

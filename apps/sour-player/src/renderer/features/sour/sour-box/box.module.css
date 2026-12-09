@@ -26,7 +26,7 @@
     flex-direction: column;
     gap: 28px;
     width: 100%;
-    max-width: 1100px;
+    max-width: var(--sail-page-narrow, 1100px);
     padding: 24px 32px 48px;
     margin: 0 auto;
     color: var(--bx-fg);

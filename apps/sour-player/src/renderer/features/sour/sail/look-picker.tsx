@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import isElectron from 'is-electron';
 
 import styles from './look-picker.module.css';
 
@@ -9,6 +10,7 @@ import {
     type SourUi,
 } from '/@/renderer/features/sour/skins/look-kind';
 import { useSourStore, useUi } from '/@/renderer/features/sour/store/sour.store';
+import { useSettingsStoreActions, useZoomFactor } from '/@/renderer/store';
 import { SegmentedControl } from '/@/shared/components/segmented-control/segmented-control';
 import { Text } from '/@/shared/components/text/text';
 
@@ -117,6 +119,44 @@ export const IconSetPicker = () => {
             />
             <Text isMuted size="xs">
                 Automatic: little pixel drawings in Sail, thin lines in the older looks.
+            </Text>
+        </div>
+    );
+};
+
+// (0.17) how big everything is drawn, in the desktop app (the same setting as Settings > Zoom). Handy on big
+// or very sharp screens; the big-screen hint (big-screen-hint.tsx) points here.
+export const APP_SIZES = [90, 100, 110, 125, 150];
+
+export const setAppSize = (
+    size: number,
+    setSettings: ReturnType<typeof useSettingsStoreActions>['setSettings'],
+) => {
+    setSettings({ general: { zoomFactor: size } });
+    window.api?.localSettings?.setZoomFactor(size);
+};
+
+export const AppSizePicker = () => {
+    const zoom = useZoomFactor();
+    const { setSettings } = useSettingsStoreActions();
+    if (!isElectron() || !window.api?.localSettings?.setZoomFactor) return null;
+    const known = APP_SIZES.includes(zoom);
+    return (
+        <div className={styles.icons}>
+            <Text fw={600} size="sm">
+                App size
+            </Text>
+            <SegmentedControl
+                data={[
+                    ...APP_SIZES.map((size) => ({ label: `${size}%`, value: String(size) })),
+                    // a size set in Settings that isn't one of these
+                    ...(known ? [] : [{ label: `${zoom}%`, value: String(zoom) }]),
+                ]}
+                onChange={(v) => setAppSize(Number(v), setSettings)}
+                value={String(zoom)}
+            />
+            <Text isMuted size="xs">
+                Makes everything bigger or smaller. 125% or 150% suits big or very sharp screens.
             </Text>
         </div>
     );

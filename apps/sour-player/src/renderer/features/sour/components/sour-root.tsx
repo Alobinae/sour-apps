@@ -7,6 +7,7 @@ import {
 import { LastPlaylistWatcher } from '/@/renderer/features/home/sail/last-playlist-watcher';
 import { AlongWatcher } from '/@/renderer/features/sour/components/along-extras';
 import { ExtraShortcuts, Splash } from '/@/renderer/features/sour/components/app-extras';
+import { BigScreenHint } from '/@/renderer/features/sour/components/big-screen-hint';
 import { CustomizeApply } from '/@/renderer/features/sour/components/customize';
 import {
     CrossfadeByMood,
@@ -245,6 +246,9 @@ export const SourRoot = () => (
         </SourSafe>
         <SourSafe name="look migration">
             <LookMigration />
+        </SourSafe>
+        <SourSafe name="big screen hint">
+            <BigScreenHint />
         </SourSafe>
         <SourSafe name="mini player">
             <MiniPlayer />

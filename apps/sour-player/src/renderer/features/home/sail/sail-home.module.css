@@ -17,7 +17,7 @@
 /* the first row: Newly added (and Continue under it) on the left, the leaderboard top-right */
 .top {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 16vw, 420px);
     gap: 32px;
     align-items: start;
 }
@@ -63,8 +63,9 @@
 }
 
 /* ---- Newly added: the newest big, the rest in two rows ---- */
+/* (covers grow on big windows: 132px up to ~1900px wide, 220px at most) */
 .fresh {
-    --c: 132px;
+    --c: clamp(132px, 6.9vw, 220px);
     --t: 66px;
     --g: 16px;
 
@@ -537,7 +538,7 @@
 /* ---- shelves further down (Explore, Recently played) ---- */
 .shelf {
     display: grid;
-    grid-auto-columns: 180px;
+    grid-auto-columns: var(--sail-card, 180px);
     grid-auto-flow: column;
     gap: 24px;
     padding: 6px 6px 10px;

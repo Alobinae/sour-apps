@@ -27,6 +27,15 @@ html.sour-sail {
     --sail-shadow: 0 12px 40px rgb(0 0 0 / 35%);
     --sail-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
+    /*
+     * Sizes that grow with the window, so a big monitor fills up instead of showing a strip in the middle.
+     * Up to about 1800px wide nothing changes; a 2560px window gets a ~2050px page and bigger covers.
+     */
+    --sail-page-max: clamp(1440px, 80vw, 2400px);
+    --sail-page-narrow: clamp(1100px, 62vw, 1700px);
+    --sail-page-form: clamp(900px, 50vw, 1240px);
+    --sail-card: clamp(180px, 9.4vw, 260px);
+
     /* a solid version of the glass for pop-ups that sit on busy pages */
     --sail-pop: color-mix(
         in srgb,
@@ -102,7 +111,7 @@ html.sour-sail .sail-page {
     flex-direction: column;
     gap: 40px;
     width: 100%;
-    max-width: 1440px;
+    max-width: var(--sail-page-max, 1440px);
     padding: 32px 40px;
     margin-inline: auto;
 }

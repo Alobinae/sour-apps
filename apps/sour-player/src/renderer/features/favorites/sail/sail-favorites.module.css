@@ -106,7 +106,7 @@
 /* ---- the grid of bigger cards; cards with records are taller, so rows line up at the bottom ---- */
 .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(clamp(200px, 10.4vw, 290px), 1fr));
     gap: 32px 24px;
     align-items: end;
 }
