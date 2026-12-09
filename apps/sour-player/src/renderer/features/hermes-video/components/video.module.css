@@ -263,6 +263,113 @@
     border-radius: 8px;
 }
 
+/* (0.17) Sail: a glass panel above the deck; its buttons sit in a slim strip along the top that shows on hover */
+.floating-sail {
+    position: fixed;
+    right: 16px;
+    bottom: calc(var(--stage-bottom, 104px) + 8px);
+    z-index: 900;
+    width: clamp(340px, 24vw, 520px);
+    padding: 8px;
+    color: var(--sail-fg);
+    background: var(--sail-glass);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-l);
+    box-shadow: var(--sail-shadow);
+    backdrop-filter: blur(24px) saturate(1.4);
+    animation: video-in 0.22s var(--sail-ease);
+}
+
+.floating-sail .frame {
+    border-radius: var(--sail-r-m);
+}
+
+/* the strip has the top: the "lining up" note goes to the bottom */
+.floating-sail .note {
+    top: auto;
+    bottom: 10px;
+}
+
+.floating-strip {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    left: 8px;
+    z-index: 3;
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+    padding: 6px;
+    pointer-events: none;
+    background: linear-gradient(rgb(0 0 0 / 55%), transparent);
+    border-radius: var(--sail-r-m) var(--sail-r-m) 0 0;
+    opacity: 0;
+    transition: opacity 180ms var(--sail-ease);
+}
+
+.floating-sail:hover .floating-strip,
+.floating-sail:focus-within .floating-strip {
+    opacity: 1;
+}
+
+.floating-button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: #fff;
+    pointer-events: auto;
+    cursor: pointer;
+    background: rgb(255 255 255 / 14%);
+    border: 1px solid rgb(255 255 255 / 16%);
+    border-radius: 50%;
+    backdrop-filter: blur(14px);
+    transition: background-color 160ms var(--sail-ease);
+}
+
+.floating-button:hover {
+    background: rgb(255 255 255 / 26%);
+}
+
+.floating-button:focus-visible {
+    outline: 2px solid var(--sail-accent);
+    outline-offset: 2px;
+}
+
+/* touch screens have no hover: the buttons stay */
+@media (hover: none) {
+    .floating-strip {
+        opacity: 1;
+    }
+}
+
+:global(html.sour-lowpower) .floating-sail {
+    background: var(--sail-pop, var(--sail-bg));
+    backdrop-filter: none;
+}
+
+/* Sail on phones: above the mini player and the tab bar, never wider than the screen */
+:global(html.sour-sail.sour-phone) .floating-sail {
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: calc(var(--phone-bottom-space, 140px) + 8px);
+    width: min(360px, calc(100vw - 24px));
+    padding: 6px;
+    border-radius: 20px;
+}
+
+:global(html.sour-sail.sour-phone) .floating-sail .frame {
+    border-radius: 14px;
+}
+
+:global(html.sour-sail.sour-phone) .floating-strip {
+    top: 6px;
+    right: 6px;
+    left: 6px;
+    border-radius: 14px 14px 0 0;
+    opacity: 1;
+}
+
 /* ---------- the video behind the Sour Stage ---------- */
 
 /* fills it like a cover picture (an iframe can't be told to "cover", so it's made bigger than the Stage in both
