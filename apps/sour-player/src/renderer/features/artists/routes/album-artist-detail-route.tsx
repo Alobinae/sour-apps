@@ -9,6 +9,8 @@ import { albumQueries } from '/@/renderer/features/albums/api/album-api';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
 import { AlbumArtistDetailContent } from '/@/renderer/features/artists/components/album-artist-detail-content';
 import { AlbumArtistDetailHeader } from '/@/renderer/features/artists/components/album-artist-detail-header';
+import { SailArtist } from '/@/renderer/features/artists/sail/sail-artist';
+import { useSailArtist } from '/@/renderer/features/artists/sail/sail-artist-bits';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import {
     LibraryBackgroundImage,
@@ -142,10 +144,10 @@ const AlbumArtistDetailRoute = () => {
 };
 
 const AlbumArtistDetailRouteWithBoundary = () => {
+    // 0.17: the Sail look has its own artist page on computers (phones and the older looks keep this one)
+    const sail = useSailArtist();
     return (
-        <PageErrorBoundary>
-            <AlbumArtistDetailRoute />
-        </PageErrorBoundary>
+        <PageErrorBoundary>{sail ? <SailArtist /> : <AlbumArtistDetailRoute />}</PageErrorBoundary>
     );
 };
 

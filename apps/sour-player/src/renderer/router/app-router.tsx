@@ -62,6 +62,15 @@ const AlbumArtistDetailFavoriteSongsListRoute = lazy(
     () => import('../features/artists/routes/album-artist-detail-favorite-songs-list-route'),
 );
 
+// (0.17) an artist's Discography and All songs: the Albums and Songs lists, with a Sail title on top
+const ArtistDiscographyRoute = lazy(
+    () => import('/@/renderer/features/artists/routes/artist-discography-route'),
+);
+
+const ArtistSongsRoute = lazy(
+    () => import('/@/renderer/features/artists/routes/artist-songs-route'),
+);
+
 const AlbumDetailRoute = lazy(
     () => import('/@/renderer/features/albums/routes/album-detail-route'),
 );
@@ -347,11 +356,11 @@ export const AppRouter = () => {
                                         <Route path={AppRoute.LIBRARY_ARTISTS_DETAIL}>
                                             <Route element={<AlbumArtistDetailRoute />} index />
                                             <Route
-                                                element={<AlbumListRoute />}
+                                                element={<ArtistDiscographyRoute />}
                                                 path={AppRoute.LIBRARY_ARTISTS_DETAIL_DISCOGRAPHY}
                                             />
                                             <Route
-                                                element={<SongListRoute />}
+                                                element={<ArtistSongsRoute />}
                                                 path={AppRoute.LIBRARY_ARTISTS_DETAIL_SONGS}
                                             />
                                             <Route
@@ -393,13 +402,13 @@ export const AppRouter = () => {
                                             <Route path={AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL}>
                                                 <Route element={<AlbumArtistDetailRoute />} index />
                                                 <Route
-                                                    element={<AlbumListRoute />}
+                                                    element={<ArtistDiscographyRoute />}
                                                     path={
                                                         AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL_DISCOGRAPHY
                                                     }
                                                 />
                                                 <Route
-                                                    element={<SongListRoute />}
+                                                    element={<ArtistSongsRoute />}
                                                     path={
                                                         AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL_SONGS
                                                     }
