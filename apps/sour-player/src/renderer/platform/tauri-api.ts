@@ -653,7 +653,8 @@ const mpris: Api['mpris'] = {
 
 // Windows: the page's MPRIS hook is for Linux and macOS, so the player store (and the radio) feed Windows'
 // media controls from here, and their shuffle, repeat and position requests go back to it. The stores are
-// loaded once the page has started (they read window.api as they load, which install.ts sets).
+// loaded once the page has started (they read window.api as they load, which install.ts sets). Windows shows
+// the controls only while the "Enable media session" setting is on (media.rs keeps what plays either way).
 const startWindowsMedia = async () => {
     const [players, timestamps, radios, images, events, types] = await Promise.all([
         import('/@/renderer/store/player.store'),

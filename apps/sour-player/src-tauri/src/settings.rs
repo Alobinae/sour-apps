@@ -133,4 +133,8 @@ pub fn settings_set(
             let _ = window.set_theme(theme_of(settings.string("theme")));
         }
     }
+    // Windows' media overlay and lock screen follow the "Enable media session" switch at once
+    if property == "mediaSession" {
+        crate::media::setting_changed(&app);
+    }
 }

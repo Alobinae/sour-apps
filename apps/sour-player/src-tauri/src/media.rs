@@ -9,6 +9,9 @@
 //! request-seek, request-volume, mpris-request-toggle-repeat and mpris-request-toggle-shuffle.
 //! None of this is required: where the system has no media controls (no D-Bus session, no SMTC), the app
 //! runs without them and says nothing about it.
+//! On Windows the app shows up in the media overlay and on the lock screen only while the "Enable media session"
+//! setting (mediaSession, off by default) is on, as in the Electron app; switching it shows or hides the
+//! controls at once (settings_set calls setting_changed). Linux's MPRIS is always on, as it was there.
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -37,6 +40,12 @@ mod system {
         }
 
         pub fn changed(&self, _now: &Now, _what: Changed) {}
+
+        pub fn allow(&self, _now: &Now, _on: bool) {}
+
+        pub fn shown(&self) -> Option<bool> {
+            None
+        }
 
         pub fn state(&self) -> String {
             "off".into()
@@ -237,11 +246,39 @@ fn apply(now: &mut Now, update: Update) -> Option<Changed> {
     }
 }
 
+/// the "Enable media session" setting: whether the app may show up in Windows' media overlay and lock screen
+fn session_setting(app: &AppHandle) -> bool {
+    app.try_state::<crate::settings::Settings>()
+        .is_some_and(|settings| settings.bool("mediaSession"))
+}
+
+/// Lets the controls show (with what plays now) or hides them. Taken under the controls' lock, like every
+/// update, so an update racing with the switch cannot show them again once they are hidden.
+fn allow(app: &AppHandle, on: bool) {
+    let Some(media) = app.try_state::<Media>() else {
+        return;
+    };
+    let controls = lock(&media.controls);
+    if let Some(controls) = controls.as_ref() {
+        let now = lock(&media.now).clone();
+        controls.allow(&now, on);
+    }
+}
+
+/// the "Enable media session" setting changed (settings_set)
+pub fn setting_changed(app: &AppHandle) {
+    allow(app, session_setting(app));
+}
+
 /// on the main thread, once the main window exists (Windows ties the controls to it)
 pub fn start(app: &AppHandle) {
     let media = app.state::<Media>();
     match system::Controls::start(app, media.now.clone()) {
-        Ok(controls) => *lock(&media.controls) = Some(controls),
+        Ok(controls) => {
+            let now = lock(&media.now).clone();
+            controls.allow(&now, session_setting(app));
+            *lock(&media.controls) = Some(controls);
+        }
         Err(why) => {
             // a system without media controls: nothing to tell anyone
             log::debug!("No system media controls: {why}");
@@ -268,10 +305,20 @@ fn state(app: &AppHandle) -> Option<String> {
     state
 }
 
-/// CI's start-up check: the controls started, and take a song the way the page sends one. On Windows they must
-/// (every Windows the app supports has them); elsewhere the check only reports what it found.
+/// whether the system shows the app's controls now (None: it cannot say)
+fn shown(app: &AppHandle) -> Option<bool> {
+    let media = app.state::<Media>();
+    let shown = lock(&media.controls).as_ref().and_then(|c| c.shown());
+    shown
+}
+
+/// CI's start-up check: the controls started, and take a song the way the page sends one; on Windows they
+/// stay hidden while the media session setting is off and show at once when it is switched on. On Windows they
+/// must (every Windows the app supports has them); elsewhere the check only reports what it found.
 pub fn smoke(app: &AppHandle) -> (bool, Value) {
     let started = state(app);
+    let setting = session_setting(app);
+    allow(app, false);
     let song = Song {
         id: "smoke".into(),
         title: "Start-up check".into(),
@@ -289,7 +336,12 @@ pub fn smoke(app: &AppHandle) -> (bool, Value) {
     ] {
         media_update(app.clone(), update);
     }
-    let shown = state(app);
+    let hidden_while_off = shown(app);
+    allow(app, true);
+    let shown_when_on = shown(app);
+    let after_song = state(app);
+    allow(app, false);
+    let hidden_again = shown(app);
     for update in [
         Update::Repeat { repeat: Repeat::None },
         Update::Shuffle { on: false },
@@ -298,12 +350,31 @@ pub fn smoke(app: &AppHandle) -> (bool, Value) {
     ] {
         media_update(app.clone(), update);
     }
-    let ok = !cfg!(windows) || (started.as_deref() == Some("ready") && shown.as_deref() == Some("ready"));
+    // back to what the setting says
+    allow(app, setting);
+    let ok = !cfg!(windows)
+        || (started.as_deref() == Some("ready")
+            && after_song.as_deref() == Some("ready")
+            && hidden_while_off == Some(false)
+            && shown_when_on == Some(true)
+            && hidden_again == Some(false));
     let why = lock(&app.state::<Media>().off).clone();
-    (ok, json!({ "started": started, "afterSong": shown, "off": why }))
+    (
+        ok,
+        json!({
+            "started": started,
+            "afterSong": after_song,
+            "setting": setting,
+            "hiddenWhileOff": hidden_while_off,
+            "shownWhenOn": shown_when_on,
+            "hiddenAgain": hidden_again,
+            "off": why,
+        }),
+    )
 }
 
-/// window.api.mpris.update* (and on Windows the player store): what the system shows
+/// window.api.mpris.update* (and on Windows the player store): what the system shows (on Windows only while
+/// the media session setting is on; what plays is kept either way, so switching it on shows it at once)
 #[tauri::command]
 pub fn media_update(app: AppHandle, update: Update) {
     let media = app.state::<Media>();

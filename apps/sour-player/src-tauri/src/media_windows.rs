@@ -1,10 +1,14 @@
 //! Windows' system media controls (SMTC) for the main window: the media overlay (volume keys, Win+A), the
 //! lock screen and the keyboard's media keys. Tied to the window handle, which stays while the window is
 //! hidden to the tray, so the controls keep working from there. The web view's own media session is off
-//! (window.rs), so the app shows up once, under its own name.
+//! (window.rs), so the app shows up once, under its own name. It shows up at all only while the "Enable media
+//! session" setting is on (`allow`, from media.rs): with it off, as by default, Windows shows nothing.
 
 use std::{
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     time::{Duration, Instant},
 };
 
@@ -36,6 +40,8 @@ pub struct Controls {
     timeline_at: Mutex<Option<Instant>>,
     /// the last update Windows turned down (for the start-up check)
     failed: Mutex<Option<String>>,
+    /// the media session setting is on: the app may show up in the overlay and on the lock screen
+    allowed: AtomicBool,
 }
 
 fn span(seconds: f64) -> TimeSpan {
@@ -153,6 +159,7 @@ impl Controls {
             timeline,
             timeline_at: Mutex::new(None),
             failed: Mutex::new(None),
+            allowed: AtomicBool::new(false),
         })
     }
 
@@ -163,7 +170,24 @@ impl Controls {
         }
     }
 
+    /// shows the controls with what plays now, or hides them (the media session setting switched)
+    pub fn allow(&self, now: &Now, on: bool) {
+        if self.allowed.swap(on, Ordering::SeqCst) == on {
+            return;
+        }
+        let result = if on { self.show_all(now) } else { self.hide() };
+        self.note(result);
+    }
+
+    /// whether Windows shows the app's controls now
+    pub fn shown(&self) -> Option<bool> {
+        self.smtc.IsEnabled().ok()
+    }
+
     pub fn changed(&self, now: &Now, what: Changed) {
+        if !self.allowed.load(Ordering::SeqCst) {
+            return;
+        }
         let result = match what {
             Changed::Song => self.show_song(now),
             Changed::Status => self.show_status(now),
@@ -176,15 +200,15 @@ impl Controls {
                     Ok(())
                 }
             }
-            Changed::Repeat => self.smtc.SetAutoRepeatMode(match now.repeat {
-                Repeat::None => MediaPlaybackAutoRepeatMode::None,
-                Repeat::All => MediaPlaybackAutoRepeatMode::List,
-                Repeat::One => MediaPlaybackAutoRepeatMode::Track,
-            }),
+            Changed::Repeat => self.show_repeat(now),
             Changed::Shuffle => self.smtc.SetShuffleEnabled(now.shuffle),
             // the overlay has no volume or lyrics
             Changed::Volume | Changed::Lyrics => Ok(()),
         };
+        self.note(result);
+    }
+
+    fn note(&self, result: windows::core::Result<()>) {
         match result {
             Ok(()) => *lock(&self.failed) = None,
             Err(e) => {
@@ -194,12 +218,32 @@ impl Controls {
         }
     }
 
+    fn show_repeat(&self, now: &Now) -> windows::core::Result<()> {
+        self.smtc.SetAutoRepeatMode(match now.repeat {
+            Repeat::None => MediaPlaybackAutoRepeatMode::None,
+            Repeat::All => MediaPlaybackAutoRepeatMode::List,
+            Repeat::One => MediaPlaybackAutoRepeatMode::Track,
+        })
+    }
+
+    /// everything about what plays now (the controls were hidden until this)
+    fn show_all(&self, now: &Now) -> windows::core::Result<()> {
+        self.show_repeat(now)?;
+        self.smtc.SetShuffleEnabled(now.shuffle)?;
+        self.show_song(now)
+    }
+
+    /// nothing in the overlay or on the lock screen
+    fn hide(&self) -> windows::core::Result<()> {
+        self.updater.ClearAll()?;
+        self.updater.Update()?;
+        self.smtc.SetPlaybackStatus(MediaPlaybackStatus::Closed)?;
+        self.smtc.SetIsEnabled(false)
+    }
+
     fn show_song(&self, now: &Now) -> windows::core::Result<()> {
         let Some(song) = now.song.as_ref() else {
-            self.updater.ClearAll()?;
-            self.updater.Update()?;
-            self.smtc.SetPlaybackStatus(MediaPlaybackStatus::Closed)?;
-            return self.smtc.SetIsEnabled(false);
+            return self.hide();
         };
         self.updater.ClearAll()?;
         self.updater.SetType(MediaPlaybackType::Music)?;
