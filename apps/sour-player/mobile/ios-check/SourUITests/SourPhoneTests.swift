@@ -136,7 +136,8 @@ final class SourPhoneTests: XCTestCase {
         keyboardDone()
     }
 
-    // the system's own questions (notifications, saving the password) and the app's first-start guide
+    // the system's own questions (notifications, saving the password), the app's first-start guide and its
+// "discard the queue?" question
     func prompts() {
         keyboardDone()
         for label in ["Allow", "OK"] where springboard.buttons[label].exists {
@@ -145,6 +146,11 @@ final class SourPhoneTests: XCTestCase {
         for label in ["Not Now", "Never for This Website", "Skip", "Dismiss"] where named(label).exists {
             tap(named(label))
             sleep(1)
+        }
+        // playing a song while something else is queued asks first
+        if any("Discard the current queue").exists, named("Confirm").exists {
+            tap(named("Confirm"))
+            sleep(2)
         }
     }
 
@@ -357,7 +363,7 @@ final class SourPhoneTests: XCTestCase {
         sleep(2)
 
         // the stand-in Hermes Music says 0.17.1 is out (this build is 0.17.0): one line, and it closes
-        let line = any("for iPhone is out")
+        let line = any("update in SideStore")
         check(line.waitForExistence(timeout: 30), "a line says a newer iPhone build is out")
         shot("update-line")
         if line.exists {
@@ -373,7 +379,7 @@ final class SourPhoneTests: XCTestCase {
         prompts()
         shot("started-again")
         check(back && !welcomeBox.exists && !field("URL").exists, "started again: straight into the app, still signed in")
-        check(!any("for iPhone is out").exists, "a closed line stays closed")
+        check(!any("update in SideStore").exists, "a closed line stays closed")
 
         // Sour > Phone settings > Change address: the welcome screen over the app; the IP works too
         openPhoneSettings()
@@ -452,7 +458,7 @@ final class SourPhoneTests: XCTestCase {
         prompts()
         shot("old-app-new-web")
         check(signed && !field("URL").exists, "the app friends have now, with this web build from Hermes Music: still signed in")
-        let line = any("for iPhone is out")
+        let line = any("update in SideStore")
         check(line.waitForExistence(timeout: 30), "it says a newer iPhone build is out (update in SideStore)")
         shot("old-app-update-line")
     }

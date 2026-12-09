@@ -373,7 +373,7 @@ export const IosUpdateNotice = () => {
     return (
         <div className={styles.notice} role="status">
             <span className={styles.noticeText}>
-                Sour Player {newest} for iPhone is out. Update it in SideStore.
+                {`Sour Player ${newest} is out: update in SideStore`}
             </span>
             <button aria-label="Close" className={styles.noticeClose} onClick={close} type="button">
                 <Icon icon="x" size={14} />

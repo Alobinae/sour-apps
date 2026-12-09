@@ -1,8 +1,11 @@
-# Sour Player for Android
+# Sour Player for Android and iPhone
 
-The web build of Sour Player inside an Android app (Capacitor), plus a small native part in
-`native/`: the media notification and lock screen controls, headset buttons, Android Auto (the queue
-shows as Up next) and self-updates from the `mobile-v...` GitHub releases.
+Both phone apps are the web build of Sour Player inside a Capacitor shell, plus a small native part.
+
+## Android
+
+The native part is in `native/`: the media notification and lock screen controls, headset buttons, Android
+Auto (the queue shows as Up next) and self-updates from the `mobile-v...` GitHub releases.
 
 The Android project is generated on every build (`.github/workflows/sour-android.yml`):
 
@@ -10,10 +13,93 @@ The Android project is generated on every build (`.github/workflows/sour-android
 2. here: `npm install`, `npx cap add android`, `node setup-android.mjs`, `npx cap sync android`
 3. `cd android && ./gradlew assembleRelease`
 
-## Signing
+### Signing
 
 Every version has to be signed with the same key, or Android refuses to install it over the old one.
 The build reads it from two repository secrets:
 
 - `SOUR_KEYSTORE`: the `.p12` key file, base64 encoded
 - `SOUR_KEYSTORE_PASSWORD`: its password (the key alias is `sour`)
+
+## iPhone
+
+### How it works (0.17 on)
+
+The .ipa carries its own Sour Player: the web build (`../out/web`, Capacitor's `webDir`) is inside the app
+and runs from `capacitor://localhost`. It talks to Hermes Music and the music server over the network, like
+the computer app does:
+
+- Plain http to any address (home network, Tailscale IP, `*.ts.net` names) works from there: fetch/XHR,
+  pictures, `<audio>` with Range requests, EventSource. The servers have to send CORS headers (Navidrome and
+  Hermes Music do). Checked on 2026-12-08 on an iOS 18.5 simulator with Capacitor 7.4.3.
+- `Info.plist` has only `NSAllowsArbitraryLoads`. Never add `NSAllowsLocalNetworking` next to it: iOS then
+  ignores `NSAllowsArbitraryLoads` and blocks plain http to any name with a dot in it (Tailscale), which is
+  what broke builds before 0.10.9.
+- CapacitorHttp stays off: it would let requests past CORS, but it reads every answer whole (songs too).
+- Links to other pages open in Safari (`allowNavigation` is no longer set).
+
+First start: the welcome screen (`src/renderer/features/sour/mobile/ios-welcome.tsx`) asks for the Hermes
+Music address. The native `setServer` checks that Hermes Music answers there (`/api/status`; it tries `:3340`
+first when no port was typed, and turns down pages that aren't Hermes Music) and keeps the address in the
+app's settings (`sourHermes`); the page keeps it too (the `hermes-video` store and the login vault). Then the
+app starts and asks for the music server sign-in, with Navidrome's address (`:4533` on the same host) filled in.
+
+After that the app always opens straight into Sour Player. Logins stay: the page's own storage, and the
+Keychain vault (`vaultGet` / `vaultSet`, see `src/renderer/auth/vault.ts`) for when iOS clears it. Hermes
+Music not answering (Tailscale off, away from home) shows the app's usual "can't reach" states instead of the
+welcome screen. **Phone settings > Change address** opens the welcome screen over the app (Keep goes back).
+
+Updates: web fixes no longer arrive through Hermes Music; they need a new app build. When Hermes Music 3.17.3+
+says a newer iPhone build is out (`/api/iphone.ipa?info=1`, the newest `ios-v...` release; asked by the native
+`newestApp`, because Hermes Music doesn't send CORS headers for it), one line at the top says so and tells
+people to update in SideStore. Closing it hides it for that version. Nothing shows when Hermes Music doesn't say.
+
+### Moving up from an app before 0.17
+
+Apps before 0.17 ran Sour Player from Hermes Music's `/app/` page, so their settings and login sit in that
+address's page storage, and their saved address is `sourHermesApp` (`http://host:3340/app/`). On the first
+start of the new app, `savedServer` reports `legacy: true`; the welcome screen then calls `legacyData`, which
+opens a hidden web view "at" each address the old app used (`loadHTMLString` with that base URL, nothing is
+loaded from the network) and reads its `localStorage`. When the new page has no login of its own, it takes
+over every key of the page that was signed in (or the first one) and reloads: the person stays signed in with
+their settings, look and profile. IndexedDB (offline song list, cached lyrics) doesn't move. It runs once
+(`sourMovedIn`). The old address becomes the Hermes Music address.
+
+Old apps that keep loading Hermes Music's `/app/` page get the 0.17 web build there once Hermes Music 3.18 is
+out. That page still works in them (Change address uses their `setServer`, which goes back to their own
+welcome screen) and shows the same "newer iPhone build" line, read from its own address.
+
+### Native part (`native-ios/SourMedia.swift`)
+
+`setup-ios.mjs` adds it to the generated `AppDelegate.swift` and makes `SourBridgeViewController` the
+storyboard's view controller. It has: Now Playing on the lock screen and in Control Center, the remote
+commands (headphones, AirPods, the car), background audio, the phone's volume, notifications, the connection
+type, offline songs, QR codes, Sour Player TV (a second screen), the Keychain vault, and the Hermes Music
+address (`setServer`, `savedServer`, `legacyData`, `newestApp`). The page reaches it through the `SourMedia`
+plugin (`src/renderer/features/sour/mobile/android.ts`, `sourMedia(...)`).
+
+### Building
+
+`.github/workflows/ios.yml` (macOS runner): `SOUR_MOBILE=1 pnpm run build:web`, then here `npm install`,
+`npm install @capacitor/ios@7.4.3`, `npx cap add ios`, `node setup-ios.mjs`, `npx cap sync ios` (copies the
+web build in), then `xcodebuild`. Without Apple keys it makes the unsigned `.ipa` for SideStore / AltStore
+(artifact `sour-player-ios`); `sour-tools/ios-release.sh` starts it and publishes the `ios-v...` release and
+the SideStore list (`sidestore.json`, `sidestore-source.py`). The iPhone app can't be built on Windows.
+
+### Simulator check
+
+`.github/workflows/ios-check.yml` runs `ios-check/run.sh` on GitHub's Macs: XcodeGen UI tests
+(`ios-check/SourUITests`) against a stand-in Hermes Music (`ios-check/fake-hermes.mjs`, reachable at a
+Tailscale-style IP and name) and a mock music server (`ios-check/mock-subsonic.cjs`).
+
+- `new`: a fresh install; the welcome screen (a page that isn't Hermes Music is turned down, then the
+  Tailscale-style name), the sign-in, tabs, an album, a song playing, Now Playing upright and sideways, the
+  newer-build line, a second start (straight in, signed in), Change address to the IP; then with Hermes
+  Music stopped: the app still starts signed in, the music server still works, Change address > Keep.
+- `upgrade`: the app friends have now (built from Alobinae/feishin's `v0.16.2` tag with that release's web
+  build) signs in; Hermes Music then serves this web build at `/app/` (still signed in, the newer-build line
+  shows); then this app is installed over it (no welcome screen, still signed in, the address kept).
+
+Screenshots, `notes.txt` and the logs are in the run's `ios-check-new` / `ios-check-upgrade` artifacts. On
+Xcode 16.4 with iOS 26.2, XCUITest sometimes reports the web view's frames at a third of their size, so taps
+land in the wrong place: look at the screenshots before trusting a failed tap.

@@ -380,20 +380,24 @@ public class SourMediaPlugin: CAPPlugin, CAPBridgedPlugin {
                 return
             }
             UserDefaults.standard.set(base, forKey: SourMediaPlugin.hermesKey)
+            // (an app that found Hermes Music itself has nothing older to move in)
+            UserDefaults.standard.set(true, forKey: SourMediaPlugin.movedKey)
             SourMediaPlugin.remember(base)
             call.resolve(["url": base, "id": id])
         }
     }
 
     // the Hermes Music address (an app from before 0.17 kept its /app/ page instead), the addresses that worked
-    // before, and whether that older app's settings and login are still to move in (legacyData)
+    // before, and whether an older app's settings and login are still to move in (legacyData)
     @objc func savedServer(_ call: CAPPluginCall) {
         let defaults = UserDefaults.standard
         let legacy = SourMediaPlugin.legacyBase()
+        let saved = defaults.string(forKey: SourMediaPlugin.hermesKey)
+        let known = defaults.stringArray(forKey: SourMediaPlugin.knownKey) ?? []
         call.resolve([
-            "url": defaults.string(forKey: SourMediaPlugin.hermesKey) ?? legacy ?? "",
-            "known": defaults.stringArray(forKey: SourMediaPlugin.knownKey) ?? [],
-            "legacy": legacy != nil && !defaults.bool(forKey: SourMediaPlugin.movedKey),
+            "url": saved ?? legacy ?? "",
+            "known": known,
+            "legacy": saved == nil && (legacy != nil || !known.isEmpty) && !defaults.bool(forKey: SourMediaPlugin.movedKey),
             // this app carries its own Sour Player ("failed" is still there for pages made for older apps)
             "bundled": true,
             "failed": "",
