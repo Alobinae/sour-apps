@@ -1,14 +1,13 @@
-<img src="assets/icons/icon.png" alt="Sour Player" align="right" height="60px" width="60px" />
-
 # Sour Apps
 
-Sour Player and Citrus Player: a music player for a group of friends, made for a
-[Navidrome](https://www.navidrome.org/) server with the Hermes Music companion app on Umbrel.
+Apps made for a group of friends. Each app lives in its own folder under `apps/`.
 
-- **Desktop** (Windows, Linux, macOS): Tauri, with its native side written in Rust (`src-tauri/`).
-- **Android and iPhone**: Capacitor (`mobile/`).
-- **Hermes Music** (requests, Sour Box, Group Play, versions...): the Umbrel app in
-  [Alobinae/hermes-umbrel-store](https://github.com/Alobinae/hermes-umbrel-store).
+| App | Folder | What it is |
+|---|---|---|
+| **Sour Player** (and its lighter build, **Citrus Player**) | [apps/sour-player](apps/sour-player) | Music player for a [Navidrome](https://www.navidrome.org/) server with the Hermes Music companion. Desktop app built with Tauri (native side in Rust), Android and iPhone apps built with Capacitor. |
+
+Hermes Music, the server companion that runs on Umbrel, lives in
+[Alobinae/hermes-umbrel-store](https://github.com/Alobinae/hermes-umbrel-store).
 
 ## Downloads
 
@@ -18,5 +17,5 @@ or from the Hermes Music page on your server. Installed apps update themselves.
 ## Credits and license
 
 Sour Player started in 2026 as a fork of [Feishin](https://github.com/jeffvli/feishin) by jeffvli
-and its contributors. Parts of its code are still in here, so the whole app stays under the
+and its contributors. Parts of its code are still in it, so Sour Player stays under the
 GNU General Public License v3.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
