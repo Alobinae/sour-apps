@@ -15,6 +15,9 @@ on:
             build:
                 description: Build number (higher every upload)
                 required: true
+    # w3/fixios: only while the iPhone review fixes are checked on that branch (drop it at the merge)
+    push:
+        branches: [w3/fixios]
 
 jobs:
     ios:
