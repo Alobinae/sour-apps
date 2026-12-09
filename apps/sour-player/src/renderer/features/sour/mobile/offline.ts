@@ -1,6 +1,7 @@
 import type { QueueSong, Song } from '/@/shared/types/domain-types';
 
 import isElectron from 'is-electron';
+import { create } from 'zustand';
 
 import { api } from '/@/renderer/api';
 import { isIosApp, isNativeApp, sourMedia } from '/@/renderer/features/sour/mobile/android';
@@ -44,7 +45,44 @@ const ALBUM = 'album:';
 const SONG = 'song';
 const FAV = 'fav';
 
-export const loadWebOffline = async () => {
+// (0.17) whether the saved copies in browser storage were looked up since the app started. Until then a saved
+// song has no address in the player: it waits for its copy instead of asking the music server (after a start
+// without the server, the song left in the player kept the server's address and asked a server that wasn't
+// there, though its copy was on the phone).
+export const useWebOfflineLoaded = create<{ loaded: boolean }>(() => ({ loaded: false }));
+let lookingUp: null | Promise<void> = null;
+
+// a song saved in browser storage whose copy isn't looked up yet (the first moments after a start)
+const copyPending = (id: string) =>
+    !useWebOfflineLoaded.getState().loaded &&
+    inBrowserStore() &&
+    !(isDesktop() && !webPlayer()) &&
+    'caches' in window &&
+    !webUrls.has(id) &&
+    !!usePhoneStore.getState().offline[id];
+
+// The saved copy the player gives a song: its address, undefined when there is none, or null while a saved
+// song's copy is still being looked up (the player waits for it then; loadWebOffline). `looked` is
+// useWebOfflineLoaded's, passed in so the hooks read it again once the copies are looked up.
+export const playerCopy = (
+    song: null | QueueSong | undefined,
+    looked: boolean,
+): null | string | undefined => {
+    const url = offlineUrl(song);
+    if (url || looked || !song) return url;
+    return copyPending(song.id) ? null : undefined;
+};
+
+// (looks up each saved song once; asked again while it runs, it's the same look-up)
+export const loadWebOffline = (): Promise<void> => {
+    lookingUp ??= lookUpWebOffline().finally(() => {
+        lookingUp = null;
+        useWebOfflineLoaded.setState({ loaded: true });
+    });
+    return lookingUp;
+};
+
+const lookUpWebOffline = async () => {
     if (!inBrowserStore() || !('caches' in window)) return;
     navigator.storage?.persist?.().catch(() => false); // ask the browser not to clear them
     let cache: Cache;
