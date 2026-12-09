@@ -159,26 +159,66 @@ final class SourPhoneTests: XCTestCase {
             tap(named("Confirm"))
             sleep(2)
         }
+        closeGreeting()
     }
 
-    // the top of the floating mini player and tab bar (Sail: they float over the page, so a tap on a row
-    // under them lands on them: on the mini player it opens Now Playing)
+    // the holiday greeting (December on GitHub's Macs: "Happy holidays! The Christmas (December) skin is on.")
+    // sits low over the page until it's closed, as people close it: its Close (on its own row, the line's
+    // Close is the same word)
+    func closeGreeting() {
+        let text = any("skin is on")
+        guard text.exists else { return }
+        let row = text.frame
+        let close = app.buttons.matching(NSPredicate(format: "label ==[c] 'Close'")).allElementsBoundByIndex
+            .filter { $0.exists && $0.frame.midY > row.minY - 12 && $0.frame.midY < row.maxY + 12 }
+            .first
+        if let close {
+            tap(close)
+            sleep(1)
+        }
+    }
+
+    // the top of what floats low over the page: the mini player, the tab bar, the newer-build line and the
+    // holiday greeting (Sail: a tap on a row under them lands on them; on the mini player it opens Now Playing)
     func barsTop() -> CGFloat {
+        let height = app.windows.firstMatch.frame.height
         var top = app.windows.firstMatch.frame.maxY
         if tabs.exists { top = min(top, tabs.frame.minY) }
-        let card = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS[c] 'Open Now Playing' OR label CONTAINS[c] 'fullscreen player'"))
-            .firstMatch
-        if card.exists, card.frame.height > 0 { top = min(top, card.frame.minY) }
+        let floating = NSPredicate(format: "label CONTAINS[c] 'Open Now Playing' OR label CONTAINS[c] 'fullscreen player' OR label CONTAINS[c] 'update in SideStore' OR label CONTAINS[c] 'skin is on'")
+        let low = app.descendants(matching: .any).matching(floating).allElementsBoundByIndex
+            .filter { $0.exists && $0.frame.height > 0 && $0.frame.height < 140 && $0.frame.minY > height * 0.5 }
+        for el in low { top = min(top, el.frame.minY) }
         return top
     }
 
-    // scrolls the page until the element can be tapped and isn't under the floating bars
+    // scrolls the page until the element can be tapped and isn't under what floats low
     func reveal(_ el: XCUIElement) {
+        let height = app.windows.firstMatch.frame.height
         for _ in 0..<10 where el.exists && (!el.isHittable || el.frame.maxY > barsTop() - 4) {
+            if el.isHittable && el.frame.minY < height * 0.3 { break } // as far as it goes
             app.swipeUp(velocity: .slow)
             sleep(1)
         }
+    }
+
+    // drags the page by hand, without a fling: what is at y ends up at about y2 (on the left edge, where
+    // pages have no buttons)
+    func dragPage(from y: CGFloat, to y2: CGFloat) {
+        let window = app.windows.firstMatch
+        let origin = window.coordinate(withNormalizedOffset: .zero)
+        let x = window.frame.width * 0.06
+        origin.withOffset(CGVector(dx: x, dy: y))
+            .press(forDuration: 0.15, thenDragTo: origin.withOffset(CGVector(dx: x, dy: y2)), withVelocity: .slow, thenHoldForDuration: 0.4)
+    }
+
+    // the mock music server's log has the song asked for (a player or a download), waiting up to `wait`
+    func askedFor(_ id: String, wait: TimeInterval) -> Bool {
+        let until = Date().addingTimeInterval(wait)
+        repeat {
+            if asked(id) > 0 { return true }
+            sleep(1)
+        } while Date() < until
+        return asked(id) > 0
     }
 
     // the mini player: the lowest thing on the screen that shows the playing song (0.17: the whole card is
@@ -191,9 +231,10 @@ final class SourPhoneTests: XCTestCase {
         repeat {
             let height = app.windows.firstMatch.frame.height
             for p in [card, named] {
+                // (not a song's row in a list: "Song 1 ... Lemon Drop · 0:40")
                 let found = app.descendants(matching: .any).matching(p)
                     .allElementsBoundByIndex
-                    .filter { $0.exists && $0.frame.minY > height * 0.55 && $0.frame.height < 140 }
+                    .filter { $0.exists && $0.frame.minY > height * 0.55 && $0.frame.height < 140 && !$0.label.contains("·") }
                     .max { $0.frame.minY < $1.frame.minY }
                 if let found { return found }
             }
@@ -299,6 +340,7 @@ final class SourPhoneTests: XCTestCase {
 
     // Home > Library > Albums > the first album (long names, like real soundtracks)
     func openFirstAlbum() -> Bool {
+        prompts()
         tap(named("Home"))
         sleep(2)
         let albums = named("Albums")
@@ -432,6 +474,7 @@ final class SourPhoneTests: XCTestCase {
         sleep(4)
         prompts()
         check(miniPlayer("Song 1", wait: 15) != nil, "the song plays: the mini player shows")
+        check(askedFor("so0", wait: 15), "the song plays: the music server was asked for it")
         shot("playing")
 
         // sideways: still the phone layout, nothing cut off
@@ -509,14 +552,41 @@ final class SourPhoneTests: XCTestCase {
             return
         }
         sleep(2)
-        let more = named("More")
-        check(more.exists, "the album page has More")
-        tap(more)
-        let download = named("Download")
-        check(download.waitForExistence(timeout: 10), "More offers Download")
-        shot("album-more")
-        tap(download)
-        sleep(3)
+        check(named("More").exists, "the album page has More")
+        // The menu comes up under the finger, and an item that has a menu of its own opens it when it lands
+        // there (submenus open on hover, and after a tap the "mouse" stays where the finger was): Favorite's
+        // menu then covers Download. So More goes to the middle of the screen first, where what lands under
+        // the finger (Play as videos .. Pin to sidebar) has none; if a menu still stays open, try once more.
+        var chosen = false
+        for (attempt, place) in [CGFloat(0.52), 0.47].enumerated() where !chosen {
+            let more = named("More")
+            let height = app.windows.firstMatch.frame.height
+            if more.exists, abs(more.frame.midY - height * place) > height * 0.06 {
+                dragPage(from: more.frame.midY, to: height * place)
+                sleep(2)
+            }
+            tap(more)
+            let download = named("Download")
+            let offered = download.waitForExistence(timeout: 10)
+            if attempt == 0 { check(offered, "More offers Download") }
+            sleep(1)
+            shot("album-more")
+            guard offered else { break }
+            tap(download)
+            sleep(3)
+            chosen = !named("Download").exists
+            if !chosen {
+                note("NOTE the album menu stayed open after Download (a menu that opened by itself under the finger was over it)")
+                shot("album-menu-stuck")
+                // a tap outside closes the menus
+                app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+                sleep(2)
+                if named("Download").exists {
+                    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+                    sleep(2)
+                }
+            }
+        }
         shot("album-downloading")
         openDownloads()
         shot("downloads")
