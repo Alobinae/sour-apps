@@ -200,10 +200,16 @@ const signInWithSaved = async (
     if (server.type === ServerType.NAVIDROME && vault.kind() === 'tauri') {
         let result;
         try {
-            result = await vault.ndLogin(server.id, base);
+            result = await vault.ndLogin(server.id, base, server.username);
         } catch (error) {
             const e = error as { message?: string; status?: number };
             const text = `${e.status ?? ''} ${e.message ?? String(error)}`;
+            // nothing kept for this server: the Sign in again sheet asks (never "can't reach")
+            if (/no-password/.test(text)) return null;
+            if (/no-username/.test(text)) {
+                const password = await getSavedPassword(server.id);
+                return password ? loginWithPassword(server, base, password) : null;
+            }
             if (/\b429\b|too many/i.test(text)) throw new LoginError('rate-limited', text);
             if (/\b40[13]\b|invalid|wrong|unauthori[sz]ed/i.test(text)) {
                 throw new LoginError('wrong-password', text);

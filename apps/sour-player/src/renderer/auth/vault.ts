@@ -49,7 +49,7 @@ interface Backend {
 interface TauriVaultBridge {
     available?: () => boolean | Promise<boolean>;
     get: (key: string) => null | Promise<null | string | undefined> | string | undefined;
-    ndLogin?: (serverKey: string, base: string) => Promise<NdLoginResult | null>;
+    ndLogin?: (serverKey: string, base: string, username?: string) => Promise<NdLoginResult | null>;
     remove: (key: string) => Promise<unknown> | unknown;
     set: (key: string, value: string) => Promise<unknown> | unknown;
 }
@@ -188,10 +188,15 @@ export const vault = {
     kind: (): VaultKind => pickBackend().kind,
 
     // Tauri signs in to Navidrome itself with the saved password: only the new tokens come back
-    ndLogin: async (serverKey: string, base: string): Promise<NdLoginResult | null | undefined> => {
+    // (the user name goes along: the saved password is only the password)
+    ndLogin: async (
+        serverKey: string,
+        base: string,
+        username?: string,
+    ): Promise<NdLoginResult | null | undefined> => {
         const bridge = tauriBridge();
         if (!bridge?.ndLogin) return undefined;
-        return bridge.ndLogin(serverKey, base);
+        return bridge.ndLogin(serverKey, base, username);
     },
 
     remove: async (key: string): Promise<void> => {
