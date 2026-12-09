@@ -1,15 +1,33 @@
 /* stylelint-disable selector-class-pattern, no-descending-specificity */
 
-/* ---------- the deck: a glass capsule floating at the bottom, centred ---------- */
+/*
+ * The deck: two floating pieces at the bottom, centred - the record (a spinning disc with a progress ring,
+ * the names, a seek line, previous / next) and the dock (a small pill of buttons). The space between them
+ * belongs to the page.
+ */
 .deck {
     position: absolute;
     right: 0;
     bottom: var(--sail-deck-gap);
     left: 0;
     z-index: 110;
-    width: min(980px, calc(100% - 32px));
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+    justify-content: center;
+    width: fit-content;
+    max-width: calc(100% - 32px);
     height: var(--sail-deck-h);
     margin-inline: auto;
+    pointer-events: none;
+}
+
+.record,
+.dock {
+    position: relative;
+    display: flex;
+    align-items: center;
+    pointer-events: auto;
     background: linear-gradient(var(--sail-surface), var(--sail-surface)), var(--sail-glass);
     border: 1px solid var(--sail-line);
     border-radius: var(--sail-r-pill);
@@ -19,76 +37,120 @@
     backdrop-filter: blur(28px) saturate(1.5);
 }
 
-/* a soft pool of the accent behind the cover */
-.deck::before {
+/* ---------- the record ---------- */
+.record {
+    gap: 12px;
+    width: clamp(330px, 36vw, 480px);
+    min-width: 0;
+    padding: 0 10px 0 5px;
+}
+
+/* a soft pool of the accent behind the disc */
+.record::before {
     position: absolute;
     inset: 0;
     pointer-events: none;
     content: '';
     background: radial-gradient(
-        260px 120px at 40px 50%,
-        color-mix(in srgb, var(--sail-accent) 12%, transparent),
+        220px 110px at 36px 50%,
+        color-mix(in srgb, var(--sail-accent) 14%, transparent),
         transparent 70%
     );
     border-radius: inherit;
 }
 
-.grid {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    gap: 16px;
-    align-items: center;
-    height: 100%;
-    padding: 0 12px 2px;
-}
-
-/* ---------- left: what's playing ---------- */
-.now {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    min-width: 0;
-}
-
-.cover {
+/* the disc: cover art on a record, the progress ring around it; a click plays or pauses */
+.disc {
     position: relative;
     flex-shrink: 0;
-    width: 52px;
-    height: 52px;
+    width: 64px;
+    height: 64px;
     padding: 0;
-    overflow: hidden;
+    color: #fff;
     cursor: pointer;
-    background: var(--sail-surface-2);
+    background: none;
     border: 0;
-    border-radius: 14px;
-    box-shadow: 0 6px 18px -8px rgb(0 0 0 / 60%);
-    transition:
-        transform 200ms var(--sail-ease),
-        box-shadow 200ms var(--sail-ease);
+    border-radius: 50%;
+    transition: transform 200ms var(--sail-ease);
 }
 
-.cover:hover:not(:disabled) {
-    box-shadow: 0 12px 26px -10px rgb(0 0 0 / 70%);
-    transform: translateY(-2px) scale(1.04);
-}
-
-.cover:active:not(:disabled) {
-    transform: scale(0.97);
-}
-
-.cover:disabled {
+.disc:disabled {
     cursor: default;
 }
 
-.cover-image {
+.disc:active:not(:disabled) {
+    transform: scale(0.95);
+}
+
+.ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+}
+
+.ring circle {
+    fill: none;
+    stroke-width: 3;
+}
+
+.ring-track {
+    stroke: color-mix(in srgb, var(--sail-fg) 13%, transparent);
+}
+
+.ring-fill {
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--sail-accent) 60%, transparent));
+    stroke: var(--sail-accent);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 300ms linear;
+}
+
+/* radio: no end to show, the ring breathes instead */
+.ring-live .ring-track {
+    stroke: var(--sail-accent);
+    animation: breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes breathe {
+    50% {
+        opacity: 0.35;
+    }
+}
+
+.vinyl {
+    position: absolute;
+    inset: 7px;
+    z-index: 0;
+    overflow: hidden;
+    background:
+        repeating-radial-gradient(circle, rgb(255 255 255 / 5%) 0 1px, transparent 1px 3px),
+        #111;
+    border-radius: 50%;
+    box-shadow:
+        0 6px 16px -6px rgb(0 0 0 / 70%),
+        inset 0 0 0 1px rgb(255 255 255 / 8%);
+    isolation: isolate;
+}
+
+.spinning .vinyl {
+    animation: spin 16s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.art {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    border-radius: inherit;
+    border-radius: 50%;
 }
 
-.cover-blank {
+.art-blank {
     display: grid;
     place-items: center;
     width: 100%;
@@ -96,10 +158,60 @@
     color: var(--sail-muted);
 }
 
-.text {
+/* the spindle hole */
+.hole {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 2;
+    width: 9px;
+    height: 9px;
+    margin: -4.5px 0 0 -4.5px;
+    background: var(--sail-bg);
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px rgb(255 255 255 / 22%);
+}
+
+/* play / pause: always there while paused, on hover while playing */
+.glyph {
+    position: absolute;
+    inset: 7px;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    pointer-events: none;
+    background: rgb(0 0 0 / 42%);
+    border-radius: 50%;
+    opacity: 0;
+    fill: #fff;
+    transition: opacity 160ms var(--sail-ease);
+}
+
+.paused .glyph,
+.disc:hover:not(:disabled) .glyph,
+.disc:focus-visible .glyph {
+    opacity: 1;
+}
+
+.disc:disabled .glyph {
+    opacity: 0;
+}
+
+/* the names and the seek line */
+.details {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+}
+
+.names {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 1px;
     min-width: 0;
 }
 
@@ -112,17 +224,25 @@
 
 .title {
     min-width: 0;
+    padding: 0;
     overflow: hidden;
+    text-overflow: ellipsis;
+    font: inherit;
     font-size: 14px;
     font-weight: 650;
     color: var(--sail-fg);
-    text-decoration: none;
-    text-overflow: ellipsis;
+    text-align: left;
     letter-spacing: -0.005em;
     white-space: nowrap;
+    background: none;
+    border: 0;
 }
 
-a.title:hover {
+button.title {
+    cursor: pointer;
+}
+
+button.title:hover {
     text-decoration: underline;
     text-decoration-color: color-mix(in srgb, var(--sail-fg) 35%, transparent);
     text-underline-offset: 3px;
@@ -136,17 +256,137 @@ a.title:hover {
 .artist {
     min-width: 0;
     overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 12.5px;
     color: var(--sail-muted);
-    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .artist-text {
     overflow: hidden;
-    font-size: 12.5px !important;
     text-overflow: ellipsis;
+    font-size: 12.5px !important;
     white-space: nowrap;
+}
+
+.live-tag {
+    align-self: flex-start;
+    padding: 1px 8px;
+    margin-top: 6px;
+    font-size: 10px;
+    font-weight: 750;
+    color: var(--sail-on-accent);
+    letter-spacing: 0.1em;
+    background: var(--sail-accent);
+    border-radius: var(--sail-r-pill);
+}
+
+/* the seek line: times at both ends */
+.seek {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    height: 16px;
+    margin-top: 4px;
+}
+
+.time {
+    flex-shrink: 0;
+    min-width: 30px;
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--sail-muted);
+}
+
+.time:last-child {
+    text-align: right;
+}
+
+.track {
+    position: relative;
+    flex: 1;
+    height: 16px;
+    touch-action: none;
+    cursor: pointer;
+    outline: none;
+}
+
+.rail {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    left: 0;
+    height: 3px;
+    background: color-mix(in srgb, var(--sail-fg) 14%, transparent);
+    border-radius: 3px;
+    transform: translateY(-50%);
+    transition: height 160ms var(--sail-ease);
+}
+
+.fill {
+    height: 100%;
+    background: var(--sail-accent);
+    border-radius: inherit;
+}
+
+.thumb {
+    position: absolute;
+    top: 50%;
+    width: 11px;
+    height: 11px;
+    margin: -5.5px 0 0 -5.5px;
+    pointer-events: none;
+    background: var(--sail-fg);
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 3px color-mix(in srgb, var(--sail-accent) 45%, transparent),
+        0 2px 6px rgb(0 0 0 / 40%);
+    opacity: 0;
+    transform: scale(0.5);
+    transition:
+        opacity 160ms var(--sail-ease),
+        transform 160ms var(--sail-ease);
+}
+
+.live .rail,
+.track:focus-visible .rail {
+    height: 5px;
+}
+
+.live .thumb,
+.track:focus-visible .thumb {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.tip {
+    position: absolute;
+    bottom: calc(100% + 12px);
+    padding: 4px 9px;
+    font-size: 11.5px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    color: var(--sail-bg);
+    white-space: nowrap;
+    pointer-events: none;
+    background: var(--sail-fg);
+    border-radius: var(--sail-r-pill);
+    box-shadow: 0 8px 20px -6px rgb(0 0 0 / 45%);
+    transform: translateX(-50%);
+}
+
+/* previous / next */
+.skips {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+}
+
+.skip {
+    color: var(--sail-fg);
+    fill: currentcolor;
 }
 
 /* ---------- buttons ---------- */
@@ -188,79 +428,15 @@ a.title:hover {
     background: color-mix(in srgb, var(--sail-accent) 14%, transparent);
 }
 
-/* ---------- middle: the transport ---------- */
-.transport {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    justify-self: center;
-}
-
-.skip {
-    width: 40px;
-    height: 40px;
+.skip.button {
     color: var(--sail-fg);
-    fill: currentcolor;
 }
 
-/* shuffle and repeat stay quiet until you reach for the deck (or they're on) */
-.minor {
-    width: 32px;
-    height: 32px;
-    opacity: 0.55;
-}
-
-.deck:hover .minor,
-.deck:focus-within .minor,
-.minor.on {
-    opacity: 1;
-}
-
-.play {
-    display: grid;
+/* ---------- the dock ---------- */
+.dock {
     flex-shrink: 0;
-    place-items: center;
-    width: 50px;
-    height: 50px;
-    padding: 0;
-    margin: 0 6px;
-    color: var(--sail-on-accent);
-    cursor: pointer;
-    background: var(--sail-accent);
-    border: 0;
-    border-radius: 50%;
-    box-shadow:
-        0 8px 22px -8px color-mix(in srgb, var(--sail-accent) 80%, transparent),
-        inset 0 1px 0 rgb(255 255 255 / 22%);
-    transition:
-        transform 200ms var(--sail-ease),
-        box-shadow 200ms var(--sail-ease);
-    fill: currentcolor;
-}
-
-.play:hover:not(:disabled) {
-    box-shadow:
-        0 12px 30px -8px color-mix(in srgb, var(--sail-accent) 90%, transparent),
-        inset 0 1px 0 rgb(255 255 255 / 26%);
-    transform: scale(1.06);
-}
-
-.play:active:not(:disabled) {
-    transform: scale(0.94);
-}
-
-.play:disabled {
-    cursor: default;
-    opacity: 0.5;
-}
-
-/* ---------- right: the everyday buttons ---------- */
-.right {
-    display: flex;
     gap: 2px;
-    align-items: center;
-    justify-content: flex-end;
-    min-width: 0;
+    padding: 0 10px;
 }
 
 .helpers {
@@ -274,9 +450,19 @@ a.title:hover {
     display: none;
 }
 
-/* the reused buttons (heart, request) wear the deck's round shape */
-.right > :global(.mantine-ActionIcon-root),
-.right > :global(.mantine-Tooltip-root) > :global(.mantine-ActionIcon-root) {
+/* shuffle / repeat while they're on, set apart from the everyday buttons */
+.chips {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+    padding-right: 6px;
+    margin-right: 4px;
+    border-right: 1px solid var(--sail-line);
+}
+
+/* the reused buttons (heart, request) wear the dock's round shape */
+.dock > :global(.mantine-ActionIcon-root),
+.dock > :global(.mantine-Tooltip-root) > :global(.mantine-ActionIcon-root) {
     width: 36px;
     min-width: 36px;
     height: 36px;
@@ -285,7 +471,7 @@ a.title:hover {
     border-radius: 50%;
 }
 
-.right :global(.mantine-ActionIcon-root):hover {
+.dock :global(.mantine-ActionIcon-root):hover {
     color: var(--sail-fg);
     background: var(--sail-surface-2);
 }
@@ -318,8 +504,8 @@ a.title:hover {
 
 .tray {
     position: absolute;
-    right: -12px;
-    bottom: calc(100% + 30px);
+    right: -10px;
+    bottom: calc(100% + 18px);
     z-index: 5;
     display: flex;
     flex-direction: column;
@@ -327,11 +513,14 @@ a.title:hover {
     width: 400px;
     max-width: calc(100vw - 32px);
     padding: 14px;
-    background: linear-gradient(var(--sail-surface), var(--sail-surface)), var(--sail-glass);
+
+    /* solid: a blur inside the dock's glass can't see the page behind it */
+    background:
+        linear-gradient(var(--sail-surface), var(--sail-surface)),
+        color-mix(in srgb, var(--sail-bg) 97%, transparent);
     border: 1px solid var(--sail-line);
     border-radius: var(--sail-r-l);
     box-shadow: var(--sail-shadow);
-    backdrop-filter: blur(28px) saturate(1.5);
     animation: tray-in 200ms var(--sail-ease);
 }
 
@@ -380,8 +569,8 @@ a.title:hover {
     font-size: 11px;
     font-weight: 750;
     color: var(--sail-muted);
-    letter-spacing: 0.08em;
     text-transform: uppercase;
+    letter-spacing: 0.08em;
 }
 
 .tiles {
@@ -461,120 +650,43 @@ a.title:hover {
     display: none;
 }
 
-/* ---------- the progress line along the bottom edge ---------- */
-.progress {
-    position: absolute;
-    right: 36px;
-    bottom: 0;
-    left: 36px;
-    z-index: 2;
-    height: 14px;
-}
-
-.track {
-    position: absolute;
-    inset: 0;
-    cursor: pointer;
-    outline: none;
-    touch-action: none;
-}
-
-.rail {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: 3px;
-    background: color-mix(in srgb, var(--sail-fg) 14%, transparent);
-    border-radius: 3px;
-    transition: height 160ms var(--sail-ease);
-}
-
-.fill {
-    height: 100%;
-    background: var(--sail-accent);
-    border-radius: inherit;
-    box-shadow: 0 0 12px color-mix(in srgb, var(--sail-accent) 55%, transparent);
-}
-
-.thumb {
-    position: absolute;
-    bottom: -4.5px;
-    width: 12px;
-    height: 12px;
-    margin-left: -6px;
-    pointer-events: none;
-    background: var(--sail-fg);
-    border-radius: 50%;
-    box-shadow:
-        0 0 0 3px color-mix(in srgb, var(--sail-accent) 45%, transparent),
-        0 2px 6px rgb(0 0 0 / 40%);
-    opacity: 0;
-    transform: scale(0.5);
-    transition:
-        opacity 160ms var(--sail-ease),
-        transform 160ms var(--sail-ease),
-        bottom 160ms var(--sail-ease);
-}
-
-.live .rail,
-.track:focus-visible .rail {
-    height: 5px;
-}
-
-.live .thumb,
-.track:focus-visible .thumb {
-    bottom: -3.5px;
-    opacity: 1;
-    transform: scale(1);
-}
-
-.tip {
-    position: absolute;
-    bottom: calc(var(--sail-deck-h) + 10px);
-    padding: 5px 10px;
-    font-size: 12px;
-    font-weight: 650;
-    font-variant-numeric: tabular-nums;
-    color: var(--sail-bg);
-    white-space: nowrap;
-    pointer-events: none;
-    background: var(--sail-fg);
-    border-radius: var(--sail-r-pill);
-    box-shadow: 0 8px 20px -6px rgb(0 0 0 / 45%);
-    transform: translateX(-50%);
-}
-
-.tip-total {
-    font-weight: 500;
-    opacity: 0.6;
-}
-
 /* ---------- special moments ---------- */
 
-/* Group Play blind round: listeners can't see what's playing */
-:global(.sour-blind) .now {
+/* Group Play blind round: listeners can't see what's playing (the disc still plays and pauses) */
+:global(.sour-blind) .vinyl,
+:global(.sour-blind) .names {
     pointer-events: none;
     filter: blur(14px);
 }
 
-/* smaller windows: shuffle and repeat fold away first */
+/* smaller windows: the record narrows, then the times fold away */
 @media (width < 900px) {
-    /* (the helpers stay: the Hermes Music update button must always be reachable) */
-    .minor {
-        display: none;
-    }
-
-    .grid {
-        gap: 10px;
+    .record {
+        width: clamp(260px, 48vw, 420px);
     }
 }
 
-/* calm (reduced motion or simple mode): no lifting or squishing */
-:global(.sour-calm) .cover:hover:not(:disabled),
-:global(.sour-calm) .cover:active:not(:disabled),
-:global(.sour-calm) .play:hover:not(:disabled),
-:global(.sour-calm) .play:active:not(:disabled),
+@media (width < 640px) {
+    .time {
+        display: none;
+    }
+
+    .deck {
+        gap: 6px;
+    }
+
+    .dock {
+        padding: 0 6px;
+    }
+}
+
+/* calm (reduced motion or simple mode): no spinning, lifting or squishing */
+:global(.sour-calm) .spinning .vinyl,
+:global(.sour-calm) .ring-live .ring-track {
+    animation: none;
+}
+
+:global(.sour-calm) .disc:active:not(:disabled),
 :global(.sour-calm) .button:active:not(:disabled) {
     transform: none;
 }

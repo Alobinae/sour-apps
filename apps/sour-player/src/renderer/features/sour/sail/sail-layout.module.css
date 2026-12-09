@@ -83,3 +83,8 @@
 :global(.sour-contrast) .layout {
     background: #000;
 }
+
+/* the Sour Stage ends above the deck */
+:global(html.sour-sail) {
+    --stage-bottom: calc(76px + 14px * 2);
+}

@@ -56,6 +56,11 @@
     }
 }
 
+/* Sail: above the floating deck */
+:global(html.sour-sail) .greeting {
+    bottom: calc(76px + 14px * 2 + 14px);
+}
+
 /* phones: full width above the player and the bottom bar, instead of a squashed pill */
 @media (width <= 768px) {
     .greeting {

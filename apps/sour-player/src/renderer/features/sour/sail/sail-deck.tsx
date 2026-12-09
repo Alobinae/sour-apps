@@ -12,7 +12,6 @@ import {
     type WheelEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
 import styles from './sail-deck.module.css';
 
@@ -70,7 +69,6 @@ import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { VersionPill } from '/@/renderer/features/sour/versions/version-picker';
 import { PlayerBarVisualizer } from '/@/renderer/features/sour/visualizer/sour-visualizer';
 import { useHotkeys } from '/@/renderer/hooks/use-hotkeys';
-import { AppRoute } from '/@/renderer/router/routes';
 import {
     useAppStoreActions,
     useHotkeySettings,
@@ -99,11 +97,14 @@ import { useThrottledValue } from '/@/shared/hooks/use-throttled-value';
 import { LibraryItem } from '/@/shared/types/domain-types';
 import { PlayerRepeat, PlayerShuffle, PlayerStatus, PlayerType } from '/@/shared/types/types';
 
-// The deck: Sail's player, a glass capsule floating at the bottom. What's playing on the left (the cover
-// opens the Sour Stage), the transport in the middle, the everyday buttons on the right and everything
-// else behind "more". The progress is the thin line along its bottom edge. The invisible helpers that
-// used to live in the player bar (SourWatchers, listen along, the Hermes Music update) are mounted here,
-// once.
+// The deck (0.17): Sail's player is not a bar. It is two floating pieces at the bottom of the window:
+// - the record: the cover as a spinning disc with the song's progress as a ring around it (click the disc to
+//   play or pause), the title (opens the Sour Stage) and the artist, a small seek line with the times, and
+//   previous / next;
+// - the dock, a small pill beside it: favourite, lyrics, the queue, volume and "more". Shuffle and repeat live
+//   in "more" and show up in the dock while they're on.
+// The invisible helpers that used to live in the player bar (SourWatchers, listen along, the Hermes Music
+// update) are mounted here, once.
 export const SailDeck = () => {
     const hidden = useSourStore((s) => s.look.hiddenButtons);
     // Simple mode: play, request music, lyrics, favourite, queue and volume only
@@ -135,35 +136,165 @@ export const SailDeck = () => {
                 className={clsx(styles.deck, PlaybackSelectors.mediaPlayer)}
                 id="sail-deck"
             >
-                <div className={styles.grid}>
-                    <NowPlaying />
-                    <Transport />
-                    <div className={styles.right}>
-                        <div className={styles.helpers}>
-                            <HermesUpdateButton />
-                            <ListenAlong />
-                            <AlongHost />
-                        </div>
-                        {simple && show('request') && <RequestButton />}
-                        {showFavorites && !podcast && !radio && <FavoriteButton />}
-                        <LyricsButton />
-                        <QueueButton />
-                        {playbackType === PlayerType.DLNA ? <DlnaVolumeButton /> : <VolumeButton />}
-                        {!simple && <More show={show} />}
-                    </div>
+                <div className={styles.record} data-sail-now>
+                    <Disc />
+                    <Details />
+                    {!radio && <Skips />}
                 </div>
-                {!radio && <Progress />}
+                <div className={styles.dock}>
+                    <div className={styles.helpers}>
+                        <HermesUpdateButton />
+                        <ListenAlong />
+                        <AlongHost />
+                    </div>
+                    {!radio && <ModeChips />}
+                    {simple && show('request') && <RequestButton />}
+                    {showFavorites && !podcast && !radio && <FavoriteButton />}
+                    <LyricsButton />
+                    <QueueButton />
+                    {playbackType === PlayerType.DLNA ? <DlnaVolumeButton /> : <VolumeButton />}
+                    {!simple && <More show={show} />}
+                </div>
             </section>
         </>
     );
 };
 
-// ---------- left: the cover, the title and the artist ----------
-const NowPlaying = () => {
+// ---------- the record: disc, names, seek line, previous / next ----------
+const RING_R = 30;
+const RING = 2 * Math.PI * RING_R;
+
+// the disc: the cover (or the station's picture), spinning while it plays; play / pause on click
+const Disc = () => {
+    const { t } = useTranslation();
+    const song = usePlayerSong();
+    const status = usePlayerStatus();
+    const { mediaTogglePlayPause } = usePlayer();
+    const radio = useIsRadioActive();
+    const radioPlaying = useIsPlayingRadio();
+    const { currentStationArt, currentStreamUrl } = useRadioPlayer();
+    const { pause, play } = useRadioControls();
+
+    const paused = radio ? !radioPlaying : status !== PlayerStatus.PLAYING;
+    const toggle = () => {
+        if (!radio) mediaTogglePlayPause();
+        else if (radioPlaying) pause();
+        else if (currentStreamUrl) play();
+    };
+    const songMenu = (e: ReactMouseEvent<HTMLElement>) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!song || radio) return;
+        ContextMenuController.call({ cmd: { items: [song], type: LibraryItem.SONG }, event: e });
+    };
+    const label = paused ? t('player.play') : t('player.pause');
+
+    let art: ReactNode;
+    if (radio) {
+        art =
+            currentStationArt?.imageId || currentStationArt?.imageUrl ? (
+                <ItemImage
+                    className={styles.art}
+                    containerClassName={styles.art}
+                    enableDebounce={false}
+                    enableViewport={false}
+                    id={currentStationArt?.imageId ?? undefined}
+                    itemType={LibraryItem.RADIO_STATION}
+                    serverId={currentStationArt?.serverId}
+                    src={currentStationArt?.imageUrl ?? ''}
+                    thumbHash={currentStationArt?.thumbHash ?? null}
+                    type="table"
+                />
+            ) : (
+                <span className={styles.artBlank}>
+                    <Icon icon="radio" pixel="online" size={22} />
+                </span>
+            );
+    } else {
+        art = song ? (
+            <ItemImage
+                blurHash={song.blurHash}
+                className={clsx(styles.art, PlaybackSelectors.playerCoverArt)}
+                containerClassName={styles.art}
+                enableDebounce={false}
+                enableViewport={false}
+                explicitStatus={song.explicitStatus}
+                fetchPriority="high"
+                id={song.imageId}
+                itemType={LibraryItem.SONG}
+                serverId={song._serverId}
+                thumbHash={song.thumbHash}
+                type="table"
+            />
+        ) : (
+            <span className={styles.artBlank}>
+                <Icon icon="itemSong" pixel="note" size={22} />
+            </span>
+        );
+    }
+
+    return (
+        <Tooltip label={label} openDelay={400}>
+            <button
+                aria-label={label}
+                className={clsx(
+                    styles.disc,
+                    paused ? styles.paused : styles.spinning,
+                    paused
+                        ? PlaybackSelectors.playerStatePaused
+                        : PlaybackSelectors.playerStatePlaying,
+                )}
+                disabled={radio ? !currentStreamUrl : !song}
+                onClick={toggle}
+                onContextMenu={songMenu}
+                type="button"
+            >
+                <Ring radio={radio} />
+                <span className={styles.vinyl}>
+                    {art}
+                    <span className={styles.hole} />
+                </span>
+                <span className={styles.glyph}>
+                    <Icon fill="inherit" icon={paused ? 'mediaPlay' : 'mediaPause'} size={20} />
+                </span>
+            </button>
+        </Tooltip>
+    );
+};
+
+// the song's progress as a ring around the disc (its own component: it changes every tick, the disc doesn't)
+const Ring = ({ radio }: { radio: boolean }) => {
+    const song = usePlayerSong();
+    const time = usePlayerTimestamp();
+    const duration = song?.duration ? song.duration / 1000 : 0;
+    const done = !radio && duration ? Math.min(1, Math.max(0, time / duration)) : 0;
+    return (
+        <svg
+            aria-hidden
+            className={clsx(styles.ring, radio && styles.ringLive)}
+            viewBox="0 0 64 64"
+        >
+            <circle className={styles.ringTrack} cx="32" cy="32" r={RING_R} />
+            {!radio && (
+                <circle
+                    className={styles.ringFill}
+                    cx="32"
+                    cy="32"
+                    r={RING_R}
+                    strokeDasharray={RING}
+                    strokeDashoffset={RING * (1 - done)}
+                />
+            )}
+        </svg>
+    );
+};
+
+// the title (opens the Sour Stage), the artist and the seek line (radio: what's on and a LIVE tag)
+const Details = () => {
     const { t } = useTranslation();
     const song = usePlayerSong();
     const radio = useIsRadioActive();
-    const { currentStationArt, metadata, stationName } = useRadioPlayer();
+    const { metadata, stationName } = useRadioPlayer();
     const stageOpen = useStageOpen();
 
     const songMenu = (e: ReactMouseEvent<HTMLElement>) => {
@@ -175,33 +306,8 @@ const NowPlaying = () => {
 
     if (radio) {
         return (
-            <div className={styles.now} data-sail-now>
-                <button
-                    aria-label="Sour Stage"
-                    className={styles.cover}
-                    onClick={() => toggleStage(true)}
-                    type="button"
-                >
-                    {currentStationArt?.imageId || currentStationArt?.imageUrl ? (
-                        <ItemImage
-                            className={styles.coverImage}
-                            containerClassName={styles.coverImage}
-                            enableDebounce={false}
-                            enableViewport={false}
-                            id={currentStationArt?.imageId ?? undefined}
-                            itemType={LibraryItem.RADIO_STATION}
-                            serverId={currentStationArt?.serverId}
-                            src={currentStationArt?.imageUrl ?? ''}
-                            thumbHash={currentStationArt?.thumbHash ?? null}
-                            type="table"
-                        />
-                    ) : (
-                        <span className={styles.coverBlank}>
-                            <Icon icon="radio" pixel="online" size={22} />
-                        </span>
-                    )}
-                </button>
-                <div className={styles.text}>
+            <div className={styles.details}>
+                <div className={styles.names}>
                     <span className={clsx(styles.title, PlaybackSelectors.songTitle)}>
                         {metadata?.title || stationName || t('page.sidebar.radio')}
                     </span>
@@ -209,58 +315,34 @@ const NowPlaying = () => {
                         {metadata?.artist || (metadata?.title ? stationName : 'Live radio')}
                     </span>
                 </div>
+                <span className={styles.liveTag}>LIVE</span>
             </div>
         );
     }
 
     return (
-        <div className={styles.now} data-sail-now>
-            <Tooltip label={stageOpen ? 'Close the Sour Stage' : 'Sour Stage'} openDelay={400}>
-                <button
-                    aria-label="Sour Stage"
-                    className={styles.cover}
-                    disabled={!song}
-                    onClick={() => toggleStage()}
-                    onContextMenu={songMenu}
-                    type="button"
-                >
-                    {song ? (
-                        <ItemImage
-                            blurHash={song.blurHash}
-                            className={clsx(styles.coverImage, PlaybackSelectors.playerCoverArt)}
-                            containerClassName={styles.coverImage}
-                            enableDebounce={false}
-                            enableViewport={false}
-                            explicitStatus={song.explicitStatus}
-                            fetchPriority="high"
-                            id={song.imageId}
-                            itemType={LibraryItem.SONG}
-                            serverId={song._serverId}
-                            thumbHash={song.thumbHash}
-                            type="table"
-                        />
-                    ) : (
-                        <span className={styles.coverBlank}>
-                            <Icon icon="itemSong" pixel="note" size={22} />
-                        </span>
-                    )}
-                </button>
-            </Tooltip>
-            <div className={styles.text}>
+        <div className={styles.details}>
+            <div className={styles.names}>
                 <div className={styles.titleRow}>
                     {/* (0.15) the version you're hearing, when the song has others */}
                     {song && <VersionPill />}
                     {song ? (
-                        <Link
-                            className={clsx(styles.title, PlaybackSelectors.songTitle)}
-                            onContextMenu={songMenu}
-                            to={AppRoute.NOW_PLAYING}
+                        <Tooltip
+                            label={stageOpen ? 'Close the Sour Stage' : 'Open the Sour Stage'}
+                            openDelay={500}
                         >
-                            {song.name}
-                            {song.trackSubtitle && (
-                                <span className={styles.subtitle}> ({song.trackSubtitle})</span>
-                            )}
-                        </Link>
+                            <button
+                                className={clsx(styles.title, PlaybackSelectors.songTitle)}
+                                onClick={() => toggleStage()}
+                                onContextMenu={songMenu}
+                                type="button"
+                            >
+                                {song.name}
+                                {song.trackSubtitle && (
+                                    <span className={styles.subtitle}> ({song.trackSubtitle})</span>
+                                )}
+                            </button>
+                        </Tooltip>
                     ) : (
                         <span className={styles.title}>Nothing playing</span>
                     )}
@@ -282,94 +364,74 @@ const NowPlaying = () => {
                     )}
                 </div>
             </div>
+            <Seek />
         </div>
     );
 };
 
-// ---------- middle: shuffle, previous, play, next, repeat ----------
-const Transport = () => {
+const Skips = () => {
     const { t } = useTranslation();
-    const song = usePlayerSong();
-    const status = usePlayerStatus();
-    const shuffle = usePlayerShuffle();
-    const repeat = usePlayerRepeat();
-    const { mediaNext, mediaPrevious, mediaTogglePlayPause, toggleRepeat, toggleShuffle } =
-        usePlayer();
-    const radio = useIsRadioActive();
-    const radioPlaying = useIsPlayingRadio();
-    const { currentStreamUrl } = useRadioPlayer();
-    const { pause, play } = useRadioControls();
-
-    const paused = radio ? !radioPlaying : status !== PlayerStatus.PLAYING;
-    const togglePlay = () => {
-        if (!radio) mediaTogglePlayPause();
-        else if (radioPlaying) pause();
-        else if (currentStreamUrl) play();
-    };
-    const shuffleOn = shuffle !== PlayerShuffle.NONE;
-    const repeatOn = repeat !== PlayerRepeat.NONE;
-
+    const { mediaNext, mediaPrevious } = usePlayer();
     return (
-        <div className={styles.transport}>
-            <DeckButton
-                active={shuffleOn}
-                className={styles.minor}
-                disabled={radio}
-                label={shuffleOn ? t('player.shuffle') : t('player.shuffle', { context: 'off' })}
-                onClick={toggleShuffle}
-            >
-                <Icon icon="mediaShuffle" size={16} />
-            </DeckButton>
+        <div className={styles.skips}>
             <DeckButton
                 className={styles.skip}
-                disabled={radio}
                 label={t('player.previous')}
                 onClick={(e) => mediaPrevious(e.altKey)}
             >
-                <Icon fill="inherit" icon="mediaPrevious" size={20} />
+                <Icon fill="inherit" icon="mediaPrevious" size={18} />
             </DeckButton>
-            <Tooltip label={paused ? t('player.play') : t('player.pause')} openDelay={400}>
-                <button
-                    aria-label={paused ? t('player.play') : t('player.pause')}
-                    className={clsx(
-                        styles.play,
-                        paused
-                            ? PlaybackSelectors.playerStatePaused
-                            : PlaybackSelectors.playerStatePlaying,
-                    )}
-                    disabled={radio ? !currentStreamUrl : !song}
-                    onClick={togglePlay}
-                    type="button"
-                >
-                    <Icon fill="inherit" icon={paused ? 'mediaPlay' : 'mediaPause'} size={22} />
-                </button>
-            </Tooltip>
             <DeckButton
                 className={styles.skip}
-                disabled={radio}
                 label={t('player.next')}
                 onClick={(e) => mediaNext(e.altKey)}
             >
-                <Icon fill="inherit" icon="mediaNext" size={20} />
+                <Icon fill="inherit" icon="mediaNext" size={18} />
             </DeckButton>
-            <DeckButton
-                active={repeatOn}
-                className={styles.minor}
-                disabled={radio}
-                label={
-                    repeat === PlayerRepeat.NONE
-                        ? t('player.repeat', { context: 'off' })
-                        : repeat === PlayerRepeat.ALL
-                          ? t('player.repeat', { context: 'all' })
-                          : t('player.repeat', { context: 'one' })
-                }
-                onClick={toggleRepeat}
-            >
-                <Icon
-                    icon={repeat === PlayerRepeat.ONE ? 'mediaRepeatOne' : 'mediaRepeat'}
-                    size={16}
-                />
-            </DeckButton>
+        </div>
+    );
+};
+
+// shuffle and repeat: switches in "more"; while one is on it also sits in the dock (a click there turns it off)
+const ShuffleSwitch = () => {
+    const shuffle = usePlayerShuffle();
+    const { toggleShuffle } = usePlayer();
+    const on = shuffle !== PlayerShuffle.NONE;
+    return (
+        <DeckButton active={on} label={on ? 'Shuffle is on' : 'Shuffle'} onClick={toggleShuffle}>
+            <Icon icon="mediaShuffle" size={16} />
+        </DeckButton>
+    );
+};
+
+const RepeatSwitch = () => {
+    const repeat = usePlayerRepeat();
+    const { toggleRepeat } = usePlayer();
+    return (
+        <DeckButton
+            active={repeat !== PlayerRepeat.NONE}
+            label={
+                repeat === PlayerRepeat.NONE
+                    ? 'Repeat'
+                    : repeat === PlayerRepeat.ALL
+                      ? 'Repeating the queue'
+                      : 'Repeating this song'
+            }
+            onClick={toggleRepeat}
+        >
+            <Icon icon={repeat === PlayerRepeat.ONE ? 'mediaRepeatOne' : 'mediaRepeat'} size={16} />
+        </DeckButton>
+    );
+};
+
+const ModeChips = () => {
+    const shuffleOn = usePlayerShuffle() !== PlayerShuffle.NONE;
+    const repeatOn = usePlayerRepeat() !== PlayerRepeat.NONE;
+    if (!shuffleOn && !repeatOn) return null;
+    return (
+        <div className={styles.chips}>
+            {shuffleOn && <ShuffleSwitch />}
+            {repeatOn && <RepeatSwitch />}
         </div>
     );
 };
@@ -628,6 +690,8 @@ const Tray = ({ rating, show }: { rating: boolean; show: (id: string) => boolean
             </div>
             <span className={styles.trayHeading}>Playback</span>
             <div className={styles.tiles}>
+                {tile('Shuffle', <ShuffleSwitch />)}
+                {tile('Repeat', <RepeatSwitch />)}
                 {tile('Sleep timer', <SleepTimerButton />)}
                 {tile('Speed and sound', <PlayerConfig />)}
                 {tile('Tools', <PlaybackTools />)}
@@ -651,10 +715,10 @@ const Tray = ({ rating, show }: { rating: boolean; show: (id: string) => boolean
     );
 };
 
-// ---------- the progress line along the bottom edge ----------
+// ---------- the seek line under the names ----------
 const SEEK_RESOLVE_MS = 1000;
 
-const Progress = () => {
+const Seek = () => {
     const song = usePlayerSong();
     const duration = song?.duration ? song.duration / 1000 : 0;
     const time = usePlayerTimestamp();
@@ -716,13 +780,13 @@ const Progress = () => {
 
     const shown = drag ?? pending ?? time;
     const pct = duration ? Math.min(100, (shown / duration) * 100) : 0;
-    const tip = drag !== null ? { t: drag, x: (drag / (duration || 1)) * 100 } : null;
 
     return (
         <div
-            className={clsx(styles.progress, (hover || drag !== null) && styles.live)}
+            className={clsx(styles.seek, (hover || drag !== null) && styles.live)}
             data-sail-progress
         >
+            <span className={styles.time}>{formatDuration(Math.min(shown, duration) * 1000)}</span>
             <div
                 aria-label="Seek"
                 aria-valuemax={Math.round(duration)}
@@ -746,16 +810,13 @@ const Progress = () => {
                 <div className={styles.thumb} style={{ left: `${pct}%` }} />
                 <GroupSeekMarks duration={duration} songId={song?.id} />
                 <NoteMarks duration={duration} songId={song?.id} />
+                {hover && drag === null && duration > 0 && (
+                    <div className={styles.tip} style={{ left: `${hover.x}px` }}>
+                        {formatDuration(hover.t * 1000)}
+                    </div>
+                )}
             </div>
-            {(tip || hover) && duration > 0 && (
-                <div
-                    className={styles.tip}
-                    style={tip ? { left: `${tip.x}%` } : { left: `${hover ? hover.x : 0}px` }}
-                >
-                    {formatDuration((tip ? tip.t : (hover?.t ?? 0)) * 1000)}
-                    <span className={styles.tipTotal}> / {formatDuration(duration * 1000)}</span>
-                </div>
-            )}
+            <span className={styles.time}>{formatDuration(duration * 1000)}</span>
         </div>
     );
 };
