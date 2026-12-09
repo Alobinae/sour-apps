@@ -268,7 +268,9 @@
     position: fixed;
     right: 16px;
     bottom: calc(var(--stage-bottom, 104px) + 8px);
-    z-index: 900;
+
+    /* above the deck (110) and the Stage (190), under dialogs (200), Now Playing (240) and phone sheets (260) */
+    z-index: 195;
     width: clamp(340px, 24vw, 520px);
     padding: 8px;
     color: var(--sail-fg);

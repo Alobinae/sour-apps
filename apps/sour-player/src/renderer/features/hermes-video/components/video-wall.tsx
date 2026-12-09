@@ -45,6 +45,8 @@ export const useVideoList = () => {
             return json as VideoEntry[];
         },
         queryKey: ['video-wall', url],
+        // one more try, then the wall says it couldn't load (the app's default retries forever in builds)
+        retry: 1,
         staleTime: 5 * 60 * 1000,
     });
 };
@@ -199,8 +201,9 @@ const SailWatch = () => {
     const live = all.filter((v) => v.live);
     // (a list without live versions any more falls back to all of them)
     const on = filter === 'live' && !live.length ? 'all' : filter;
-    const base = on === 'new' ? newest : on === 'live' ? live : all;
     const needle = q.trim().toLowerCase();
+    // a search looks through every video, whichever pill is on
+    const base = needle ? all : on === 'new' ? newest : on === 'live' ? live : all;
     const shown = needle
         ? base.filter((v) => `${v.artist} ${v.song}`.toLowerCase().includes(needle))
         : base;
