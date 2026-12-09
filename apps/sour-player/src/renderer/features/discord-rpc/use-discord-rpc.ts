@@ -26,6 +26,7 @@ import {
 import { sentenceCase } from '/@/renderer/utils';
 import { logger } from '/@/renderer/utils/logger';
 import { useDebouncedCallback } from '/@/shared/hooks/use-debounced-callback';
+import { SOUR_LATEST_RELEASE_PAGE } from '/@/shared/sour-repo';
 import { LibraryItem, QueueSong, ServerType } from '/@/shared/types/domain-types';
 import { PlayerStatus } from '/@/shared/types/types';
 
@@ -224,7 +225,7 @@ export const useDiscordRpc = () => {
                     },
                     {
                         label: 'Get Sour Player',
-                        url: 'https://github.com/Urmomnumber1/feishin/releases/latest',
+                        url: SOUR_LATEST_RELEASE_PAGE,
                     },
                 ];
             }

@@ -6,6 +6,12 @@ import log from './logger';
 
 import { CITRUS_BUILD } from '/@/shared/citrus';
 import {
+    SOUR_RELEASES_API,
+    SOUR_REPO_NAME,
+    SOUR_REPO_OWNER,
+    sourReleaseFolder,
+} from '/@/shared/sour-repo';
+import {
     isNewerVersion,
     isOpenFor,
     opensForEveryone,
@@ -36,8 +42,8 @@ interface Release extends RingRelease {
     prerelease?: boolean;
 }
 
-const REPO = 'Urmomnumber1/feishin';
-const RELEASES = `https://api.github.com/repos/${REPO}/releases?per_page=30`;
+// (0.17) Alobinae/sour-apps (shared/sour-repo); 0.16 and older read the old fork
+const RELEASES = `${SOUR_RELEASES_API}?per_page=30`;
 const CHANNEL = CITRUS_BUILD ? 'citrus' : 'latest';
 const FAILURES = 'sour_update_failures';
 // the file each system's updater reads (latest.yml, latest-linux.yml, citrus.yml...)
@@ -103,9 +109,9 @@ export function startHermesUpdater(options: {
     const plainCheck = async () => {
         autoUpdater.setFeedURL({
             channel: CHANNEL,
-            owner: REPO.split('/')[0],
+            owner: SOUR_REPO_OWNER,
             provider: 'github',
-            repo: REPO.split('/')[1],
+            repo: SOUR_REPO_NAME,
         });
         autoUpdater.autoDownload = false;
         const result = await autoUpdater.checkForUpdates();
@@ -147,7 +153,7 @@ export function startHermesUpdater(options: {
         autoUpdater.setFeedURL({
             channel: CHANNEL,
             provider: 'generic',
-            url: `https://github.com/${REPO}/releases/download/${target.tag_name}/`,
+            url: sourReleaseFolder(target.tag_name),
         });
         autoUpdater.autoDownload = true;
         await autoUpdater.checkForUpdates();

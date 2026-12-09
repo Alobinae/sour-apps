@@ -2,6 +2,7 @@ import { BrowserWindow, Menu, MenuItemConstructorOptions, shell } from 'electron
 
 import packageJson from '../../package.json';
 
+import { SOUR_ISSUES_URL, SOUR_RELEASES_PAGE, SOUR_REPO_URL } from '/@/shared/sour-repo';
 import { PlayerRepeat, PlayerStatus } from '/@/shared/types/types';
 
 export type MenuPlaybackState = {
@@ -309,29 +310,21 @@ export default class MenuBuilder {
             submenu: [
                 {
                     click() {
-                        shell.openExternal('https://github.com/jeffvli/feishin');
+                        shell.openExternal(SOUR_REPO_URL);
                     },
                     label: 'Learn More',
                 },
                 {
                     click() {
-                        shell.openExternal(
-                            'https://github.com/jeffvli/feishin?tab=readme-ov-file#getting-started',
-                        );
+                        shell.openExternal(SOUR_RELEASES_PAGE);
                     },
-                    label: 'Documentation',
+                    label: "What's New",
                 },
                 {
                     click() {
-                        shell.openExternal('https://github.com/jeffvli/feishin/discussions');
+                        shell.openExternal(SOUR_ISSUES_URL);
                     },
-                    label: 'Community Discussions',
-                },
-                {
-                    click() {
-                        shell.openExternal('https://github.com/jeffvli/feishin/issues');
-                    },
-                    label: 'Search Issues',
+                    label: 'Report a Problem',
                 },
                 { type: 'separator' },
                 {
@@ -426,29 +419,21 @@ export default class MenuBuilder {
                 submenu: [
                     {
                         click() {
-                            shell.openExternal('https://github.com/jeffvli/feishin');
+                            shell.openExternal(SOUR_REPO_URL);
                         },
                         label: 'Learn More',
                     },
                     {
                         click() {
-                            shell.openExternal(
-                                'https://github.com/jeffvli/feishin?tab=readme-ov-file#getting-started',
-                            );
+                            shell.openExternal(SOUR_RELEASES_PAGE);
                         },
-                        label: 'Documentation',
+                        label: "What's New",
                     },
                     {
                         click() {
-                            shell.openExternal('https://github.com/jeffvli/feishin/discussions');
+                            shell.openExternal(SOUR_ISSUES_URL);
                         },
-                        label: 'Community Discussions',
-                    },
-                    {
-                        click() {
-                            shell.openExternal('https://github.com/jeffvli/feishin/issues');
-                        },
-                        label: 'Search Issues',
+                        label: 'Report a Problem',
                     },
                 ],
             },

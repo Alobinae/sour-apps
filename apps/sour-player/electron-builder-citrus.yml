@@ -83,7 +83,7 @@ toolsets:
 npmRebuild: false
 publish:
     provider: github
-    owner: Urmomnumber1
-    repo: feishin
+    owner: Alobinae
+    repo: sour-apps
     channel: citrus
     releaseType: draft

@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 
-export const GITHUB_RELEASES_URL = 'https://api.github.com/repos/Urmomnumber1/feishin/releases';
+import { SOUR_RELEASES_API } from '/@/shared/sour-repo';
+
+export const GITHUB_RELEASES_URL = SOUR_RELEASES_API;
 export const RELEASES_TO_FETCH = 30;
 
 export interface GitHubRelease {

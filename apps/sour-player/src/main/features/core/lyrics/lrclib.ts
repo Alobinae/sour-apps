@@ -1,5 +1,6 @@
 // Credits to https://github.com/tranxuanthang/lrcget for API implementation
 import axios, { AxiosResponse } from 'axios';
+import { app } from 'electron';
 
 import {
     InternetProviderLyricResponse,
@@ -10,6 +11,7 @@ import {
 import { orderSearchResults } from './shared';
 
 import log from '/@/main/logger';
+import { SOUR_REPO_SITE } from '/@/shared/sour-repo';
 
 const FETCH_URL = 'https://lrclib.net/api/get';
 const SEEARCH_URL = 'https://lrclib.net/api/search';
@@ -100,7 +102,7 @@ export async function query(
     try {
         result = await axios.get<LrcLibTrackResponse>(FETCH_URL, {
             headers: {
-                'User-Agent': 'LRCGET v0.2.0 (https://github.com/jeffvli/feishin)',
+                'User-Agent': `SourPlayer/${app.getVersion()} (${SOUR_REPO_SITE})`,
             },
             params: {
                 album_name: params.album,

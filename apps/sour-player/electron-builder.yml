@@ -82,10 +82,9 @@ toolsets:
     appimage: '1.0.3'
 
 npmRebuild: false
-afterAllArtifactBuild: scripts/after-all-artifact-build.mjs
 publish:
     provider: github
-    owner: Urmomnumber1
-    repo: feishin
+    owner: Alobinae
+    repo: sour-apps
     channel: latest
     releaseType: draft
