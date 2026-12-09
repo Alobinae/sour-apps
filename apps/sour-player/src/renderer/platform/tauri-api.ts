@@ -162,6 +162,15 @@ const localSettings: Api['localSettings'] = {
             .setZoom(zoomFactor / 100)
             .catch(noop),
     themeSet: (theme) => void setSetting('theme', theme).catch(noop),
+    // (0.17) the sign-in vault (auth/vault.ts): the same system password store
+    vaultAvailable: () => sourVault.available(),
+    vaultGet: (key: string) => sourVault.get(key).catch(() => null),
+    vaultRemove: (key: string) => sourVault.remove(key).catch(noop),
+    vaultSet: (key: string, value: string) =>
+        sourVault
+            .set(key, value)
+            .then(() => true)
+            .catch(() => false),
 };
 
 const furigana = () => import('/@/lyrics-conversion-api');
