@@ -241,8 +241,24 @@ const exportDiagnostics: Api['utils']['exportDiagnostics'] = async (payload) => 
     return { canceled: false, path };
 };
 
+// the tag editor's answers (src-tauri/src/tags.rs gives the Electron app's shapes)
+type TagAnswer<K extends 'readLocalImage' | 'readSongMetadataBatch' | 'writeSongTagsBatch'> =
+    Awaited<ReturnType<Api['utils'][K]>>;
+
+// a new cover picture goes over as base64 (a Uint8Array would arrive as a long list of numbers)
+const tagArtwork = (op: Parameters<Api['utils']['writeSongTagsBatch']>[3]) => {
+    if (op?.type !== 'set') {
+        return op;
+    }
+    let binary = '';
+    for (let i = 0; i < op.bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...op.bytes.subarray(i, i + 0x8000));
+    }
+    return { data: btoa(binary), mimeType: op.mimeType, type: 'set' as const };
+};
+
 const utils: Api['utils'] = {
-    cancelReadSongMetadata: noop,
+    cancelReadSongMetadata: () => fire('tags_cancel_read'),
     checkForUpdates: async () => ({ updateAvailable: false }),
     customCssUpdatedListener: (cb) =>
         bus.on('custom-css-updated', (_event, data: Parameters<typeof cb>[0]) => cb(data)),
@@ -268,9 +284,15 @@ const utils: Api['utils'] = {
     openItem: (path: string) => revealItemInDir(path),
     openLogsFolder: () => invoke('open_logs_dir'),
     playerErrorListener: onData('player-error-listener'),
-    // TODO(tauri): the tag editor (music-metadata / node-taglib in the Electron main process)
-    readLocalImage: async () => ({ error: NOT_YET, success: false }),
-    readSongMetadataBatch: async () => ({ artworkKind: 'none', error: NOT_YET, success: false }),
+    // the tag editor: src-tauri/src/tags.rs
+    readLocalImage: (filePath: string) =>
+        invoke<TagAnswer<'readLocalImage'>>('tags_read_image', { path: filePath }).catch(
+            (error) => ({ error: String(error), success: false }),
+        ),
+    readSongMetadataBatch: (filePaths: string[]) =>
+        invoke<TagAnswer<'readSongMetadataBatch'>>('tags_read_batch', { paths: filePaths }).catch(
+            (error) => ({ artworkKind: 'none' as const, error: String(error), success: false }),
+        ),
     rendererOpenCommandPalette: onData('renderer-open-command-palette'),
     rendererOpenCreatePlaylist: onData('renderer-open-create-playlist'),
     rendererOpenManageServers: onData('renderer-open-manage-servers'),
@@ -286,7 +308,13 @@ const utils: Api['utils'] = {
     setInputFocused: noop,
     startPowerSaveBlocker: (full: boolean) => invoke('power_save_start', { full }),
     stopPowerSaveBlocker: () => invoke('power_save_stop'),
-    writeSongTagsBatch: async () => ({ error: NOT_YET, success: false }),
+    writeSongTagsBatch: (filePaths, edits, removed, artworkOp) =>
+        invoke<TagAnswer<'writeSongTagsBatch'>>('tags_write_batch', {
+            artwork: tagArtwork(artworkOp),
+            edits,
+            paths: filePaths,
+            removed,
+        }).catch((error) => ({ error: String(error), success: false })),
 };
 
 // the player's messages from the tray menu, the global shortcuts and the media keys
@@ -407,43 +435,62 @@ const remote: Api['remote'] = {
     updateVolume: noop,
 };
 
-// TODO(tauri): DLNA / UPnP speakers
+// casting to speakers on the local network (DLNA / UPnP, Sonos groups): src-tauri/src/dlna
+type DlnaAnswer<K extends keyof Api['dlnaPlayer']> = Awaited<ReturnType<Api['dlnaPlayer'][K]>>;
+
+const NO_SPEAKER: DlnaAnswer<'connect'> = {
+    currentDuration: 0,
+    currentPosition: 0,
+    currentTransportState: '',
+    currentUri: '',
+    nextUri: '',
+    success: false,
+    volume: 0,
+};
+
 const dlnaPlayer: Api['dlnaPlayer'] = {
-    addGroupMember: async () => ({ success: false }),
-    cancelSpeedFile: noop,
-    checkSpeedFile: nothing,
-    clearNextUrl: noop,
-    connect: async () => ({
-        currentDuration: 0,
-        currentPosition: 0,
-        currentTransportState: '',
-        currentUri: '',
-        nextUri: '',
-        success: false,
-        volume: 0,
-    }),
+    addGroupMember: (device) =>
+        invoke<DlnaAnswer<'addGroupMember'>>('dlna_group_add', { device }).catch(() => ({
+            success: false,
+        })),
+    cancelSpeedFile: () => fire('dlna_speed_cancel'),
+    checkSpeedFile: (data) =>
+        invoke<DlnaAnswer<'checkSpeedFile'>>('dlna_speed_check', { data }).catch(() => null),
+    clearNextUrl: () => fire('dlna_clear_next'),
+    connect: (device) =>
+        invoke<DlnaAnswer<'connect'>>('dlna_connect', { device }).catch(() => NO_SPEAKER),
+    // sped-up copies are served by the Rust side itself (prepareSpeedFile / checkSpeedFile)
     createSpeedProxy: nothing,
-    destroySpeedProxy: noop,
-    disconnect: async () => true,
-    disconnectPassive: async () => true,
-    discover: async () => [],
-    getGroupState: async () => [],
-    getPosition: async () => 0,
-    getSpeakerProperties: nothing,
-    mute: noop,
-    pause: noop,
-    play: noop,
-    playUrl: noop,
-    prepareSpeedFile: nothing,
-    removeGroupMember: async () => ({ success: false }),
-    seek: noop,
-    setGroupMemberMute: noop,
-    setGroupMemberVolume: noop,
-    setNextUrl: noop,
-    setRadioMode: noop,
-    setSpeakerProperty: noop,
-    stop: noop,
-    volume: noop,
+    destroySpeedProxy: () => fire('dlna_speed_stop'),
+    disconnect: () => invoke<boolean>('dlna_disconnect').catch(() => true),
+    disconnectPassive: () => invoke<boolean>('dlna_disconnect_passive').catch(() => true),
+    discover: () => invoke<DlnaAnswer<'discover'>>('dlna_discover').catch(() => []),
+    getGroupState: () => invoke<DlnaAnswer<'getGroupState'>>('dlna_group_state').catch(() => []),
+    getPosition: () => invoke<number>('dlna_get_position').catch(() => 0),
+    getSpeakerProperties: (deviceId) =>
+        invoke<DlnaAnswer<'getSpeakerProperties'>>('dlna_speaker_properties', { deviceId }).catch(
+            () => null,
+        ),
+    mute: (muted) => fire('dlna_mute', { muted }),
+    pause: () => fire('dlna_pause'),
+    play: () => fire('dlna_play'),
+    playUrl: (url, metadata, options) =>
+        fire('dlna_play_url', { data: { metadata, url, ...options } }),
+    prepareSpeedFile: (data) => invoke('dlna_speed_prepare', { data }).catch(() => null),
+    removeGroupMember: (deviceId) =>
+        invoke<DlnaAnswer<'removeGroupMember'>>('dlna_group_remove', { deviceId }).catch(() => ({
+            success: false,
+        })),
+    seek: (seconds) => fire('dlna_seek', { seconds }),
+    setGroupMemberMute: (deviceId, muted) => fire('dlna_group_member_mute', { deviceId, muted }),
+    setGroupMemberVolume: (deviceId, volume) =>
+        fire('dlna_group_member_volume', { deviceId, volume }),
+    setNextUrl: (url, metadata) => fire('dlna_set_next_url', { metadata, url }),
+    setRadioMode: (enabled) => fire('dlna_set_radio_mode', { enabled }),
+    setSpeakerProperty: (deviceId, property, value) =>
+        fire('dlna_set_speaker_property', { deviceId, property, value }),
+    stop: () => fire('dlna_stop'),
+    volume: (value) => fire('dlna_volume', { value }),
 };
 
 const dlnaPlayerListener: Api['dlnaPlayerListener'] = {
