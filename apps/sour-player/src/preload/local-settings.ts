@@ -44,6 +44,23 @@ const passwordSet = async (password: string, server: string): Promise<boolean> =
     return ipcRenderer.invoke('password-set', password, server);
 };
 
+// (0.17) the vault (src/renderer/auth/vault.ts): passwords and the login itself, encrypted by the system
+const vaultAvailable = async (): Promise<boolean> => {
+    return ipcRenderer.invoke('vault-available');
+};
+
+const vaultGet = async (key: string): Promise<null | string> => {
+    return ipcRenderer.invoke('vault-get', key);
+};
+
+const vaultRemove = async (key: string): Promise<void> => {
+    return ipcRenderer.invoke('vault-remove', key);
+};
+
+const vaultSet = async (key: string, value: string): Promise<boolean> => {
+    return ipcRenderer.invoke('vault-set', key, value);
+};
+
 const setZoomFactor = (zoomFactor: number) => {
     webFrame.setZoomFactor(zoomFactor / 100);
 };
@@ -109,6 +126,10 @@ export const localSettings = {
     setSync,
     setZoomFactor,
     themeSet,
+    vaultAvailable,
+    vaultGet,
+    vaultRemove,
+    vaultSet,
 };
 
 export type LocalSettings = typeof localSettings;

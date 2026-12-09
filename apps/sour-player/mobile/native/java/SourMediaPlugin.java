@@ -611,4 +611,89 @@ public class SourMediaPlugin extends Plugin {
         getContext().startActivity(install);
         call.resolve();
     }
+
+    // ---------- (0.17) the vault: the login kept outside the web page (src/renderer/auth/vault.ts) ----------
+    // Each value is encrypted with an AES-256-GCM key that lives in the AndroidKeyStore (it never leaves the
+    // phone's secure hardware) and stored in SharedPreferences "sour-vault". That file is left out of backups
+    // and device transfers (setup-android.mjs): the key can't come along, so a copy would be useless anyway.
+    // Anything that can't be read (a new key after a reset, a damaged entry) answers null: one more login.
+    private static final String VAULT_ALIAS = "sour-vault";
+    private static final String VAULT_PREFS = "sour-vault";
+
+    private javax.crypto.SecretKey vaultKey() throws Exception {
+        java.security.KeyStore store = java.security.KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        java.security.Key existing = store.getKey(VAULT_ALIAS, null);
+        if (existing instanceof javax.crypto.SecretKey) return (javax.crypto.SecretKey) existing;
+        javax.crypto.KeyGenerator generator = javax.crypto.KeyGenerator.getInstance(
+            android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        generator.init(new android.security.keystore.KeyGenParameterSpec.Builder(VAULT_ALIAS,
+                android.security.keystore.KeyProperties.PURPOSE_ENCRYPT | android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build());
+        return generator.generateKey();
+    }
+
+    private android.content.SharedPreferences vaultPrefs() {
+        return getContext().getSharedPreferences(VAULT_PREFS, Context.MODE_PRIVATE);
+    }
+
+    private static boolean vaultKeyOk(String key) {
+        return key != null && !key.isEmpty() && key.length() <= 120;
+    }
+
+    @PluginMethod
+    public void vaultGet(PluginCall call) {
+        String key = call.getString("key", "");
+        JSObject r = new JSObject();
+        r.put("value", JSONObject.NULL);
+        if (!vaultKeyOk(key)) {
+            call.resolve(r);
+            return;
+        }
+        String saved = vaultPrefs().getString(key, null);
+        if (saved != null) {
+            try {
+                String[] parts = saved.split(":", 2);
+                byte[] iv = Base64.decode(parts[0], Base64.NO_WRAP);
+                byte[] data = Base64.decode(parts[1], Base64.NO_WRAP);
+                javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(javax.crypto.Cipher.DECRYPT_MODE, vaultKey(), new javax.crypto.spec.GCMParameterSpec(128, iv));
+                r.put("value", new String(cipher.doFinal(data), java.nio.charset.StandardCharsets.UTF_8));
+            } catch (Exception e) {
+                // unreadable (the key was reset): forget it
+                vaultPrefs().edit().remove(key).apply();
+            }
+        }
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void vaultSet(PluginCall call) {
+        String key = call.getString("key", "");
+        String value = call.getString("value", null);
+        if (!vaultKeyOk(key) || value == null || value.length() > 8000) {
+            call.reject("That can't be kept");
+            return;
+        }
+        try {
+            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, vaultKey());
+            byte[] data = cipher.doFinal(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            String saved = Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP) + ":" + Base64.encodeToString(data, Base64.NO_WRAP);
+            vaultPrefs().edit().putString(key, saved).apply();
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Couldn't keep it on this phone: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void vaultRemove(PluginCall call) {
+        String key = call.getString("key", "");
+        if (vaultKeyOk(key)) vaultPrefs().edit().remove(key).apply();
+        call.resolve();
+    }
 }
