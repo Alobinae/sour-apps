@@ -22,7 +22,6 @@ const PLAYER_ITEMS: Array<[PlayerItem, string]> = [
     [PlayerItem.CODEC, 'common.codec'],
     [PlayerItem.DATE, 'filter.date'],
     [PlayerItem.DISC_NUMBER, 'table.config.label.discNumber'],
-    [PlayerItem.GENRES, 'entity.genre_other'],
     [PlayerItem.RELEASE_DATE, 'filter.releaseDate'],
     [PlayerItem.RELEASE_TYPE, 'common.releaseType'],
     [PlayerItem.RELEASE_YEAR, 'filter.releaseYear'],

@@ -112,32 +112,6 @@ const formatComment = (item: Album | Song) =>
         </Spoiler>
     ) : null;
 
-const FormatGenre = (item: Album | AlbumArtist | Playlist | Song) => {
-    if (!item.genres?.length) {
-        return null;
-    }
-
-    return item.genres?.map((genre, index) => (
-        <span key={genre.id}>
-            {index > 0 && <Separator />}
-            <Text
-                component={Link}
-                fw={600}
-                isLink
-                overflow="visible"
-                size="md"
-                to={
-                    genre.id
-                        ? generatePath(AppRoute.LIBRARY_GENRES_DETAIL, { genreId: genre.id })
-                        : ''
-                }
-            >
-                {genre.name || '—'}
-            </Text>
-        </span>
-    ));
-};
-
 const BoolField = (key: boolean) =>
     key ? <Icon color="success" icon="check" /> : <Icon color="error" icon="x" />;
 
@@ -148,7 +122,6 @@ const AlbumPropertyMapping: ItemDetailRow<Album>[] = [
         label: 'common.releaseType',
         render: (item, t) => normalizeReleaseTypes(item.releaseTypes, t).join(SEPARATOR_STRING),
     },
-    { count: 2, label: 'entity.genre', render: FormatGenre },
     {
         label: 'common.duration',
         render: (album) => album.duration && formatDurationString(album.duration),
@@ -206,7 +179,6 @@ const AlbumPropertyMapping: ItemDetailRow<Album>[] = [
 
 const AlbumArtistPropertyMapping: ItemDetailRow<AlbumArtist>[] = [
     { key: 'name', label: 'common.name' },
-    { count: 2, label: 'entity.genre', render: FormatGenre },
     {
         label: 'common.duration',
         render: (artist) => artist.duration && formatDurationString(artist.duration),
@@ -251,7 +223,6 @@ const AlbumArtistPropertyMapping: ItemDetailRow<AlbumArtist>[] = [
 const PlaylistPropertyMapping: ItemDetailRow<Playlist>[] = [
     { key: 'name', label: 'common.title' },
     { key: 'description', label: 'common.description' },
-    { count: 2, label: 'entity.genre', render: FormatGenre },
     {
         label: 'common.duration',
         render: (playlist) => playlist.duration && formatDurationString(playlist.duration),
@@ -335,7 +306,6 @@ const SongPropertyMapping: ItemDetailRow<Song>[] = [
                   ? t('common.clean')
                   : null,
     },
-    { count: 2, label: 'entity.genre', render: FormatGenre },
     {
         label: 'common.duration',
         render: (song) => formatDurationString(song.duration),

@@ -41,8 +41,6 @@ import {
 import { DefaultColumn } from '/@/renderer/components/item-list/item-table-list/columns/default-column';
 import { DurationColumn } from '/@/renderer/components/item-list/item-table-list/columns/duration-column';
 import { FavoriteColumn } from '/@/renderer/components/item-list/item-table-list/columns/favorite-column';
-import { GenreBadgeColumn } from '/@/renderer/components/item-list/item-table-list/columns/genre-badge-column';
-import { GenreColumn } from '/@/renderer/components/item-list/item-table-list/columns/genre-column';
 import { ImageColumn } from '/@/renderer/components/item-list/item-table-list/columns/image-column';
 import { NumericColumn } from '/@/renderer/components/item-list/item-table-list/columns/numeric-column';
 import { PathColumn } from '/@/renderer/components/item-list/item-table-list/columns/path-column';
@@ -261,14 +259,6 @@ const ItemTableListColumnBase = (props: ItemTableListColumn) => {
 
             case TableColumn.DURATION:
                 return <DurationColumn {...props} {...dragProps} controls={controls} type={type} />;
-
-            case TableColumn.GENRE:
-                return <GenreColumn {...props} {...dragProps} controls={controls} type={type} />;
-
-            case TableColumn.GENRE_BADGE:
-                return (
-                    <GenreBadgeColumn {...props} {...dragProps} controls={controls} type={type} />
-                );
 
             case TableColumn.IMAGE:
                 return <ImageColumn {...props} {...dragProps} controls={controls} type={type} />;

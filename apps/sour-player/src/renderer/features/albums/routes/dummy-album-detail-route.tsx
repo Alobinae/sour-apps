@@ -24,7 +24,6 @@ import { usePlayButtonBehavior } from '/@/renderer/store/settings.store';
 import { formatDurationString } from '/@/renderer/utils';
 import { replaceURLWithHTMLLinks } from '/@/renderer/utils/linkify';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
-import { Button } from '/@/shared/components/button/button';
 import { Center } from '/@/shared/components/center/center';
 import { Group } from '/@/shared/components/group/group';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -94,7 +93,6 @@ const DummyAlbumDetailRoute = () => {
         }
     };
 
-    const showGenres = detailQuery?.data?.genres ? detailQuery?.data?.genres.length !== 0 : false;
     const comment = detailQuery?.data?.comment;
 
     const handlePlay = () => {
@@ -205,26 +203,6 @@ const DummyAlbumDetailRoute = () => {
                             </Group>
                         </Group>
                     </section>
-                    {showGenres && (
-                        <section>
-                            <Group gap="sm">
-                                {detailQuery?.data?.genres?.map((genre) => (
-                                    <Button
-                                        component={Link}
-                                        key={`genre-${genre.id}`}
-                                        radius={0}
-                                        size="compact-md"
-                                        to={generatePath(AppRoute.LIBRARY_GENRES_DETAIL, {
-                                            genreId: genre.id,
-                                        })}
-                                        variant="outline"
-                                    >
-                                        {genre.name}
-                                    </Button>
-                                ))}
-                            </Group>
-                        </section>
-                    )}
                     {comment && (
                         <section>
                             <Spoiler maxHeight={75}>

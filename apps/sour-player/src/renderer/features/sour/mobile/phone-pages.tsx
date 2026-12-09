@@ -8,7 +8,6 @@ import styles from './phone-pages.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { albumQueries } from '/@/renderer/features/albums/api/album-api';
-import { genresQueries } from '/@/renderer/features/genres/api/genres-api';
 import { openRequestWindow } from '/@/renderer/features/hermes-request/components/request-button';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import { playlistsQueries } from '/@/renderer/features/playlists/api/playlists-api';
@@ -41,7 +40,6 @@ import { useCurrentServer } from '/@/renderer/store';
 import { Icon } from '/@/shared/components/icon/icon';
 import {
     AlbumListSort,
-    GenreListSort,
     LibraryItem,
     PlaylistListSort,
     SortOrder,
@@ -119,7 +117,6 @@ const LIBRARY: { icon: IconName; label: string; to: string }[] = [
     { icon: 'artist', label: 'Artists', to: AppRoute.LIBRARY_ALBUM_ARTISTS },
     { icon: 'itemSong', label: 'Songs', to: AppRoute.LIBRARY_SONGS },
     { icon: 'favorite', label: 'Favorites', to: AppRoute.FAVORITES },
-    { icon: 'genre', label: 'Genres', to: AppRoute.LIBRARY_GENRES },
     { icon: 'folder', label: 'Folders', to: AppRoute.LIBRARY_FOLDERS },
     { icon: 'radio', label: 'Radio stations', to: AppRoute.RADIO },
     { icon: 'podcast', label: 'Podcasts', to: AppRoute.SOUR_PODCASTS },
@@ -233,36 +230,10 @@ export const PhoneLibrary = () => {
 };
 
 // ---------- Search ----------
-const GENRE_COLORS = [
-    '#7c3aed',
-    '#db2777',
-    '#ea580c',
-    '#16a34a',
-    '#0891b2',
-    '#4f46e5',
-    '#ca8a04',
-    '#be123c',
-    '#0d9488',
-    '#9333ea',
-];
-
 export const PhoneSearch = () => {
     const navigate = useNavigate();
-    const server = useCurrentServer();
     const recentSearches = useSourStore((s) => s.recentSearches ?? []);
     const [text, setText] = useState('');
-    const genres = useQuery(
-        genresQueries.list({
-            options: { enabled: !!server?.id },
-            query: {
-                limit: 24,
-                sortBy: GenreListSort.SONG_COUNT,
-                sortOrder: SortOrder.DESC,
-                startIndex: 0,
-            },
-            serverId: server?.id || '',
-        }),
-    ).data?.items;
     const go = (q: string) => {
         const query = q.trim();
         if (!query) return;
@@ -328,32 +299,6 @@ export const PhoneSearch = () => {
             <section className={styles.section}>
                 <MoodTiles />
             </section>
-            {!!genres?.length && (
-                <section className={styles.section}>
-                    <h2>Browse genres</h2>
-                    <div className={styles.genres}>
-                        {genres
-                            .filter((g) => g.name)
-                            .map((g, i) => (
-                                <button
-                                    className={styles.genre}
-                                    key={g.id}
-                                    onClick={() =>
-                                        navigate(
-                                            generatePath(AppRoute.LIBRARY_GENRES_DETAIL, {
-                                                genreId: g.id,
-                                            }),
-                                        )
-                                    }
-                                    style={{ background: GENRE_COLORS[i % GENRE_COLORS.length] }}
-                                    type="button"
-                                >
-                                    {g.name}
-                                </button>
-                            ))}
-                    </div>
-                </section>
-            )}
             <section className={styles.card}>
                 <FindSong />
             </section>

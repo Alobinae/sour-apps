@@ -84,7 +84,6 @@ export const ProfileEditor = ({
     const [tab, setTab] = useState('look');
     const [busy, setBusy] = useState(false);
     const [sticker, setSticker] = useState('');
-    const [genre, setGenre] = useState('');
     const [linkCode, setLinkCode] = useState('');
     const [claimCode, setClaimCode] = useState('');
 
@@ -582,37 +581,6 @@ export const ProfileEditor = ({
             >
                 Add the song playing to your Top 5
             </Button>
-            <Text fw={700}>Favourite genres</Text>
-            <Group gap={6}>
-                {(c.genres || []).map((g) => (
-                    <Button
-                        key={g}
-                        onClick={() => setC({ genres: (c.genres || []).filter((x) => x !== g) })}
-                        rightSection={<span>&times;</span>}
-                        size="compact-xs"
-                        variant="default"
-                    >
-                        {g}
-                    </Button>
-                ))}
-                <TextInput
-                    onChange={(e) => setGenre(e.currentTarget.value)}
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter' && genre.trim()) {
-                            setC({
-                                genres: [...new Set([genre.trim(), ...(c.genres || [])])].slice(
-                                    0,
-                                    12,
-                                ),
-                            });
-                            setGenre('');
-                        }
-                    }}
-                    placeholder="Add a genre + Enter"
-                    size="xs"
-                    value={genre}
-                />
-            </Group>
             <Text size="sm">
                 Pinned playlist: <b>{c.pinnedPlaylist?.name || 'none'}</b> (right-click a playlist
                 &gt; Pin to my profile)

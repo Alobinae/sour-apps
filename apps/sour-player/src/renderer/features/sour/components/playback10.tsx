@@ -106,28 +106,6 @@ export const moreMixes = {
         );
         return play('Forgotten favourites', songs.slice(0, 50));
     },
-    // a journey from one genre into another
-    journey: async () => {
-        const g = nowSong()?.genres?.[0]?.name;
-        const pool = await random(300);
-        const genres = shuffle([
-            ...new Set(pool.flatMap((s) => s.genres?.map((x) => x.name) ?? [])),
-        ]);
-        const from = g || genres[0];
-        const to = genres.find((x) => x !== from);
-        if (!from || !to)
-            return toast.info({ message: 'Not enough genres in the library for a journey' });
-        const a = pool.filter((s) => s.genres?.some((x) => x.name === from)).slice(0, 12);
-        const b = pool.filter((s) => s.genres?.some((x) => x.name === to)).slice(0, 12);
-        // A A A B A B B A B B B: slowly more of the second genre
-        const out: Song[] = [];
-        for (let i = 0; i < a.length + b.length; i++) {
-            const useB = Math.random() < i / (a.length + b.length);
-            const next = (useB ? b : a).shift() ?? (useB ? a : b).shift();
-            if (next) out.push(next);
-        }
-        return play(`${from} to ${to}`, out);
-    },
     // songs from the same year as the one playing
     sameYear: async () => {
         const year = nowSong()?.releaseYear;

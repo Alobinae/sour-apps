@@ -461,7 +461,6 @@ export const PhoneOffline = () => {
 const MORE: { icon: Parameters<typeof Icon>[0]['icon']; label: string; to: string }[] = [
     { icon: 'download', label: 'Downloads', to: AppRoute.PHONE_OFFLINE },
     { icon: 'itemSong', label: 'Songs', to: AppRoute.LIBRARY_SONGS },
-    { icon: 'genre', label: 'Genres', to: AppRoute.LIBRARY_GENRES },
     { icon: 'folder', label: 'Folders', to: AppRoute.LIBRARY_FOLDERS },
     { icon: 'radio', label: 'Radio', to: AppRoute.RADIO },
     { icon: 'podcast', label: 'Podcasts', to: AppRoute.SOUR_PODCASTS },
@@ -667,7 +666,7 @@ const LIBRARY_TILES: { icon: Parameters<typeof Icon>[0]['icon']; label: string; 
     { icon: 'artist', label: 'Artists', to: `${AppRoute.PHONE_LIBRARY}?kind=artists` },
     { icon: 'playlist', label: 'Playlists', to: `${AppRoute.PHONE_LIBRARY}?kind=playlists` },
     { icon: 'itemSong', label: 'Songs', to: AppRoute.LIBRARY_SONGS },
-    { icon: 'genre', label: 'Genres', to: AppRoute.LIBRARY_GENRES },
+    { icon: 'folder', label: 'Folders', to: AppRoute.LIBRARY_FOLDERS },
     { icon: 'radio', label: 'Radio', to: AppRoute.RADIO },
     { icon: 'podcast', label: 'Podcasts', to: AppRoute.SOUR_PODCASTS },
     { icon: 'download', label: 'Downloads', to: AppRoute.PHONE_OFFLINE },
@@ -701,13 +700,6 @@ export const PhoneHomeTop = () => {
                     type="button"
                 >
                     <Icon icon="tv" size="sm" /> TV party
-                </button>
-                <button
-                    className={styles.chip}
-                    onClick={() => navigate(AppRoute.LIBRARY_FOLDERS)}
-                    type="button"
-                >
-                    <Icon icon="folder" size="sm" /> Folders
                 </button>
                 <button
                     className={styles.chip}

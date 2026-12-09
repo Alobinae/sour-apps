@@ -1125,17 +1125,6 @@ export const getDataRows = (type?: 'compact' | 'default' | 'poster'): DataRow[] 
                                             {data.name}
                                         </Link>
                                     );
-                                case LibraryItem.GENRE:
-                                    return (
-                                        <Link
-                                            state={{ item: data }}
-                                            to={generatePath(AppRoute.LIBRARY_GENRES_DETAIL, {
-                                                genreId: data.id,
-                                            })}
-                                        >
-                                            {data.name}
-                                        </Link>
-                                    );
                                 case LibraryItem.PLAYLIST:
                                     return (
                                         <Link
@@ -1306,18 +1295,6 @@ export const getDataRows = (type?: 'compact' | 'default' | 'poster'): DataRow[] 
                 return '';
             },
             id: 'playCount',
-        },
-        {
-            format: (data) => {
-                if ('genres' in data && Array.isArray(data.genres)) {
-                    return (data as Album | AlbumArtist | Song).genres
-                        .map((genre) => genre.name)
-                        .join(', ');
-                }
-                return '';
-            },
-            id: 'genres',
-            isMuted: true,
         },
         {
             format: (data) => {

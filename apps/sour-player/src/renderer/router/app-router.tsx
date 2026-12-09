@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { HashRouter, Route, Routes } from 'react-router';
+import { HashRouter, Navigate, Route, Routes } from 'react-router';
 
 import { ShuffleAllContextModal } from '/@/renderer/features/player/components/shuffle-all-modal';
 import { SettingsContextModal } from '/@/renderer/features/settings/components/settings-modal';
@@ -68,12 +68,6 @@ const AlbumDetailRoute = lazy(
 
 const DummyAlbumDetailRoute = lazy(
     () => import('/@/renderer/features/albums/routes/dummy-album-detail-route'),
-);
-
-const GenreListRoute = lazy(() => import('/@/renderer/features/genres/routes/genre-list-route'));
-
-const GenreDetailRoute = lazy(
-    () => import('/@/renderer/features/genres/routes/genre-detail-route'),
 );
 
 const FolderListRoute = lazy(() => import('/@/renderer/features/folders/routes/folder-list-route'));
@@ -318,13 +312,11 @@ export const AppRouter = () => {
                                             element={<NowPlayingRoute />}
                                             path={AppRoute.NOW_PLAYING}
                                         />
-                                        <Route path={AppRoute.LIBRARY_GENRES}>
-                                            <Route element={<GenreListRoute />} index />
-                                            <Route
-                                                element={<GenreDetailRoute />}
-                                                path={AppRoute.LIBRARY_GENRES_DETAIL}
-                                            />
-                                        </Route>
+                                        {/* 0.17: the Genres pages are gone; old links go Home */}
+                                        <Route
+                                            element={<Navigate replace to={AppRoute.HOME} />}
+                                            path="/library/genres/*"
+                                        />
                                         <Route
                                             element={<AlbumListRoute />}
                                             path={AppRoute.LIBRARY_ALBUMS}

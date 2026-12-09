@@ -11,21 +11,17 @@ import { usePageSidebar } from '/@/renderer/store/app.store';
 import { SongListQuery } from '/@/shared/types/domain-types';
 import { ItemListKey } from '/@/shared/types/types';
 
-const getPageKey = (options: { albumArtistId?: string; genreId?: string }) => {
+const getPageKey = (options: { albumArtistId?: string }) => {
     if (options.albumArtistId) {
         return ItemListKey.ALBUM_ARTIST_SONG;
-    }
-
-    if (options.genreId) {
-        return ItemListKey.GENRE_SONG;
     }
 
     return ItemListKey.SONG;
 };
 
 const SongListRoute = () => {
-    const { albumArtistId, genreId } = useParams();
-    const pageKey = getPageKey({ albumArtistId, genreId });
+    const { albumArtistId } = useParams();
+    const pageKey = getPageKey({ albumArtistId });
 
     const [itemCount, setItemCount] = useState<number | undefined>(undefined);
     const [isSidebarOpen, setIsSidebarOpen] = usePageSidebar(pageKey);
@@ -37,34 +33,20 @@ const SongListRoute = () => {
             };
         }
 
-        if (genreId) {
-            return {
-                genreIds: [genreId],
-            };
-        }
-
         return {};
-    }, [albumArtistId, genreId]);
+    }, [albumArtistId]);
 
     const providerValue = useMemo(() => {
         return {
             customFilters,
-            id: albumArtistId ?? genreId,
+            id: albumArtistId,
             isSidebarOpen,
             itemCount,
             pageKey,
             setIsSidebarOpen,
             setItemCount,
         };
-    }, [
-        albumArtistId,
-        customFilters,
-        genreId,
-        isSidebarOpen,
-        itemCount,
-        pageKey,
-        setIsSidebarOpen,
-    ]);
+    }, [albumArtistId, customFilters, isSidebarOpen, itemCount, pageKey, setIsSidebarOpen]);
 
     return (
         <AnimatedPage>

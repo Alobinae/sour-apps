@@ -736,12 +736,6 @@ const StageView = () => {
                                             </dd>
                                         </>
                                     )}
-                                    {!!song?.genres?.length && (
-                                        <>
-                                            <dt>Genre</dt>
-                                            <dd>{song.genres.map((g) => g.name).join(', ')}</dd>
-                                        </>
-                                    )}
                                     {!!song?.bpm && (
                                         <>
                                             <dt>Tempo</dt>

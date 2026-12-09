@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from 'react';
 
 import styles from './home-plus.module.css';
 
-import { genresQueries } from '/@/renderer/features/genres/api/genres-api';
 import { type GroupSong } from '/@/renderer/features/group-play/store/group-play.store';
 import { VideoShelf } from '/@/renderer/features/hermes-video/components/music-video-button';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
@@ -39,7 +38,7 @@ import { Button } from '/@/shared/components/button/button';
 import { Slider } from '/@/shared/components/slider/slider';
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
-import { GenreListSort, Played, type Song, SortOrder } from '/@/shared/types/domain-types';
+import { Played, type Song } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
 
 const fail = (error: Error) => toast.error({ message: error.message });
@@ -291,12 +290,6 @@ const QUICK = [
         run: quickMixes.decade,
     },
     {
-        color: '#1f4a2c',
-        hint: "The playing song's genre",
-        label: 'This genre',
-        run: quickMixes.genre,
-    },
-    {
         color: '#2c2c4a',
         hint: 'No artist twice in a row',
         label: 'Smooth the queue',
@@ -325,12 +318,6 @@ const QUICK = [
         hint: 'Five decades, a few songs each',
         label: 'Decade hop',
         run: moreMixes.decades,
-    },
-    {
-        color: '#1f4a40',
-        hint: 'From one genre into another',
-        label: 'Genre journey',
-        run: moreMixes.journey,
     },
     {
         color: '#4a3a1f',
@@ -790,53 +777,6 @@ export const SongRoulette = () => {
                         New songs
                     </Button>
                 </div>
-            </div>
-        </section>
-    );
-};
-
-// ---------- genre blobs ----------
-export const GenreBlobs = () => {
-    const serverId = useCurrentServer()?.id;
-    const playRandom = usePlayRandom();
-    const genres = useQuery(
-        genresQueries.list({
-            options: { enabled: !!serverId },
-            query: {
-                limit: 40,
-                sortBy: GenreListSort.SONG_COUNT,
-                sortOrder: SortOrder.DESC,
-                startIndex: 0,
-            },
-            serverId: serverId || '',
-        }),
-    );
-    const list = (genres.data?.items ?? []).filter((g) => g.name).slice(0, 18);
-    if (!list.length) return null;
-    const max = Math.max(1, ...list.map((g) => g.songCount ?? 1));
-    return (
-        <section className={styles.section}>
-            <Text className={styles.label}>Your library by genre</Text>
-            <div className={styles.blobs}>
-                {list.map((g) => {
-                    const size = 60 + 80 * Math.sqrt((g.songCount ?? 1) / max);
-                    return (
-                        <button
-                            className={styles.blob}
-                            key={g.id}
-                            onClick={() => playRandom({ genre: g.name }, `Shuffling ${g.name}`)}
-                            style={{
-                                background: `hsl(${[...g.name].reduce((a, c) => a + c.charCodeAt(0), 0) % 360} 55% 42%)`,
-                                height: size,
-                                width: size,
-                            }}
-                            title={`${g.songCount ?? 0} songs - click to shuffle`}
-                            type="button"
-                        >
-                            {g.name}
-                        </button>
-                    );
-                })}
             </div>
         </section>
     );

@@ -76,7 +76,6 @@ const SongDna = ({ song }: { song: Song }) => {
     }).data;
     const facts: [string, string][] = [
         ['Album', `${song.album || 'Unknown'}${song.releaseYear ? ` (${song.releaseYear})` : ''}`],
-        ['Genre', song.genres?.map((g) => g.name).join(', ') || 'Unknown'],
         [
             'Length',
             `${Math.floor(song.duration / 60000)}:${String(Math.floor((song.duration / 1000) % 60)).padStart(2, '0')}`,
