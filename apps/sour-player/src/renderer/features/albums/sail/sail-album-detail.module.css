@@ -1,0 +1,262 @@
+/* Sail album page (0.17). Colours, radii and motion: the --s-* names from home/sail/sail-tokens.module.css. */
+
+/* the content column: a reading width (it grows on big monitors), room above the floating player */
+.page {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+    width: 100%;
+    max-width: var(--sail-page-narrow, 1100px);
+    padding: 40px 40px calc(76px + 32px);
+    margin: 0 auto;
+}
+
+@media (width < 900px) {
+    .page {
+        gap: 32px;
+        padding: 24px 24px calc(76px + 24px);
+    }
+}
+
+.songs {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-x: hidden;
+}
+
+.empty {
+    padding: 48px 24px;
+    margin: 0;
+    color: var(--s-muted);
+    text-align: center;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+/* the search / sort / columns bar above the songs: one soft bar */
+.songs-bar {
+    padding: 6px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: 26px;
+}
+
+.songs-bar input {
+    background: var(--s-surface-2);
+    border-color: transparent;
+}
+
+/* a disc's heading inside the song list ("Disc 2 - The B-sides") */
+.disc {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    padding: 12px 12px 0;
+    color: var(--sail-fg, var(--theme-colors-foreground));
+}
+
+.disc-label {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.disc-icon {
+    flex: none;
+    align-self: center;
+    color: var(--sail-accent, var(--theme-colors-primary));
+}
+
+.disc-title {
+    flex: none;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+.disc-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    color: var(--sail-muted, var(--theme-colors-foreground-muted));
+    white-space: nowrap;
+}
+
+/* ---- tags, labels, mood, grouping and links: one calm panel under the songs ---- */
+.about {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 28px 48px;
+    align-items: flex-start;
+    padding: 24px 28px;
+    container-type: inline-size;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.about:empty {
+    display: none;
+}
+
+.labels {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: -24px;
+    font-size: 13px;
+    color: var(--s-muted);
+}
+
+/* ---- More by the artist: a row of covers, like Home's shelves ---- */
+.shelf {
+    display: grid;
+    grid-auto-columns: var(--sail-card, 180px);
+    grid-auto-flow: column;
+    gap: 24px;
+    padding: 6px 6px 10px;
+    margin: -6px -6px 0;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+}
+
+.card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    scroll-snap-align: start;
+    transition:
+        transform 200ms var(--s-ease),
+        opacity 200ms var(--s-ease);
+}
+
+.card:hover {
+    transform: translateY(-4px);
+}
+
+.dragging {
+    opacity: 0.5;
+}
+
+.card-art {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+}
+
+.card-cover {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--s-surface-2);
+    border-radius: var(--s-r-l);
+    box-shadow: 0 8px 22px rgb(0 0 0 / 22%);
+}
+
+.card-cover:focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: 3px;
+}
+
+.card-cover .card-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 0;
+}
+
+/* the round accent play button in the cover's bottom-right corner, shown on hover */
+.card-play {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    color: var(--s-on-accent);
+    cursor: pointer;
+    background: var(--s-accent);
+    border: 0;
+    border-radius: 50%;
+    box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
+    opacity: 0;
+    transform: translateY(6px);
+    transition:
+        opacity 180ms var(--s-ease),
+        transform 180ms var(--s-ease);
+}
+
+.card:hover .card-play,
+.card-play:focus-visible {
+    opacity: 1;
+    transform: none;
+}
+
+.card-play:focus-visible {
+    outline: 2px solid var(--s-fg);
+    outline-offset: 2px;
+}
+
+.card-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.card-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    font-weight: 600;
+    color: inherit;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.card-title:hover {
+    text-decoration: underline;
+}
+
+.card-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    color: var(--s-muted);
+    white-space: nowrap;
+}
+
+.card-placeholder {
+    aspect-ratio: 1;
+    background: var(--s-surface);
+    border-radius: var(--s-r-l);
+}
+
+/* reduced motion or simple mode: fades only, nothing moves */
+:global(html.sour-calm) .card {
+    transition: opacity 200ms linear;
+}
+
+:global(html.sour-calm) .card:hover,
+:global(html.sour-calm) .card-play {
+    transform: none;
+}
+
+:global(html.sour-calm) .card-play {
+    transition: opacity 180ms linear;
+}

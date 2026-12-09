@@ -47,7 +47,7 @@ interface PlaylistDetailSongListHeaderProps {
     isSmartPlaylist?: boolean;
 }
 
-function ImageUploadOverlay({
+export function ImageUploadOverlay({
     data,
     onUploadFile,
 }: {

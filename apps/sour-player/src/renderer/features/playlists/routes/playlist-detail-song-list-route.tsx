@@ -16,9 +16,11 @@ import {
 import { SaveAsPlaylistForm } from '/@/renderer/features/playlists/components/save-as-playlist-form';
 import { usePlaylistSongListFilters } from '/@/renderer/features/playlists/hooks/use-playlist-song-list-filters';
 import { useUpdatePlaylist } from '/@/renderer/features/playlists/mutations/update-playlist-mutation';
+import { SailPlaylistDetail } from '/@/renderer/features/playlists/sail/sail-playlist-detail';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { ListWithSidebarContainer } from '/@/renderer/features/shared/components/list-with-sidebar-container';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import { useSailDetail } from '/@/renderer/features/shared/sail-detail/use-sail-detail';
 import { PlaylistThemed } from '/@/renderer/features/sour/components/playlist-theme';
 import { AppRoute } from '/@/renderer/router/routes';
 import {
@@ -77,6 +79,8 @@ const PlaylistDetailSongListRoute = () => {
     const navigate = useNavigate();
     const { playlistId } = useParams() as { playlistId: string };
     const server = useCurrentServer();
+    // 0.17: the Sail look has its own playlist page on computers (the same data, actions and list)
+    const sail = useSailDetail();
 
     const detailQuery = useSuspenseQuery({
         ...playlistsQueries.detail({ query: { id: playlistId }, serverId: server?.id }),
@@ -267,6 +271,27 @@ const PlaylistDetailSongListRoute = () => {
             </Button>
         </>
     );
+
+    if (sail) {
+        return (
+            <SailPlaylistDetail
+                editActions={editActions}
+                isSmartPlaylist={isSmartPlaylist}
+                listContext={providerValue}
+                playlistId={playlistId}
+                queryEditor={
+                    isEditingSmartPlaylist ? (
+                        <PlaylistQueryEditor
+                            detailQuery={detailQuery}
+                            playlistId={playlistId}
+                            ref={queryEditorRef}
+                        />
+                    ) : null
+                }
+                sidebar={<PlaylistSongListFiltersSidebar />}
+            />
+        );
+    }
 
     return (
         <AnimatedPage key={`playlist-detail-songList-${playlistId}`}>
