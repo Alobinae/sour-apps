@@ -153,6 +153,12 @@ const Dock = () => {
             run: () => navigate(AppRoute.SOUR_HUB),
         },
         {
+            active: location.pathname === AppRoute.SOUR_SHOP,
+            icon: 'gift',
+            label: 'Shop',
+            run: () => navigate(AppRoute.SOUR_SHOP),
+        },
+        {
             active: location.pathname.startsWith('/library/albums'),
             icon: 'album',
             label: 'Albums',

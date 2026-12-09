@@ -1,0 +1,25 @@
+.swatch {
+    position: relative;
+    display: block;
+    flex-shrink: 0;
+    overflow: hidden;
+    background: var(--sw-bg);
+    border-radius: 18% / 28%;
+}
+
+.panel {
+    position: absolute;
+    inset: 16% 12% 34%;
+    background: var(--sw-panel);
+    border-radius: 3px;
+}
+
+.accent {
+    position: absolute;
+    right: 12%;
+    bottom: 12%;
+    left: 12%;
+    height: 12%;
+    background: var(--sw-accent);
+    border-radius: 3px;
+}

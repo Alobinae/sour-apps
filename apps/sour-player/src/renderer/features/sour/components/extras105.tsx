@@ -33,7 +33,7 @@ import { toast } from '/@/shared/components/toast/toast';
 import { LibraryItem, type Song } from '/@/shared/types/domain-types';
 
 // Sour Player 0.10.5: album liner notes, playlist versions and covers, the prediction game, close
-// friends, outfit presets and showcase, the setup guide, and the admins' log and approvals.
+// friends, the setup guide, and the admins' log and approvals (outfits are Edit profile's saved looks).
 
 const post = async (url: string, body: unknown) => {
     const res = await fetch(url, {
@@ -425,83 +425,6 @@ export const CloseFriendButton = ({ id, name }: { id: string; name: string }) =>
         >
             {on ? '★ Close friend' : '☆ Close friend'}
         </Button>
-    );
-};
-
-// ---------- shop: outfit presets ----------
-export const OutfitPresets = () => {
-    const url = useHermesUrl();
-    const me = useSourStore((s) => s.me);
-    const mine = useMyProfile().data;
-    const presets = useSourStore((s) => s.outfits ?? []);
-    const qc = useQueryClient();
-    const [name, setName] = useState('');
-    if (!me || !mine) return null;
-    const current = { ...(mine.looks ?? {}), decoration: mine.decoration ?? undefined } as Record<
-        string,
-        string | undefined
-    >;
-    const wear = async (o: Record<string, string | undefined>) => {
-        for (const slot of [
-            'decoration',
-            'frame',
-            'nameStyle',
-            'banner',
-            'effect',
-            'bubble',
-            'sidebar',
-        ]) {
-            await post(`${url}/api/shop/equip`, {
-                item: o[slot] || null,
-                key: me.key,
-                profile: me.id,
-                slot,
-            }).catch(() => {});
-        }
-        qc.invalidateQueries({ queryKey: ['sour-me'] });
-        toast.success({ message: 'Outfit on' });
-    };
-    return (
-        <Stack gap={4}>
-            <Text fw={700} size="sm">
-                Outfits
-            </Text>
-            <Group gap={4}>
-                {presets.map((p) => (
-                    <Button
-                        key={p.name}
-                        onClick={() => wear(p.looks)}
-                        size="compact-xs"
-                        variant="light"
-                    >
-                        {p.name}
-                    </Button>
-                ))}
-                <TextInput
-                    onChange={(e) => setName(e.currentTarget.value)}
-                    placeholder="Name this outfit"
-                    size="xs"
-                    value={name}
-                    w={150}
-                />
-                <Button
-                    disabled={!name.trim()}
-                    onClick={() => {
-                        useSourStore.getState().set({
-                            outfits: [
-                                ...presets.filter((p) => p.name !== name.trim()),
-                                { looks: current, name: name.trim() },
-                            ].slice(-8),
-                        });
-                        setName('');
-                    }}
-                    size="compact-xs"
-                    variant="default"
-                >
-                    Save what I&apos;m wearing
-                </Button>
-            </Group>
-        </Stack>
     );
 };
 

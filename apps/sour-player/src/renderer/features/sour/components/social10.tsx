@@ -13,9 +13,10 @@ import { CloseFriendButton } from '/@/renderer/features/sour/components/extras10
 import { Card } from '/@/renderer/features/sour/components/hub-panels';
 import { SongCover } from '/@/renderer/features/sour/components/people';
 import { usePlaySong } from '/@/renderer/features/sour/components/profile-bits';
-import { useShop } from '/@/renderer/features/sour/components/shop';
-import { ItemPreview } from '/@/renderer/features/sour/components/shop-looks';
 import { SongPicker } from '/@/renderer/features/sour/components/song-picker';
+import { useStyleShop } from '/@/renderer/features/sour/shop/shop-api';
+import { gameStyleOf, styleName } from '/@/renderer/features/sour/skins/game-styles/game-styles';
+import { StyleSwatch } from '/@/renderer/features/sour/skins/game-styles/style-swatch';
 import {
     useMyProfile,
     useSourProfiles,
@@ -354,7 +355,8 @@ export const ProfileExtras10 = ({
             );
     const top4 = (profile.custom as undefined | { top4?: GroupSong[] })?.top4 ?? [];
     const profileSong = (profile.custom as undefined | { profileSong?: GroupSong })?.profileSong;
-    const showcase = (profile.custom as undefined | { showcase?: string[] })?.showcase ?? [];
+    // (0.17) the showcase: the Game Styles they have
+    const showcase = profile.styles ?? [];
     if (
         !profile.obsessed &&
         !hours &&
@@ -368,8 +370,8 @@ export const ProfileExtras10 = ({
         <div className={styles.extras}>
             {!!showcase.length && (
                 <div className={styles.tileWide}>
-                    <Text className={styles.label}>Showcase</Text>
-                    <Showcase ids={showcase} />
+                    <Text className={styles.label}>Game Styles</Text>
+                    <Showcase ids={showcase} using={profile.style} />
                 </div>
             )}
             {profileSong && (
@@ -520,10 +522,6 @@ export const ProfileEditor10 = ({
                     value={null}
                 />
             )}
-            <ShowcasePicker
-                setC={setC}
-                value={(custom as { showcase?: string[] }).showcase ?? []}
-            />
             <Text fw={700}>Profile song</Text>
             <SongPicker
                 onPick={(s) => setC({ profileSong: s ?? undefined })}
@@ -936,14 +934,16 @@ export const WeeklyDigest = () => {
     );
 };
 
-// ---------- showcase: three things from the shop you're proud of ----------
-const Showcase = ({ ids }: { ids: string[] }) => {
-    const items = useShop().data?.items ?? [];
+// ---------- showcase (0.17): the Game Styles they have, the one they use first ----------
+const Showcase = ({ ids, using }: { ids: string[]; using?: null | string }) => {
+    const items = useStyleShop().data?.items ?? [];
+    const sorted = [...ids].sort((a, b) => Number(b === using) - Number(a === using));
     return (
         <div className={styles.top4}>
-            {ids.slice(0, 3).map((id) => {
-                const it = items.find((x) => x.id === id);
-                return it ? (
+            {sorted.slice(0, 6).map((id) => {
+                const name =
+                    items.find((x) => x.id === id)?.name ?? gameStyleOf(id)?.name ?? styleName(id);
+                return (
                     <div
                         key={id}
                         style={{
@@ -953,51 +953,16 @@ const Showcase = ({ ids }: { ids: string[] }) => {
                             gap: 4,
                             width: 90,
                         }}
-                        title={it.name}
+                        title={id === using ? `${name} (using it)` : name}
                     >
-                        <ItemPreview id={it.id} name={it.name} slot={it.slot} />
-                        <Text size="xs" truncate>
-                            {it.name}
+                        <StyleSwatch id={id} size={56} />
+                        <Text fw={id === using ? 700 : 400} size="xs" truncate>
+                            {name}
                         </Text>
                     </div>
-                ) : null;
+                );
             })}
         </div>
-    );
-};
-
-const ShowcasePicker = ({
-    setC,
-    value,
-}: {
-    setC: (c: Record<string, unknown>) => void;
-    value: string[];
-}) => {
-    const owned = useMyProfile().data?.owned ?? [];
-    const items = (useShop().data?.items ?? []).filter((i) => owned.includes(i.id));
-    if (!items.length) return null;
-    return (
-        <Stack gap={4}>
-            <Text fw={700}>Showcase (up to 3 things from the shop)</Text>
-            <Group gap={4}>
-                {items.map((i) => (
-                    <Button
-                        key={i.id}
-                        onClick={() =>
-                            setC({
-                                showcase: value.includes(i.id)
-                                    ? value.filter((x) => x !== i.id)
-                                    : [...value, i.id].slice(-3),
-                            })
-                        }
-                        size="compact-xs"
-                        variant={value.includes(i.id) ? 'filled' : 'default'}
-                    >
-                        {i.name}
-                    </Button>
-                ))}
-            </Group>
-        </Stack>
     );
 };
 

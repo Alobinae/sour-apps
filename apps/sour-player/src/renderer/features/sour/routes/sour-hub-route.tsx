@@ -1,4 +1,4 @@
-import { useLocation } from 'react-router';
+import { Navigate, useLocation } from 'react-router';
 
 import styles from '../components/hub.module.css';
 
@@ -15,7 +15,6 @@ import {
     TasteMap,
     WrappedNightCard,
 } from '/@/renderer/features/sour/components/hub-panels';
-import { ShopPanel } from '/@/renderer/features/sour/components/shop';
 import {
     AlbumClubCard,
     DailyGuessCard,
@@ -23,15 +22,18 @@ import {
     WhosUpCard,
 } from '/@/renderer/features/sour/components/social10';
 import { SourSafe } from '/@/renderer/features/sour/components/sour-safe';
+import { AppRoute } from '/@/renderer/router/routes';
 import { Tabs } from '/@/shared/components/tabs/tabs';
 import { Text } from '/@/shared/components/text/text';
 
 // The Sour Hub: the friend group's games and goings-on in one place.
 const SourHubRoute = () => {
     const url = useHermesUrl();
-    // the tab comes from the link (?tab=shop), so the menus of the 0.12 layouts can open any tab
+    // the tab comes from the link (?tab=duels), so menus can open any tab
     const { search } = useLocation();
     const tab = new URLSearchParams(search).get('tab') || 'feed';
+    // (0.17) the Shop is a page of its own
+    if (tab === 'shop') return <Navigate replace to={AppRoute.SOUR_SHOP} />;
     return (
         <NativeScrollArea>
             <div className={styles.page}>
@@ -45,7 +47,6 @@ const SourHubRoute = () => {
                     <Tabs defaultValue={tab} keepMounted={false} key={tab}>
                         <Tabs.List>
                             <Tabs.Tab value="feed">Feed</Tabs.Tab>
-                            <Tabs.Tab value="shop">Shop</Tabs.Tab>
                             <Tabs.Tab value="duels">Duels</Tabs.Tab>
                             <Tabs.Tab value="gifts">Gifts and capsules</Tabs.Tab>
                             <Tabs.Tab value="map">Taste map</Tabs.Tab>
@@ -92,11 +93,6 @@ const SourHubRoute = () => {
                         <Tabs.Panel pt="md" value="gifts">
                             <SourSafe name="gifts">
                                 <GiftsPanel />
-                            </SourSafe>
-                        </Tabs.Panel>
-                        <Tabs.Panel pt="md" value="shop">
-                            <SourSafe name="shop">
-                                <ShopPanel />
                             </SourSafe>
                         </Tabs.Panel>
                         <Tabs.Panel pt="md" value="map">

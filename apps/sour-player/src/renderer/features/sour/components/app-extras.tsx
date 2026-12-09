@@ -87,6 +87,7 @@ export const sourCommands = (navigate: (to: string) => void) => [
     { label: 'Sour Stage (full screen now playing)', run: () => toggleStage(true) },
     { label: 'Sour Studio (skins, holidays, visualizers)', run: openSourStudio },
     { label: 'Sour Hub (feed, duels, gifts)', run: () => navigate(AppRoute.SOUR_HUB) },
+    { label: 'Shop (Game Styles)', run: () => navigate(AppRoute.SOUR_SHOP) },
     { label: 'Sour Library (cover wall, tools)', run: () => navigate(AppRoute.SOUR_LIBRARY) },
     { label: 'People and profiles', run: openPeople },
     { label: 'Queue history', run: openQueueHistory },

@@ -80,6 +80,9 @@ const FavoritesRoute = lazy(() => import('/@/renderer/features/favorites/routes/
 
 const SettingsRoute = lazy(() => import('/@/renderer/features/settings/routes/settings-route'));
 
+// 0.17: the Shop (Game Styles) is a page of its own
+const SourShopRoute = lazy(() => import('/@/renderer/features/sour/shop/shop-route'));
+
 const SourHubRoute = lazy(() => import('/@/renderer/features/sour/routes/sour-hub-route'));
 
 const SourLibraryRoute = lazy(() => import('/@/renderer/features/sour/routes/sour-library-route'));
@@ -270,6 +273,10 @@ export const AppRouter = () => {
                                         <Route
                                             element={<SettingsRoute />}
                                             path={AppRoute.SETTINGS}
+                                        />
+                                        <Route
+                                            element={<SourShopRoute />}
+                                            path={AppRoute.SOUR_SHOP}
                                         />
                                         <Route
                                             element={<SourHubRoute />}

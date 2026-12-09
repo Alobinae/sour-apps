@@ -1,0 +1,270 @@
+/* The Shop (0.17): Sail tokens, with plain theme colours when another look is on */
+.page {
+    --sh-accent: var(--sail-accent, var(--theme-colors-primary-filled, var(--theme-colors-primary)));
+    --sh-muted: var(--sail-muted, var(--theme-colors-foreground-muted));
+    --sh-surface: var(
+        --sail-surface,
+        color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent)
+    );
+    --sh-surface-2: var(
+        --sail-surface-2,
+        color-mix(in srgb, var(--theme-colors-foreground) 10%, transparent)
+    );
+    --sh-line: var(--sail-line, color-mix(in srgb, var(--theme-colors-foreground) 12%, transparent));
+    --sh-ease: var(--sail-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+    max-width: 1440px;
+    padding: 32px 40px 48px;
+    margin: 0 auto;
+    container: shop / inline-size;
+}
+
+.hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 360px);
+    gap: 24px;
+    align-items: start;
+}
+
+@container shop (max-width: 720px) {
+    .hero {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.hero-text {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.title {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin: 0;
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.lead {
+    max-width: 560px;
+    margin: 0;
+    font-size: 15px;
+    color: var(--sh-muted);
+}
+
+.muted {
+    font-size: 13px;
+    color: var(--sh-muted);
+}
+
+/* points */
+.points {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 18px;
+    background: var(--sh-surface);
+    border: 1px solid var(--sh-line);
+    border-radius: var(--sail-r-l, 24px);
+}
+
+.points-top {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.points-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    color: var(--sh-accent);
+    background: color-mix(in srgb, var(--sh-accent) 16%, transparent);
+    border-radius: 50%;
+}
+
+.points-text {
+    display: flex;
+    flex-direction: column;
+}
+
+.points-number {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.log {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0;
+    margin: 0;
+    font-size: 12px;
+    color: var(--sh-muted);
+    list-style: none;
+}
+
+.notice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: color-mix(in srgb, var(--sh-accent) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--sh-accent) 40%, transparent);
+    border-radius: var(--sail-r-m, 16px);
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.section-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+/* coming soon */
+.soon {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+    padding: 40px 24px;
+    color: var(--theme-colors-foreground);
+    text-align: center;
+    background: var(--sh-surface);
+    border: 1px dashed var(--sh-line);
+    border-radius: var(--sail-r-l, 24px);
+}
+
+.soon-title {
+    margin-top: 6px;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+/* Game Style cards */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 24px;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+    background: var(--sh-surface);
+    border: 1px solid var(--sh-line);
+    border-radius: var(--sail-r-l, 24px);
+    transition:
+        transform 180ms var(--sh-ease),
+        border-color 180ms var(--sh-ease);
+}
+
+.card:hover {
+    border-color: color-mix(in srgb, var(--sh-accent) 60%, transparent);
+    transform: translateY(-4px);
+}
+
+.card-sale {
+    border-color: var(--sh-accent);
+}
+
+.card-preview {
+    display: grid;
+    place-items: center;
+    padding: 18px;
+    background: var(--sh-surface-2);
+    border-radius: var(--sail-r-m, 16px);
+}
+
+.card-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.card-name {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.price {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.gift {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* every look is free */
+.free {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: center;
+    padding: 18px 20px;
+    background: var(--sh-surface);
+    border: 1px solid var(--sh-line);
+    border-radius: var(--sail-r-l, 24px);
+}
+
+.free-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 220px;
+}
+
+/* the pixel icon set (see sail-icon.tsx) */
+.pixel-icon {
+    display: inline-block;
+    flex-shrink: 0;
+    background-color: currentcolor;
+    mask: var(--pixel-icon) center / contain no-repeat;
+}
+
+@media (width <= 600px) {
+    .page {
+        gap: 28px;
+        padding: 20px 16px 40px;
+    }
+
+    .title {
+        font-size: 28px;
+    }
+}
+
+:global(html.sour-calm) .card {
+    transition: none;
+}
+
+:global(html.sour-calm) .card:hover {
+    transform: none;
+}

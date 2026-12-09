@@ -363,8 +363,8 @@ export const PhoneMe = () => {
                 <Row
                     icon="gift"
                     label="Shop"
-                    note="Spend your points"
-                    onClick={() => navigate(`${AppRoute.SOUR_HUB}?tab=shop`)}
+                    note="Game Styles for your points"
+                    onClick={() => navigate(AppRoute.SOUR_SHOP)}
                 />
                 <Row icon="user" label="People" onClick={openPeople} />
                 <Row icon="download" label="Request music" onClick={openRequestWindow} />

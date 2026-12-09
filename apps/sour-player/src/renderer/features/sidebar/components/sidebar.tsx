@@ -28,7 +28,6 @@ import {
     SidebarSour,
 } from '/@/renderer/features/sour/components/sidebar-friends';
 import { useSimpleMode } from '/@/renderer/features/sour/store/sour.store';
-import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import {
     useAppStore,
     useAppStoreActions,
@@ -133,8 +132,6 @@ export const Sidebar = () => {
         [simple, sidebarItemsWithRoute],
     );
 
-    const ui = useSourStore((state) => state.look.ui ?? 'bubble');
-    const modern = ui === 'liquid' || ui === 'bubble';
     const isCustomWindowBar =
         windowBarStyle === Platform.WINDOWS || windowBarStyle === Platform.MACOS;
 
@@ -167,8 +164,9 @@ export const Sidebar = () => {
                     multiple
                 >
                     {!simple && <SidebarPins />}
-                    {!simple && !modern && <SidebarSour />}
-                    {(simple || modern) && <SidebarBotOnly />}
+                    {/* (0.17) every look has the Sour pages here (Sour Hub, Shop...); Simple mode only the bot */}
+                    {!simple && <SidebarSour />}
+                    {simple && <SidebarBotOnly />}
                     <Accordion.Item value="library">
                         <Accordion.Control>
                             <Text fw={500} variant="secondary">
