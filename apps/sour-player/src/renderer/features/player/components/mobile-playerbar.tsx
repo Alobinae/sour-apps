@@ -6,16 +6,21 @@ import styles from './mobile-playerbar.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
+import { useIsSail } from '/@/renderer/features/home/sail/use-sail';
 import { RadioMetadataDisplay } from '/@/renderer/features/player/components/radio-metadata-display';
 import { SourWatchers } from '/@/renderer/features/player/components/right-controls';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import {
+    useIsPlayingRadio,
     useIsRadioActive,
+    useRadioControls,
     useRadioPlayer,
 } from '/@/renderer/features/radio/hooks/use-radio-player';
 import { ListenAlong } from '/@/renderer/features/sour/components/social';
+import { setNowPlaying } from '/@/renderer/features/sour/mobile/phone-store';
 import { toggleStage } from '/@/renderer/features/sour/stage/sour-stage';
 import { VersionPill } from '/@/renderer/features/sour/versions/version-picker';
+import { SailDisc } from '/@/renderer/layouts/mobile-layout/sail-disc';
 import { usePlayerSong, usePlayerStatus } from '/@/renderer/store';
 import { usePlayerTimestamp } from '/@/renderer/store/timestamp.store';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -36,8 +41,10 @@ const Progress = ({ duration }: { duration: number }) => {
 
 // Phones: the mini player above the tab bar. Tap it (or swipe up) for Now Playing, swipe left or
 // right for the next or previous song, long-press for the song's menu. Hidden while nothing plays.
+// (0.17) In Sail it is a floating glass bubble with the spinning record, and Now Playing is Sail's own.
 export const MobilePlayerbar = () => {
     const { t } = useTranslation();
+    const sail = useIsSail();
     const currentSong = usePlayerSong();
     const { currentStationArt } = useRadioPlayer();
     const status = usePlayerStatus();
@@ -47,9 +54,14 @@ export const MobilePlayerbar = () => {
     const touch = useRef<null | { t: number; x: number; y: number }>(null);
     const swiped = useRef(false);
 
+    const showNowPlaying = () => {
+        if (sail) setNowPlaying(true);
+        else toggleStage(true);
+    };
+
     const openNowPlaying = () => {
         if (swiped.current) return;
-        toggleStage(true);
+        showNowPlaying();
     };
 
     const handleToggleContextMenu = (e: MouseEvent<HTMLDivElement>) => {
@@ -81,7 +93,7 @@ export const MobilePlayerbar = () => {
             else mediaPrevious(false);
         } else if (dy < -40 && Math.abs(dy) > Math.abs(dx)) {
             swiped.current = true;
-            toggleStage(true);
+            showNowPlaying();
         }
     };
 
@@ -92,6 +104,7 @@ export const MobilePlayerbar = () => {
         <div
             className={clsx(styles.container, PlaybackSelectors.mediaPlayer, {
                 [styles.empty]: !showing,
+                [styles.sailHolder]: sail,
             })}
         >
             {/* the Sour things that run in the background (presence, Group Play, listen along...) */}
@@ -99,7 +112,15 @@ export const MobilePlayerbar = () => {
             <div className={styles.listenAlong}>
                 <ListenAlong />
             </div>
-            {showing && (
+            {showing && sail && (
+                <SailMini
+                    onContextMenu={handleToggleContextMenu}
+                    onOpen={openNowPlaying}
+                    onTouchEnd={onTouchEnd}
+                    onTouchStart={onTouchStart}
+                />
+            )}
+            {showing && !sail && (
                 <div
                     aria-label={t('player.toggleFullscreenPlayer')}
                     className={styles.card}
@@ -178,6 +199,99 @@ export const MobilePlayerbar = () => {
                     )}
                     {!isRadioActive && <Progress duration={currentSong?.duration || 0} />}
                 </div>
+            )}
+        </div>
+    );
+};
+
+// ---------- (0.17) Sail: a glass bubble - the record, the names, play / pause and next ----------
+const SailMini = ({
+    onContextMenu,
+    onOpen,
+    onTouchEnd,
+    onTouchStart,
+}: {
+    onContextMenu: (e: MouseEvent<HTMLDivElement>) => void;
+    onOpen: () => void;
+    onTouchEnd: (e: TouchEvent) => void;
+    onTouchStart: (e: TouchEvent) => void;
+}) => {
+    const { t } = useTranslation();
+    const song = usePlayerSong();
+    const status = usePlayerStatus();
+    const { mediaNext, mediaTogglePlayPause } = usePlayer();
+    const radio = useIsRadioActive();
+    const radioPlaying = useIsPlayingRadio();
+    const { currentStreamUrl, metadata, stationName } = useRadioPlayer();
+    const { pause, play } = useRadioControls();
+    const paused = radio ? !radioPlaying : status !== PlayerStatus.PLAYING;
+    const toggle = () => {
+        if (!radio) mediaTogglePlayPause();
+        else if (radioPlaying) pause();
+        else if (currentStreamUrl) play();
+    };
+    const artists = song?.artists?.map((a) => a.name).join(', ') || song?.artistName;
+    const title = radio ? metadata?.title || stationName || 'Radio' : song?.name || '-';
+    const subtitle = radio
+        ? metadata?.artist || (metadata?.title ? stationName : 'Live radio')
+        : artists || '-';
+
+    return (
+        <div
+            aria-label={`Now playing: ${title}. Open Now Playing`}
+            className={styles.sail}
+            data-phone-float=""
+            onClick={onOpen}
+            onContextMenu={onContextMenu}
+            onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onOpen();
+                }
+            }}
+            onTouchEnd={onTouchEnd}
+            onTouchStart={onTouchStart}
+            role="button"
+            tabIndex={0}
+        >
+            <SailDisc />
+            <div className={styles.sailMeta}>
+                <div className={styles.titleRow}>
+                    {!radio && <VersionPill className={styles.sailVersion} />}
+                    <span className={clsx(styles.sailTitle, PlaybackSelectors.songTitle)}>
+                        {title}
+                    </span>
+                </div>
+                <span className={clsx(styles.sailArtist, PlaybackSelectors.songArtist)}>
+                    {radio && <span className={styles.sailLive}>LIVE</span>}
+                    {subtitle}
+                </span>
+            </div>
+            <button
+                aria-label={paused ? t('player.play') : t('player.pause')}
+                className={styles.sailPlay}
+                disabled={radio ? !currentStreamUrl : !song}
+                onClick={(e) => {
+                    e.stopPropagation();
+                    toggle();
+                }}
+                type="button"
+            >
+                <Icon fill="inherit" icon={paused ? 'mediaPlay' : 'mediaPause'} size={20} />
+            </button>
+            {!radio && (
+                <button
+                    aria-label={t('player.next')}
+                    className={styles.sailNext}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        mediaNext(false);
+                    }}
+                    type="button"
+                >
+                    <Icon fill="inherit" icon="mediaNext" size={20} />
+                </button>
             )}
         </div>
     );

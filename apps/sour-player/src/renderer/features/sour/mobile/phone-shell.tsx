@@ -4,11 +4,17 @@ import { useLocation, useNavigate } from 'react-router';
 import styles from './phone-shell.module.css';
 
 import { useGroupPlayStore } from '/@/renderer/features/group-play/store/group-play.store';
+import { useIsSail } from '/@/renderer/features/home/sail/use-sail';
+import { openProfile } from '/@/renderer/features/sour/components/people';
+import { ProfileAvatar } from '/@/renderer/features/sour/components/profile-bits';
 import { isIphone } from '/@/renderer/features/sour/mobile/ios-look';
 import { isTabRoot, PHONE_TABS } from '/@/renderer/features/sour/mobile/mobile-nav';
 import { deafTo, onTop } from '/@/renderer/features/sour/mobile/on-top';
 import { useDriving } from '/@/renderer/features/sour/mobile/phone-features';
+import { setNowPlaying, usePhoneShell } from '/@/renderer/features/sour/mobile/phone-store';
 import { toggleStage, useStage } from '/@/renderer/features/sour/stage/sour-stage';
+import { useMyProfile } from '/@/renderer/features/sour/store/sour.store';
+import { AppRoute } from '/@/renderer/router/routes';
 import { Icon } from '/@/shared/components/icon/icon';
 
 // The phone shell's helpers: the .sour-phone class (sour-phone.css), the back bar on inner pages,
@@ -42,6 +48,11 @@ export const phoneBack = (): boolean => {
     }
     if (useStage.getState().open) {
         toggleStage(false);
+        return true;
+    }
+    // (0.17) Sail's Now Playing (the Stage opens over it, so it closes after the Stage)
+    if (usePhoneShell.getState().nowPlaying) {
+        setNowPlaying(false);
         return true;
     }
     if (useGroupPlayStore.getState().panelOpen) {
@@ -178,27 +189,112 @@ export const PhoneShell = () => {
     return null;
 };
 
+// (0.17) what Sail's top bar calls a page when the page doesn't name itself (usePhoneTitle)
+const PAGE_NAMES: [RegExp, string][] = [
+    [/^\/library\/(album-)?artists\/[^/]+\/discography/, 'Discography'],
+    [/^\/library\/(album-)?artists\/[^/]+\/top-songs/, 'Top songs'],
+    [/^\/library\/(album-)?artists\/[^/]+\/favorite-songs/, 'Favorite songs'],
+    [/^\/library\/(album-)?artists\/[^/]+\/songs/, 'Songs'],
+    [/^\/library\/(album-)?artists\/[^/]+/, 'Artist'],
+    [/^\/library\/(album-)?artists/, 'Artists'],
+    [/^\/library\/albums\/.+/, 'Album'],
+    [/^\/library\/albums/, 'Albums'],
+    [/^\/library\/songs/, 'Songs'],
+    [/^\/library\/folders/, 'Folders'],
+    [/^\/playlists\/.+/, 'Playlist'],
+    [/^\/playlists/, 'Playlists'],
+    [new RegExp(`^${AppRoute.NOW_PLAYING}`), 'Queue'],
+    [new RegExp(`^${AppRoute.PLAYING}`), 'Now playing'],
+    [/^\/(search|find)/, 'Search'],
+    [new RegExp(`^${AppRoute.PHONE_LIBRARY}`), 'Library'],
+    [new RegExp(`^${AppRoute.PHONE_OFFLINE}`), 'Downloads'],
+    [new RegExp(`^${AppRoute.PHONE_TV}`), 'TV party'],
+    [new RegExp(`^${AppRoute.SOUR_PODCASTS}`), 'Podcasts'],
+    [new RegExp(`^${AppRoute.SOUR_LIBRARY}`), 'Cover wall'],
+    [new RegExp(`^${AppRoute.SOUR_SHOP}`), 'Shop'],
+    [new RegExp(`^${AppRoute.SOUR_HUB}`), 'Sour Hub'],
+    [new RegExp(`^(${AppRoute.SOUR_BOX}|${AppRoute.SOUR_DISCORD_BOT})`), 'Sour Box'],
+    [new RegExp(`^${AppRoute.RADIO}`), 'Radio'],
+    [new RegExp(`^${AppRoute.SETTINGS}`), 'Settings'],
+    [new RegExp(`^${AppRoute.SERVERS}`), 'Servers'],
+    [new RegExp(`^${AppRoute.EXPLORE}`), 'Explore'],
+];
+
+export const phonePageName = (path: string) =>
+    PAGE_NAMES.find(([match]) => match.test(path))?.[1] ??
+    PHONE_TABS.find((t) => t.match(path))?.label ??
+    '';
+
+const goBack = (navigate: ReturnType<typeof useNavigate>, pathname: string) => {
+    // opened from a link straight to this page: back goes to its tab
+    if (window.history.length > 1) navigate(-1);
+    else navigate(PHONE_TABS.find((t) => t.match(pathname))?.to ?? '/');
+};
+
 // the bar with a back button on pages inside a tab (an album, a playlist, settings...)
 export const PhoneTopBar = () => {
     const navigate = useNavigate();
     const { pathname } = useLocation();
+    const sail = useIsSail();
+    const named = usePhoneShell((s) => s.title);
     if (isTabRoot(pathname)) return null;
+    // (0.17) Sail: a slim glass bar floating over the page, a round back button and the page's name
+    if (sail) {
+        const title = named || phonePageName(pathname);
+        return (
+            <header className={styles.sailBar} data-phone-topbar="">
+                <button
+                    aria-label="Back"
+                    className={styles.sailBack}
+                    onClick={() => goBack(navigate, pathname)}
+                    type="button"
+                >
+                    <Icon icon="arrowLeftS" size={22} />
+                </button>
+                <h2 className={styles.sailTitle}>{title}</h2>
+            </header>
+        );
+    }
     const tab = PHONE_TABS.find((t) => t.match(pathname));
     return (
         <div className={styles.topBar}>
             <button
                 aria-label="Back"
                 className={styles.back}
-                onClick={() => {
-                    // opened from a link straight to this page: back goes to its tab
-                    if (window.history.length > 1) navigate(-1);
-                    else navigate(tab?.to ?? '/');
-                }}
+                onClick={() => goBack(navigate, pathname)}
                 type="button"
             >
                 <Icon icon="arrowLeftS" size="xl" />
                 <span>{tab?.label ?? 'Back'}</span>
             </button>
         </div>
+    );
+};
+
+// (0.17) Sail: the first page of a tab (Home, Favorites, Request, Friends, Sour) starts with its name, big, and your
+// picture on the right (it opens the Sour tab, or your profile when you're on it). It's the first thing in the
+// page, so it scrolls away with it.
+export const PhoneRootTitle = () => {
+    const navigate = useNavigate();
+    const { pathname } = useLocation();
+    const mine = useMyProfile().data;
+    const tab = PHONE_TABS.find((t) => t.match(pathname));
+    if (!isTabRoot(pathname) || !tab) return null;
+    const onSour = tab.to === AppRoute.PHONE_ME;
+    return (
+        <header className={styles.rootTitle} data-phone-root-title="">
+            <h1>{tab.label}</h1>
+            <button
+                aria-label={onSour ? 'Your profile' : 'You'}
+                className={styles.me}
+                onClick={() => {
+                    if (onSour && mine) openProfile(mine);
+                    else navigate(AppRoute.PHONE_ME);
+                }}
+                type="button"
+            >
+                {mine ? <ProfileAvatar profile={mine} size={40} /> : <Icon icon="user" size={20} />}
+            </button>
+        </header>
     );
 };

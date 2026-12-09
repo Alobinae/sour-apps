@@ -1,0 +1,272 @@
+/* stylelint-disable selector-class-pattern, no-descending-specificity -- Mantine's and Radix's own class names */
+
+/*
+ * (0.17) Sail on phones: the shared pieces as they sit in the phone shell (html.sour-sail.sour-phone: the
+ * Android app, the iPhone app and narrow windows). The shell itself (tab bar, mini player, top bar, Now
+ * Playing) has its own CSS modules; this dresses what every page and pop-up shares: sheets, menus, panels,
+ * buttons, inputs and toasts. sour-phone.css still does the phone part (sheets slide up from the bottom, finger
+ * sizes, battery savers); this only changes how they look. docs/sail.md, "Phones".
+ */
+
+/* ---------- pages ---------- */
+
+/* a page with a scroll area of its own measured itself against the old player bar (100vh - 90px), so it
+   scrolled inside a page that scrolled too: it fills the room between the floating bars instead
+   (--phone-page-h comes from layouts/mobile-layout/sail-phone-space.tsx) */
+html.sour-sail.sour-phone #mobile-layout [class*='native-scroll-area-module-scroll-area'] {
+    height: var(--phone-page-h, calc(100dvh - 220px));
+}
+
+/* the old pages' invisible window-drag strip (window bar style "Web") swallowed taps at the top */
+html.sour-sail.sour-phone #mobile-layout [class*='native-scroll-area-module-drag-container'] {
+    display: none;
+}
+
+/* Sail's page column (.sail-page): phone-sized room around and between sections */
+html.sour-sail.sour-phone .sail-page {
+    gap: 28px;
+    padding: 8px 16px 16px;
+}
+
+html.sour-sail.sour-phone .sail-section-title {
+    font-size: 19px;
+}
+
+/* a tab's first page: the shell draws the big title (with your picture), so the page's own goes; what sat
+   next to it (buttons) stays, on the right */
+html.sour-sail.sour-phone #mobile-layout[data-phone-root] [class~='fs-phone-tabs-module-header'] > h1,
+html.sour-sail.sour-phone #mobile-layout[data-phone-root] [class~='fs-phone-pages-module-header'] > h1 {
+    display: none;
+}
+
+html.sour-sail.sour-phone #mobile-layout[data-phone-root] [class~='fs-phone-tabs-module-header'],
+html.sour-sail.sour-phone #mobile-layout[data-phone-root] [class~='fs-phone-pages-module-header'] {
+    justify-content: flex-end;
+}
+
+html.sour-sail.sour-phone
+    #mobile-layout[data-phone-root]
+    [class~='fs-phone-tabs-module-header']:not(:has(> :not(h1))),
+html.sour-sail.sour-phone
+    #mobile-layout[data-phone-root]
+    [class~='fs-phone-pages-module-header']:not(:has(> :not(h1))) {
+    display: none;
+}
+
+/* ---------- the floating bars while a page scrolls, and on low power: nearly solid, no blur (the blur is
+   worked out again for every frame of a scroll; sour-phone.css does the same for the other looks) ---------- */
+html.sour-sail.sour-phone.sour-scrolling [class~='fs-mobile-nav-module-sail'],
+html.sour-sail.sour-phone.sour-scrolling [class~='fs-mobile-playerbar-module-sail'],
+html.sour-sail.sour-phone.sour-scrolling [class~='fs-phone-shell-module-sail-bar'],
+html.sour-sail.sour-phone.sour-lowpower [class~='fs-mobile-nav-module-sail'],
+html.sour-sail.sour-phone.sour-lowpower [class~='fs-mobile-playerbar-module-sail'],
+html.sour-sail.sour-phone.sour-lowpower [class~='fs-phone-shell-module-sail-bar'] {
+    background: color-mix(in srgb, var(--sail-bg) 94%, var(--sail-fg)) !important;
+    backdrop-filter: none !important;
+}
+
+/* the mini player's holder stays see-through (the bubble inside it draws itself) */
+html.sour-sail.sour-phone.sour-scrolling [class~='fs-mobile-playerbar-module-sail-holder'] {
+    background: none !important;
+}
+
+/* ---------- sheets (dialogs slide up from the bottom, sour-phone.css): Sail's surface, rounder ---------- */
+html.sour-sail.sour-phone .mantine-Modal-content {
+    color: var(--sail-fg);
+    background: var(--sail-pop) !important;
+    border: 1px solid var(--sail-line);
+    border-bottom: 0;
+    border-radius: 28px 28px 0 0 !important;
+    box-shadow: 0 -24px 60px -24px rgb(0 0 0 / 60%);
+}
+
+/* the grab handle */
+html.sour-sail.sour-phone .mantine-Modal-content::before {
+    width: 40px;
+    margin-top: 10px;
+    background: color-mix(in srgb, var(--sail-fg) 28%, transparent);
+}
+
+html.sour-sail.sour-phone .mantine-Modal-header {
+    min-height: 52px;
+}
+
+html.sour-sail.sour-phone .mantine-Modal-title {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+html.sour-sail.sour-phone .mantine-Modal-close,
+html.sour-sail.sour-phone .mantine-Drawer-close {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    color: var(--sail-fg);
+    background: var(--sail-surface-2);
+    border-radius: 50%;
+}
+
+/* a big phone or a small tablet: a sheet as wide as a phone, in the middle */
+@media (width >= 700px) {
+    html.sour-sail.sour-phone .mantine-Modal-content {
+        flex-basis: 640px !important;
+        max-width: 640px !important;
+    }
+}
+
+/* ---------- menus (long-press or "..."): a sheet too, with a handle ---------- */
+html.sour-sail.sour-phone [class*='context-menu-module-content'] {
+    padding-top: 8px !important;
+    color: var(--sail-fg);
+    background: var(--sail-pop) !important;
+    border-top: 1px solid var(--sail-line) !important;
+    border-radius: 28px 28px 0 0 !important;
+}
+
+html.sour-sail.sour-phone [class~='fs-context-menu-module-content']::before {
+    display: block;
+    width: 40px;
+    height: 5px;
+    margin: 2px auto 10px;
+    content: '';
+    background: color-mix(in srgb, var(--sail-fg) 28%, transparent);
+    border-radius: 3px;
+}
+
+html.sour-sail.sour-phone [class*='context-menu-module-item'] {
+    border-radius: 16px;
+}
+
+html.sour-sail.sour-phone [class*='context-menu-module-item']:hover,
+html.sour-sail.sour-phone [class*='context-menu-module-item'][data-highlighted] {
+    background: var(--sail-surface-2);
+}
+
+html.sour-sail.sour-phone [class*='context-menu-module-divider'] {
+    border-top-color: var(--sail-line);
+}
+
+/* Mantine's menus, pop-overs and pickers */
+html.sour-sail.sour-phone .mantine-Menu-dropdown,
+html.sour-sail.sour-phone .mantine-Popover-dropdown,
+html.sour-sail.sour-phone .mantine-Combobox-dropdown {
+    color: var(--sail-fg);
+    background: var(--sail-pop);
+    border: 1px solid var(--sail-line);
+    border-radius: 20px;
+    box-shadow: var(--sail-shadow);
+}
+
+html.sour-sail.sour-phone .mantine-Menu-item,
+html.sour-sail.sour-phone .mantine-Combobox-option {
+    min-height: 44px;
+    border-radius: 14px;
+}
+
+html.sour-sail.sour-phone .mantine-Menu-divider {
+    border-color: var(--sail-line);
+}
+
+/* ---------- panels (drawers: Group Play, filters): Sail's surface, the header clear of the notch ---------- */
+html.sour-sail.sour-phone .mantine-Drawer-content {
+    color: var(--sail-fg);
+    background: var(--sail-pop);
+}
+
+html.sour-sail.sour-phone .mantine-Drawer-header {
+    min-height: 56px;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
+    background: var(--sail-pop);
+    border-bottom: 1px solid var(--sail-line);
+}
+
+html.sour-sail.sour-phone .mantine-Drawer-title {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+html.sour-sail.sour-phone .mantine-Drawer-body {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ---------- toasts: drop from the top (sour-phone.css), a Sail pill ---------- */
+html.sour-sail.sour-phone .mantine-Notification-root {
+    color: var(--sail-fg);
+    background: var(--sail-pop) !important;
+    border: 1px solid var(--sail-line);
+    border-radius: 20px;
+    box-shadow: var(--sail-shadow);
+}
+
+/* ---------- buttons: pills, icon buttons round (as Sail on computers) ---------- */
+html.sour-sail.sour-phone .mantine-Button-root {
+    border-radius: var(--sail-r-pill);
+}
+
+html.sour-sail.sour-phone .mantine-Button-root[data-variant='default'] {
+    background: var(--sail-surface-2);
+    border-color: transparent;
+}
+
+html.sour-sail.sour-phone .mantine-ActionIcon-root {
+    border-radius: var(--sail-r-pill);
+}
+
+/* ---------- inputs: soft pills, the accent when typing ---------- */
+html.sour-sail.sour-phone .mantine-Input-input:not(textarea),
+html.sour-sail.sour-phone .mantine-TextInput-input,
+html.sour-sail.sour-phone .mantine-Select-input,
+html.sour-sail.sour-phone .mantine-Autocomplete-input,
+html.sour-sail.sour-phone .mantine-NumberInput-input,
+html.sour-sail.sour-phone .mantine-MultiSelect-input,
+html.sour-sail.sour-phone .mantine-TagsInput-input {
+    border-radius: var(--sail-r-pill);
+}
+
+html.sour-sail.sour-phone textarea.mantine-Input-input,
+html.sour-sail.sour-phone .mantine-Textarea-input {
+    border-radius: var(--sail-r-m);
+}
+
+html.sour-sail.sour-phone .mantine-Input-input:focus,
+html.sour-sail.sour-phone .mantine-Input-input:focus-within {
+    border-color: var(--sail-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sail-accent) 22%, transparent);
+}
+
+/* ---------- switches, segmented controls, tabs ---------- */
+html.sour-sail.sour-phone .mantine-SegmentedControl-root {
+    padding: 4px;
+    background: var(--sail-surface);
+    border-radius: var(--sail-r-pill);
+}
+
+html.sour-sail.sour-phone .mantine-SegmentedControl-indicator {
+    border-radius: var(--sail-r-pill);
+}
+
+html.sour-sail.sour-phone .mantine-Tabs-list::before {
+    display: none;
+}
+
+html.sour-sail.sour-phone .mantine-Tabs-list {
+    gap: 6px;
+}
+
+html.sour-sail.sour-phone .mantine-Tabs-tab {
+    border: 0;
+    border-radius: var(--sail-r-pill);
+}
+
+html.sour-sail.sour-phone .mantine-Tabs-tab[data-active] {
+    color: var(--sail-on-accent);
+    background: var(--sail-accent);
+}
+
+/* ---------- reduced motion: sheets fade in place of sliding (sour-phone.css stops the slide) ---------- */
+html.sour-sail.sour-phone.sour-calm .mantine-Modal-content {
+    animation: none;
+}

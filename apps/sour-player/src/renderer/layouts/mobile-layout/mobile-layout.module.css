@@ -47,3 +47,98 @@
     z-index: 200;
     overflow: hidden;
 }
+
+/* ---------- (0.17) Sail on phones ----------
+ * The page fills the screen down to its very bottom edge; the tab bar (a glass pill) and the mini player (a glass
+ * bubble) float over it. The page keeps --phone-bottom-space free at its end (and --phone-top-space under the
+ * top bar on inner pages); the layout measures both and puts them on <html> (mobile-layout.tsx). The tokens are
+ * repeated from sour-sail.css so the shell looks right before that file arrives. */
+.sail {
+    --sail-bg: var(--theme-colors-background);
+    --sail-fg: var(--theme-colors-foreground);
+    --sail-muted: var(--theme-colors-foreground-muted);
+    --sail-accent: var(--theme-colors-primary-filled, var(--theme-colors-primary));
+    --sail-on-accent: var(--theme-colors-primary-contrast, #fff);
+    --sail-surface: color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent);
+    --sail-surface-2: color-mix(in srgb, var(--theme-colors-foreground) 10%, transparent);
+    --sail-line: color-mix(in srgb, var(--theme-colors-foreground) 12%, transparent);
+    --sail-glass: color-mix(in srgb, var(--theme-colors-background) 72%, transparent);
+    --sail-r-l: 24px;
+    --sail-r-pill: 999px;
+    --sail-shadow: 0 12px 40px rgb(0 0 0 / 35%);
+    --sail-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    /* the floating bars: the tab bar's distance from the bottom edge (clear of the iPhone's home bar), its
+       height, the mini player's height and the gap between them */
+    --phone-edge: max(10px, calc(env(safe-area-inset-bottom, 0px) - 8px));
+    --phone-nav-h: 62px;
+    --phone-mini-h: 64px;
+    --phone-gap: 8px;
+
+    grid-template-areas:
+        'window-bar'
+        'main-content';
+    grid-template-rows: 0 minmax(0, 1fr);
+
+    /* down to the bottom edge of the screen (under the home bar too): the bars float above it */
+    height: calc(100vh - env(safe-area-inset-top, 0px));
+    height: calc(100dvh - env(safe-area-inset-top, 0px));
+    margin-bottom: calc(-1 * env(safe-area-inset-bottom, 0px));
+    color: var(--sail-fg);
+    background:
+        radial-gradient(
+            900px 420px at 0% -12%,
+            color-mix(in srgb, var(--sail-accent) 10%, transparent),
+            transparent 70%
+        ),
+        var(--sail-bg);
+}
+
+.sail.windows,
+.sail.macos {
+    grid-template-rows: 30px minmax(0, 1fr);
+}
+
+.sail .main-content {
+    padding-top: var(--phone-top-space, 0);
+    padding-bottom: var(--phone-bottom-space, 150px);
+    scroll-padding-top: var(--phone-top-space, 0);
+    scroll-padding-bottom: var(--phone-bottom-space, 150px);
+}
+
+/* the mini player's spot: floating just above the tab bar */
+.sail > :global(#player-bar) {
+    position: absolute;
+    right: 0;
+    bottom: calc(var(--phone-edge) + var(--phone-nav-h) + var(--phone-gap));
+    left: 0;
+    grid-area: auto;
+    pointer-events: none;
+}
+
+.sail > :global(#player-bar) > * {
+    pointer-events: auto;
+}
+
+/* no tab bar (the app's first screens): the mini player sits where it would be */
+.sail.no-nav > :global(#player-bar) {
+    bottom: var(--phone-edge);
+}
+
+/* a phone on its side: one row along the bottom, the tab bar on the left and the mini player beside it */
+@media (orientation: landscape) and (height <= 540px) {
+    .sail {
+        --phone-nav-h: 54px;
+        --phone-mini-h: 54px;
+        --phone-nav-w: calc(5 * 46px + 4 * 4px + 14px);
+    }
+
+    .sail > :global(#player-bar) {
+        bottom: var(--phone-edge);
+        left: calc(var(--phone-nav-w) + 20px);
+    }
+
+    .sail.no-nav > :global(#player-bar) {
+        left: 0;
+    }
+}

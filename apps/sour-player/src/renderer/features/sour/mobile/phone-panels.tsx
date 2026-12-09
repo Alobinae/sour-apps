@@ -59,6 +59,7 @@ export const DrivingMode = () => {
         <div className={styles.driving}>
             <div className={styles.drivingTop}>
                 <button
+                    aria-label="Close driving mode"
                     className={styles.drivingClose}
                     onClick={() => useDriving.setState({ open: false })}
                     type="button"
@@ -86,10 +87,15 @@ export const DrivingMode = () => {
             <div className={styles.drivingTitle}>{song?.name ?? 'Nothing playing'}</div>
             <div className={styles.drivingArtist}>{song?.artistName}</div>
             <div className={styles.drivingButtons}>
-                <button onClick={() => player.mediaPrevious(false)} type="button">
+                <button
+                    aria-label="Previous"
+                    onClick={() => player.mediaPrevious(false)}
+                    type="button"
+                >
                     <Icon icon="mediaPrevious" size="4rem" />
                 </button>
                 <button
+                    aria-label={status === PlayerStatus.PLAYING ? 'Pause' : 'Play'}
                     className={styles.drivingPlay}
                     onClick={() =>
                         status === PlayerStatus.PLAYING ? player.mediaPause() : player.mediaPlay()
@@ -101,7 +107,7 @@ export const DrivingMode = () => {
                         size="5rem"
                     />
                 </button>
-                <button onClick={() => player.mediaNext(false)} type="button">
+                <button aria-label="Next" onClick={() => player.mediaNext(false)} type="button">
                     <Icon icon="mediaNext" size="4rem" />
                 </button>
             </div>

@@ -1,0 +1,814 @@
+/* stylelint-disable selector-class-pattern */
+
+/*
+ * (0.17) Sail's Now Playing on phones (mobile-fullscreen-player-sail.tsx). Over everything but the Sour Stage, the
+ * sheets and the menus. The tokens are repeated from sour-sail.css so it looks right before that file arrives.
+ */
+
+/* ("more" is a sheet outside Now Playing: it gets the tokens too) */
+.root,
+.more-sheet {
+    --sail-bg: var(--theme-colors-background);
+    --sail-fg: var(--theme-colors-foreground);
+    --sail-muted: var(--theme-colors-foreground-muted);
+    --sail-accent: var(--theme-colors-primary-filled, var(--theme-colors-primary));
+    --sail-on-accent: var(--theme-colors-primary-contrast, #fff);
+    --sail-surface: color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent);
+    --sail-surface-2: color-mix(in srgb, var(--theme-colors-foreground) 10%, transparent);
+    --sail-line: color-mix(in srgb, var(--theme-colors-foreground) 12%, transparent);
+    --sail-glass: color-mix(in srgb, var(--theme-colors-background) 72%, transparent);
+    --sail-r-l: 24px;
+    --sail-r-pill: 999px;
+    --sail-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.root {
+    position: fixed;
+    inset: 0;
+    z-index: 240;
+    color: var(--sail-fg);
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+.sheet {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0)
+        env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+    overflow: hidden;
+    background: var(--sail-bg);
+}
+
+/* ---------- behind everything: the cover's colours, blurred, darkened towards the buttons ---------- */
+.backdrop {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background:
+        radial-gradient(
+            120% 70% at 50% 0%,
+            color-mix(in srgb, var(--np-color) 55%, transparent),
+            transparent 75%
+        ),
+        var(--sail-bg);
+}
+
+.glow {
+    position: absolute;
+    top: -15%;
+    left: -15%;
+    width: 130%;
+    height: 130%;
+    opacity: 0.8;
+    filter: blur(44px) saturate(1.35);
+}
+
+.shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--sail-bg) 22%, transparent) 0%,
+        color-mix(in srgb, var(--sail-bg) 48%, transparent) 50%,
+        color-mix(in srgb, var(--sail-bg) 86%, transparent) 100%
+    );
+}
+
+/* ---------- the top: grabber, close, where it plays from, the song's menu ---------- */
+.grabber {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    align-self: center;
+    width: 72px;
+    height: 20px;
+    padding: 0;
+    cursor: pointer;
+    background: none;
+    border: 0;
+}
+
+.grabber span {
+    width: 40px;
+    height: 5px;
+    background: color-mix(in srgb, var(--sail-fg) 35%, transparent);
+    border-radius: 3px;
+}
+
+.top {
+    position: relative;
+    display: flex;
+    flex: none;
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+    max-width: 640px;
+    padding: 0 14px 4px;
+    margin: 0 auto;
+}
+
+.from {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 1px;
+    align-items: center;
+    min-width: 0;
+    text-align: center;
+}
+
+.from-label {
+    font-size: 11px;
+    font-weight: 750;
+    color: var(--sail-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.from-name {
+    max-width: 100%;
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 650;
+    color: var(--sail-fg);
+    white-space: nowrap;
+    background: none;
+    border: 0;
+}
+
+button.from-name {
+    cursor: pointer;
+}
+
+/* ---------- the body: the cover (or the queue), the names, the controls ---------- */
+.body {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    max-width: 560px;
+    min-height: 0;
+    padding: 4px 24px 18px;
+    margin: 0 auto;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+}
+
+/* the cover takes the room that's left, as a square */
+.art-box {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: center;
+    min-height: 120px;
+    padding: 10px 0 6px;
+    container-type: size;
+}
+
+.art {
+    width: min(100%, 44vh);
+    width: min(100cqw, 100cqh);
+    aspect-ratio: 1;
+}
+
+.cover {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: var(--sail-r-l);
+    box-shadow:
+        0 30px 60px -24px rgb(0 0 0 / 75%),
+        0 0 0 1px rgb(255 255 255 / 6%);
+    transition: transform 320ms var(--sail-ease);
+}
+
+/* paused: the cover steps back a little */
+.cover-paused {
+    transform: scale(0.94);
+}
+
+.cover-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.cover-blank {
+    display: grid;
+    place-items: center;
+    color: var(--sail-muted);
+    background: var(--sail-surface-2);
+}
+
+.titles {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
+    min-width: 0;
+    padding: 14px 0 4px;
+}
+
+.version {
+    max-width: 100%;
+    margin-bottom: 2px;
+}
+
+.title {
+    max-width: 100%;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+}
+
+.subtitle {
+    font-weight: 500;
+    color: var(--sail-muted);
+}
+
+.artist {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 16px;
+    color: var(--sail-muted);
+    white-space: nowrap;
+}
+
+.artist-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.why {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12.5px;
+    color: var(--sail-muted);
+    white-space: nowrap;
+}
+
+.controls {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 14px;
+    padding-top: 8px;
+}
+
+/* ---------- the seek line ---------- */
+.seek {
+    display: flex;
+    flex-direction: column;
+}
+
+.track {
+    position: relative;
+    height: 28px;
+    touch-action: none;
+    cursor: pointer;
+    outline: none;
+}
+
+.rail {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    left: 0;
+    height: 5px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--sail-fg) 16%, transparent);
+    border-radius: 3px;
+    transform: translateY(-50%);
+    transition: height 160ms var(--sail-ease);
+}
+
+.fill {
+    height: 100%;
+    background: var(--sail-accent);
+    border-radius: inherit;
+}
+
+.thumb {
+    position: absolute;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    pointer-events: none;
+    background: var(--sail-fg);
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 3px color-mix(in srgb, var(--sail-accent) 45%, transparent),
+        0 2px 6px rgb(0 0 0 / 40%);
+    transition: transform 160ms var(--sail-ease);
+}
+
+.seeking .rail,
+.track:focus-visible .rail {
+    height: 8px;
+}
+
+.seeking .thumb {
+    transform: scale(1.35);
+}
+
+.times {
+    display: flex;
+    justify-content: space-between;
+    margin-top: -2px;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--sail-muted);
+}
+
+.live {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+    font-size: 13px;
+    color: var(--sail-muted);
+}
+
+.live-tag {
+    padding: 0 8px;
+    font-size: 10.5px;
+    font-weight: 800;
+    line-height: 18px;
+    color: var(--sail-on-accent);
+    letter-spacing: 0.06em;
+    background: var(--sail-accent);
+    border-radius: var(--sail-r-pill);
+}
+
+/* ---------- previous, play, next ---------- */
+.transport {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    justify-content: center;
+}
+
+.skip,
+.play,
+.jump {
+    display: grid;
+    flex: none;
+    place-items: center;
+    padding: 0;
+    cursor: pointer;
+    border: 0;
+    border-radius: 50%;
+}
+
+.skip {
+    width: 60px;
+    height: 60px;
+    color: var(--sail-fg);
+    background: none;
+    fill: var(--sail-fg);
+}
+
+.jump {
+    width: 44px;
+    height: 44px;
+    color: var(--sail-muted);
+    background: none;
+    fill: var(--sail-muted);
+}
+
+.play {
+    width: 76px;
+    height: 76px;
+    color: var(--sail-on-accent);
+    background: var(--sail-accent);
+    box-shadow:
+        0 14px 30px -10px color-mix(in srgb, var(--sail-accent) 75%, transparent),
+        inset 0 1px 0 rgb(255 255 255 / 18%);
+    fill: var(--sail-on-accent);
+}
+
+.play:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.skip:focus-visible,
+.play:focus-visible,
+.jump:focus-visible,
+.bubble:focus-visible,
+.track:focus-visible {
+    outline: 2px solid var(--sail-accent);
+    outline-offset: 3px;
+}
+
+/* ---------- the bubbles: heart, lyrics, queue, more ---------- */
+.bubbles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: center;
+}
+
+.bubble {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    color: var(--sail-fg);
+    cursor: pointer;
+    background: linear-gradient(var(--sail-surface-2), var(--sail-surface-2)), var(--sail-glass);
+    border: 1px solid var(--sail-line);
+    border-radius: 50%;
+    transition:
+        background-color 160ms var(--sail-ease),
+        color 160ms var(--sail-ease);
+}
+
+.bubble-small {
+    width: 40px;
+    height: 40px;
+}
+
+.bubble:disabled {
+    cursor: default;
+    opacity: 0.4;
+}
+
+.on {
+    color: var(--sail-on-accent);
+    background: var(--sail-accent);
+    border-color: transparent;
+    fill: var(--sail-on-accent);
+}
+
+/* ---------- under them: what's next, friends on the same song ---------- */
+.footer {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 34px;
+}
+
+.next {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 34px;
+    padding: 0 14px;
+    font: inherit;
+    color: var(--sail-fg);
+    cursor: pointer;
+    background: var(--sail-surface);
+    border: 0;
+    border-radius: var(--sail-r-pill);
+}
+
+.next-label {
+    flex: none;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--sail-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.next-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.friends {
+    display: flex;
+    flex: none;
+    padding-left: 6px;
+}
+
+.friend {
+    display: grid;
+    padding: 0;
+    margin-left: -6px;
+    cursor: pointer;
+    background: none;
+    border: 2px solid var(--sail-bg);
+    border-radius: 50%;
+}
+
+/* ---------- the queue, in place of the cover ---------- */
+.queue {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    padding-top: 4px;
+}
+
+.queue-head {
+    display: flex;
+    flex: none;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 0 10px;
+}
+
+.queue-title {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.queue-sub {
+    font-size: 12.5px;
+    color: var(--sail-muted);
+}
+
+.queue-list {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 160px;
+    overflow: hidden;
+    user-select: none;
+    background: color-mix(in srgb, var(--sail-bg) 55%, transparent);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-l);
+}
+
+/* ---------- "more": a bottom sheet (its frame is the phone's sheet, sour-phone.css and sail/phone.css) ------- */
+.more-sheet {
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+    gap: 10px;
+    padding: 2px 0 6px;
+}
+
+.tile {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+    padding: 14px 8px 12px;
+    font: inherit;
+    color: var(--sail-fg);
+    text-align: center;
+    cursor: pointer;
+    background: var(--sail-surface);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-l);
+}
+
+.tile.on {
+    color: var(--sail-fg);
+    background: color-mix(in srgb, var(--sail-accent) 14%, transparent);
+    border-color: color-mix(in srgb, var(--sail-accent) 40%, transparent);
+}
+
+.tile-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    background: var(--sail-surface-2);
+    border-radius: 50%;
+}
+
+.tile.on .tile-icon {
+    color: var(--sail-on-accent);
+    background: var(--sail-accent);
+    fill: var(--sail-on-accent);
+}
+
+.tile-label {
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.tile-note {
+    font-size: 11px;
+    color: var(--sail-muted);
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 0 4px;
+}
+
+.section-title {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 750;
+    color: var(--sail-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.section-note {
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--sail-accent);
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.chip {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 16px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--sail-fg);
+    cursor: pointer;
+    background: var(--sail-surface-2);
+    border: 0;
+    border-radius: var(--sail-r-pill);
+}
+
+.chip:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
+.chip:focus-visible,
+.tile:focus-visible {
+    outline: 2px solid var(--sail-accent);
+    outline-offset: 2px;
+}
+
+.volume,
+.rating {
+    padding: 2px 0;
+}
+
+/* ---------- a phone on its side: the cover on the left, the rest beside it ---------- */
+@media (orientation: landscape) and (height <= 540px) {
+    .grabber {
+        height: 14px;
+    }
+
+    .top {
+        max-width: none;
+        padding-bottom: 0;
+    }
+
+    .body {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: 28px;
+        max-width: 980px;
+        padding: 0 28px 10px;
+    }
+
+    /* as tall as the screen allows (a set width: the grid's first column takes it) */
+    .art-box {
+        grid-row: 1 / span 2;
+        grid-column: 1;
+        align-self: center;
+        width: min(
+            42vw,
+            calc(
+                100dvh - 92px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+            )
+        );
+        min-height: 0;
+        padding: 6px 0;
+        container-type: normal;
+    }
+
+    .art {
+        width: 100%;
+    }
+
+    .titles {
+        grid-column: 2;
+        padding-top: 6px;
+    }
+
+    .title {
+        font-size: 20px;
+    }
+
+    .artist {
+        font-size: 14px;
+    }
+
+    .controls {
+        grid-column: 2;
+        gap: 8px;
+        align-self: end;
+    }
+
+    .queue {
+        grid-row: 1 / span 2;
+        grid-column: 1;
+        width: min(46vw, 440px);
+    }
+
+    .skip {
+        width: 50px;
+        height: 50px;
+    }
+
+    .play {
+        width: 60px;
+        height: 60px;
+    }
+
+    .bubble {
+        width: 42px;
+        height: 42px;
+    }
+
+    .footer {
+        display: none;
+    }
+}
+
+/* the narrowest phones: a little less room between things */
+@media (width < 360px) {
+    .body {
+        padding-inline: 18px;
+    }
+
+    .transport {
+        gap: 6px;
+    }
+
+    .bubbles {
+        gap: 8px;
+    }
+
+    .bubble {
+        width: 44px;
+        height: 44px;
+    }
+}
+
+/* calm (reduced motion or simple mode): nothing moves */
+:global(.sour-calm) .cover,
+:global(.sour-calm) .rail,
+:global(.sour-calm) .thumb {
+    transition: none;
+}
+
+:global(.sour-calm) .cover-paused {
+    transform: none;
+}
+
+/* low power (Sour Studio): no big blur */
+:global(.sour-lowpower) .glow {
+    display: none;
+}

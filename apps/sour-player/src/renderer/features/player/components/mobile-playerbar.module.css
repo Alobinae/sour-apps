@@ -132,3 +132,162 @@
 .listen-along:empty {
     display: none;
 }
+
+/* ---------- (0.17) Sail: a floating glass bubble (the --sail-* tokens come from the phone layout) ---------- */
+.sail-holder {
+    padding: 0 12px;
+}
+
+.sail-holder .listen-along {
+    top: -38px;
+    left: 18px;
+}
+
+.sail {
+    position: relative;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    width: 100%;
+    max-width: 560px;
+    height: var(--phone-mini-h, 64px);
+    padding: 0 6px;
+    margin: 0 auto;
+    color: var(--sail-fg);
+    cursor: pointer;
+    background: linear-gradient(var(--sail-surface), var(--sail-surface)), var(--sail-glass);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-pill, 999px);
+    box-shadow:
+        var(--sail-shadow),
+        inset 0 1px 0 rgb(255 255 255 / 6%);
+    backdrop-filter: blur(28px) saturate(1.5);
+}
+
+/* a soft pool of the accent behind the record */
+.sail::before {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    content: '';
+    background: radial-gradient(
+        200px 90px at 32px 50%,
+        color-mix(in srgb, var(--sail-accent) 16%, transparent),
+        transparent 70%
+    );
+    border-radius: inherit;
+}
+
+.sail:focus-visible {
+    outline: 2px solid var(--sail-accent);
+    outline-offset: 2px;
+}
+
+.sail-meta {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.sail-title,
+.sail-artist {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sail-title {
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.25;
+    letter-spacing: -0.005em;
+}
+
+.sail-artist {
+    font-size: 12.5px;
+    line-height: 1.25;
+    color: var(--sail-muted);
+}
+
+.sail-version {
+    flex-shrink: 0;
+    max-width: 96px;
+    min-height: 22px;
+    padding: 1px 8px;
+}
+
+.sail-live {
+    display: inline-block;
+    padding: 0 6px;
+    margin-right: 6px;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 16px;
+    vertical-align: 1px;
+    color: var(--sail-on-accent);
+    letter-spacing: 0.06em;
+    background: var(--sail-accent);
+    border-radius: var(--sail-r-pill, 999px);
+}
+
+.sail-play,
+.sail-next {
+    position: relative;
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    padding: 0;
+    cursor: pointer;
+    border: 0;
+    border-radius: 50%;
+}
+
+.sail-play {
+    width: 44px;
+    height: 44px;
+    color: var(--sail-on-accent);
+    background: var(--sail-accent);
+    box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--sail-accent) 80%, transparent);
+    fill: var(--sail-on-accent);
+}
+
+.sail-next {
+    width: 42px;
+    height: 42px;
+    margin-right: 2px;
+    color: var(--sail-fg);
+    background: none;
+    fill: var(--sail-fg);
+}
+
+.sail-play:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.sail-play:focus-visible,
+.sail-next:focus-visible {
+    outline: 2px solid var(--sail-accent);
+    outline-offset: 2px;
+}
+
+/* on its side: beside the tab bar, a little shorter */
+@media (orientation: landscape) and (height <= 540px) {
+    .sail-holder {
+        padding: 0 10px 0 0;
+    }
+
+    .sail {
+        max-width: 480px;
+        margin-right: 0;
+    }
+
+    .sail-holder .listen-along {
+        top: -36px;
+        left: 8px;
+    }
+}
