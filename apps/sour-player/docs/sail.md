@@ -60,8 +60,11 @@ app, narrow windows; `sour-phone` comes from `PhoneShell`). The other looks on p
   - `--phone-top-space`: under the top bar (0 on a tab root);
   - `--phone-bottom-space`: above the mini player and tab bar, safe area included;
   - `--phone-page-h`: the height left between the two (scroll areas of their own use it).
-  The layout's `<main>` is already padded by the first two, so pages scroll under the bars. Something sticky
-  in a page uses `top: var(--phone-top-space)`. A page can name itself in the top bar with
+  The layout's `<main>` is already padded by the first two, so pages scroll under the bars, and pages add
+  only a little air at their end (never the bar space again). Something sticky in a page that scrolls in
+  `<main>` uses `top: 0`: sticky offsets count from inside `<main>`'s padding, so it lands under the top bar.
+  A tab's first page gets the big title above it in `<main>` (not Favorites and Request, which bring their
+  own). A page can name itself in the top bar with
   `usePhoneTitle('Name')` (`phone-store.ts`).
 - **Sheets, menus, panels**: `src/shared/styles/sail/phone.css` (under `html.sour-sail.sour-phone`): sheets
   and the long-press menu on `--sail-pop` with 28px top corners and a grab handle, Sail menus and toasts,

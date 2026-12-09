@@ -399,8 +399,8 @@
 }
 
 .sail .search-box {
-    /* sticks under the floating top bar, not behind it, and stays solid so the results don't show through */
-    top: var(--phone-top-space, 0);
+    /* stays solid so the results don't show through while it sticks (top: 0 already lands under the floating top
+       bar: sticky offsets count from inside <main>'s padding, which is the bar's space) */
     height: 52px;
     padding: 0 18px;
     color: var(--s-muted);
