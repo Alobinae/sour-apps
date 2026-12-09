@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
+import { APP_ID } from '/@/renderer/auth/vault';
 import { toGroupSong } from '/@/renderer/features/group-play/api/group-play-api';
 import { useGroupPlayStore } from '/@/renderer/features/group-play/store/group-play.store';
 import { dropHeard, pendingHeard } from '/@/renderer/features/hermes-plays/heard';
@@ -73,6 +74,8 @@ export const SourPresence = () => {
             sourApi
                 .navidrome(url, {
                     credential,
+                    // (0.17) one key per app and device on Hermes Music (see auth/vault.ts APP_ID)
+                    device: `${APP_ID}:${deviceId()}`,
                     key: before?.key,
                     name: useGroupPlayStore.getState().userName.trim() || server.username,
                     profile: before?.id,

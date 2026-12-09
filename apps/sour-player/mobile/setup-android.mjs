@@ -178,6 +178,19 @@ edit(path.join(main, 'AndroidManifest.xml'), (s) =>
         ),
 );
 
+// (0.17) the vault (SourMediaPlugin.java: the login, encrypted with a key in this phone's Keystore) stays out of
+// backups and phone-to-phone transfers: the key can't come along, so a copy would only be unreadable junk
+edit(path.join(main, 'AndroidManifest.xml'), (s) =>
+    s.replace(
+        '<application',
+        [
+            '<application',
+            '        android:fullBackupContent="@xml/sour_backup_rules"',
+            '        android:dataExtractionRules="@xml/sour_data_extraction_rules"',
+        ].join('\n'),
+    ),
+);
+
 // version, the media library and release signing (the keystore comes from the build's secrets)
 const version = process.env.SOUR_VERSION || '0.1.0b';
 const code = process.env.SOUR_VERSION_CODE || '1';

@@ -85,8 +85,13 @@ export interface SavedCollection {
 }
 
 export type ServerListItem = {
+    // (0.17) every address this server answered at (home, Tailscale...); `url` is the one in use right now
+    // (src/renderer/auth/address-picker.ts switches it)
+    addresses?: string[];
     enableAudiobooks?: boolean;
     features?: ServerFeatures;
+    // (0.17) the Hermes Music next to this server (its /api/status id): its addresses lead here too
+    hermesId?: string;
     id: string;
     isAdmin?: boolean;
     musicFolderId?: string[];

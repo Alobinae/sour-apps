@@ -8,6 +8,7 @@ import Capacitor
 import CoreImage
 import MediaPlayer
 import Network
+import Security
 import UserNotifications
 import WebKit
 
@@ -39,6 +40,10 @@ public class SourMediaPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "volume", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setVolume", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tvShow", returnType: CAPPluginReturnPromise),
+        // (0.17) the vault (the extension at the end of this file)
+        CAPPluginMethod(name: "vaultGet", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "vaultSet", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "vaultRemove", returnType: CAPPluginReturnPromise),
     ]
 
     private let monitor = NWPathMonitor()
@@ -554,5 +559,74 @@ final class SourNavigationGuard: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         original?.webView?(webView, didFail: navigation, withError: error)
         failed(error)
+    }
+}
+
+// ---- (0.17) the vault: the login kept outside the web page (src/renderer/auth/vault.ts) ----
+// The page's own storage is per address (home Wi-Fi and Tailscale are two different pages to WebKit) and can
+// be cleared by iOS; the Keychain isn't. Items are this app's only, readable once the phone was unlocked after
+// it started, and never copied to another phone or a backup (ThisDeviceOnly). Re-signing the app with another
+// Apple ID (SideStore) makes them unreadable: one more login then.
+extension SourMediaPlugin {
+    static let vaultService = "sour-apps"
+
+    private static func vaultQuery(_ key: String) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: vaultService,
+            kSecAttrAccount as String: key,
+        ]
+    }
+
+    private static func vaultKeyOk(_ key: String) -> Bool { !key.isEmpty && key.count <= 120 }
+
+    @objc func vaultGet(_ call: CAPPluginCall) {
+        let key = call.getString("key", "")
+        guard SourMediaPlugin.vaultKeyOk(key) else {
+            call.resolve(["value": NSNull()])
+            return
+        }
+        var query = SourMediaPlugin.vaultQuery(key)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var found: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &found)
+        if status == errSecSuccess, let data = found as? Data, let text = String(data: data, encoding: .utf8) {
+            call.resolve(["value": text])
+        } else {
+            call.resolve(["value": NSNull()])
+        }
+    }
+
+    @objc func vaultSet(_ call: CAPPluginCall) {
+        let key = call.getString("key", "")
+        guard SourMediaPlugin.vaultKeyOk(key), let value = call.getString("value"), value.count <= 8000,
+              let data = value.data(using: .utf8) else {
+            call.reject("That can't be kept")
+            return
+        }
+        let query = SourMediaPlugin.vaultQuery(key)
+        let change: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        var status = SecItemUpdate(query as CFDictionary, change as CFDictionary)
+        if status == errSecItemNotFound {
+            let add = query.merging(change) { _, new in new }
+            status = SecItemAdd(add as CFDictionary, nil)
+        }
+        if status == errSecSuccess {
+            call.resolve()
+        } else {
+            call.reject("Couldn't keep it on this iPhone (\(status))")
+        }
+    }
+
+    @objc func vaultRemove(_ call: CAPPluginCall) {
+        let key = call.getString("key", "")
+        if SourMediaPlugin.vaultKeyOk(key) {
+            _ = SecItemDelete(SourMediaPlugin.vaultQuery(key) as CFDictionary)
+        }
+        call.resolve()
     }
 }

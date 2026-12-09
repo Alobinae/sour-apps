@@ -1,10 +1,11 @@
 import { closeAllModals } from '@mantine/modals';
-import isElectron from 'is-electron';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import i18n from '/@/i18n/i18n';
 import { api } from '/@/renderer/api';
+import { uniqueAddresses } from '/@/renderer/auth/address-picker';
+import { canKeepPassword, forgetPassword, savePassword } from '/@/renderer/auth/vault';
 import { queryClient } from '/@/renderer/lib/react-query';
 import { getServerById, useAuthStoreActions } from '/@/renderer/store';
 import { Checkbox } from '/@/shared/components/checkbox/checkbox';
@@ -24,8 +25,6 @@ import {
     ServerListItemWithCredential,
     ServerType,
 } from '/@/shared/types/domain-types';
-
-const localSettings = isElectron() ? window.api.localSettings : null;
 
 interface EditServerFormProps {
     isUpdate?: boolean;
@@ -56,9 +55,9 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
             name: server?.name,
             password: password || '',
             preferInstantMix: server.preferInstantMix,
-            preferRemoteUrl: server?.preferRemoteUrl || false,
             remoteUrl: server?.remoteUrl || '',
-            savePassword: server.savePassword,
+            // (0.17) "Keep me signed in", ticked by default wherever this device can keep a password
+            savePassword: canKeepPassword() ? server.savePassword !== false : false,
             type: server?.type,
             url: server?.url,
             username: server?.username,
@@ -66,7 +65,6 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
     });
 
     const isSubsonic = form.values.type === ServerType.SUBSONIC;
-    const isNavidrome = form.values.type === ServerType.NAVIDROME;
 
     const handleSubmit = form.onSubmit(async (values) => {
         try {
@@ -162,9 +160,13 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
                 serverItem.remoteUrl = undefined;
             }
 
-            if (values.preferRemoteUrl !== undefined) {
-                serverItem.preferRemoteUrl = values.preferRemoteUrl;
-            }
+            // (0.17) the address picker chooses between all of them; the ones typed here go first
+            serverItem.addresses = uniqueAddresses([
+                values.url,
+                serverItem.remoteUrl,
+                ...(getServerById(server.id)?.addresses ?? []),
+            ]);
+            serverItem.preferRemoteUrl = undefined;
 
             updateServer(server.id, serverItem);
 
@@ -181,28 +183,17 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
                 message: t('form.updateServer.title'),
             });
 
-            // Handle password saving in local settings
-            if (localSettings) {
-                if (canSkipAuth) {
-                    // If we skipped auth, only update savePassword preference
-                    // Don't change the actual saved password
-                    if (!values.savePassword) {
-                        localSettings.passwordRemove(server.id);
-                    }
-                } else {
-                    // If we authenticated, update password if savePassword is enabled
-                    if (values.savePassword && passwordProvided) {
-                        const saved = await localSettings.passwordSet(values.password, server.id);
-                        if (!saved) {
-                            toast.error({
-                                message: t('form.addServer.error', {
-                                    context: 'savePassword',
-                                }),
-                            });
-                        }
-                    } else if (!values.savePassword) {
-                        localSettings.passwordRemove(server.id);
-                    }
+            // (0.17) the password lives in the vault (src/renderer/auth/vault.ts), never in the page
+            if (!values.savePassword) {
+                await forgetPassword(server.id);
+            } else if (passwordProvided) {
+                const saved = await savePassword(server.id, values.password);
+                if (!saved) {
+                    toast.error({
+                        message: t('form.addServer.error', {
+                            context: 'savePassword',
+                        }),
+                    });
                 }
             }
 
@@ -245,19 +236,6 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
                     rightSection={form.isDirty('remoteUrl') && <ModifiedFieldIndicator />}
                     {...form.getInputProps('remoteUrl')}
                 />
-                {form.values.remoteUrl && (
-                    <Group gap="xs">
-                        <Checkbox
-                            label={t('form.addServer.input', {
-                                context: 'preferRemoteUrl',
-                            })}
-                            {...form.getInputProps('preferRemoteUrl', {
-                                type: 'checkbox',
-                            })}
-                        />
-                        {form.isDirty('preferRemoteUrl') && <ModifiedFieldIndicator />}
-                    </Group>
-                )}
                 <TextInput
                     label={t('form.addServer.input', {
                         context: 'username',
@@ -273,7 +251,7 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
                     })}
                     {...form.getInputProps('password')}
                 />
-                {localSettings && isNavidrome && (
+                {canKeepPassword() && form.values.type !== ServerType.JELLYFIN && (
                     <Checkbox
                         label={t('form.addServer.input', {
                             context: 'savePassword',

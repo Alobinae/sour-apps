@@ -2,8 +2,10 @@ import { useEffect, useMemo } from 'react';
 import { Navigate, Outlet } from 'react-router';
 import { shallow } from 'zustand/shallow';
 
+import { reloginServer } from '/@/renderer/auth/relogin';
 import { normalizeServerUrl } from '/@/renderer/features/action-required/utils/server-lock';
 import { isServerLock } from '/@/renderer/features/action-required/utils/window-properties';
+import { ReauthSheet } from '/@/renderer/features/auth/reauth-sheet';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useAuthStore, useAuthStoreActions } from '/@/renderer/store';
 import { ServerType } from '/@/shared/types/domain-types';
@@ -50,18 +52,22 @@ export const AppOutlet = () => {
         }
     }, [currentServer, hasServerLockMismatch, setCurrentServer, updateServer]);
 
-    // Clear selection when credentials were wiped but currentServer was left set
+    // (0.17) A login without its token (an older version wiped it, or Navidrome's ran out) stays selected:
+    // sign in again quietly with the saved password, or the re-login sheet asks over the page
     useEffect(() => {
-        if (hasMissingCredentials) {
-            setCurrentServer(null);
+        if (hasMissingCredentials && currentServer?.id) {
+            reloginServer(currentServer.id).catch(() => undefined);
         }
-    }, [currentServer?.id, currentServer?.type, hasMissingCredentials, setCurrentServer]);
+    }, [currentServer?.id, hasMissingCredentials]);
 
-    const isActionsRequired = !currentServer || hasServerLockMismatch || hasMissingCredentials;
-
-    if (isActionsRequired) {
+    if (!currentServer || hasServerLockMismatch) {
         return <Navigate replace to={AppRoute.ACTION_REQUIRED} />;
     }
 
-    return <Outlet />;
+    return (
+        <>
+            <Outlet />
+            <ReauthSheet />
+        </>
+    );
 };

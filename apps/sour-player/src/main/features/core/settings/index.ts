@@ -194,6 +194,60 @@ ipcMain.handle('password-set', (_event, password: string, server: string) => {
     return false;
 });
 
+// (0.17) the vault: any small secret the renderer keeps across addresses and app moves (src/renderer/auth/vault.ts),
+// encrypted with safeStorage under store key `vault`. Passwords saved before 0.17 (store key `server`, by server
+// id) are read as `pw:<id>`, so nobody signs in again after the update.
+const VAULT_KEY = /^[\w:.@-]{1,120}$/;
+
+const vaultEntries = () => store.get('vault', {}) as Record<string, string>;
+
+ipcMain.handle('vault-available', () => safeStorage.isEncryptionAvailable());
+
+ipcMain.handle('vault-get', (_event, key: string): null | string => {
+    if (typeof key !== 'string' || !VAULT_KEY.test(key)) return null;
+    if (!safeStorage.isEncryptionAvailable()) return null;
+    let encrypted = vaultEntries()[key];
+    if (!encrypted && key.startsWith('pw:')) {
+        encrypted = (store.get('server', {}) as Record<string, string>)[key.slice(3)];
+    }
+    if (!encrypted) return null;
+    try {
+        return safeStorage.decryptString(Buffer.from(encrypted, 'hex'));
+    } catch (error) {
+        log.warn('Vault entry could not be read', { error: (error as Error).message, key });
+        return null;
+    }
+});
+
+ipcMain.handle('vault-set', (_event, key: string, value: string): boolean => {
+    if (typeof key !== 'string' || !VAULT_KEY.test(key)) return false;
+    if (typeof value !== 'string' || value.length > 8000) return false;
+    if (!safeStorage.isEncryptionAvailable()) {
+        log.warn('Vault unavailable: no system encryption', { key });
+        return false;
+    }
+    const entries = vaultEntries();
+    entries[key] = safeStorage.encryptString(value).toString('hex');
+    store.set({ vault: entries });
+    return true;
+});
+
+ipcMain.handle('vault-remove', (_event, key: string) => {
+    if (typeof key !== 'string' || !VAULT_KEY.test(key)) return;
+    const entries = vaultEntries();
+    if (key in entries) {
+        delete entries[key];
+        store.set({ vault: entries });
+    }
+    if (key.startsWith('pw:')) {
+        const passwords = store.get('server', {}) as Record<string, string>;
+        if (key.slice(3) in passwords) {
+            delete passwords[key.slice(3)];
+            store.set({ server: passwords });
+        }
+    }
+});
+
 ipcMain.on('theme-set', (_event, theme: TitleTheme) => {
     store.set('theme', theme);
     nativeTheme.themeSource = theme;

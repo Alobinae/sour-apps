@@ -282,7 +282,15 @@ export const sourApi = {
     // Navidrome and answers with that account's profile (an older profile from this computer joins it)
     navidrome: (
         base: string,
-        body: { credential: string; key?: string; name?: string; profile?: string },
+        // device (0.17, Hermes Music 3.18+): this app on this device keeps its own key, so signing in on one
+        // device never signs another one out (older Hermes Music ignores it)
+        body: {
+            credential: string;
+            device?: string;
+            key?: string;
+            name?: string;
+            profile?: string;
+        },
     ) =>
         call<{
             account: string;

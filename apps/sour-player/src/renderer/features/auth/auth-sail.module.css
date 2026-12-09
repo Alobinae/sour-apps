@@ -1,0 +1,347 @@
+/* The re-login sheet and the "can't reach" screen, in the Sail look (docs/sail.md). The Sail tokens come from
+   html.sour-sail; the fallbacks keep these readable in the older looks too. */
+
+.tokens {
+    --as-bg: var(--sail-bg, var(--theme-colors-background));
+    --as-fg: var(--sail-fg, var(--theme-colors-foreground));
+    --as-muted: var(--sail-muted, var(--theme-colors-foreground-muted));
+    --as-accent: var(--sail-accent, var(--theme-colors-primary-filled, var(--theme-colors-primary)));
+    --as-on-accent: var(--sail-on-accent, var(--theme-colors-primary-contrast, #fff));
+    --as-surface: var(
+        --sail-surface,
+        color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent)
+    );
+    --as-surface-2: var(
+        --sail-surface-2,
+        color-mix(in srgb, var(--theme-colors-foreground) 10%, transparent)
+    );
+    --as-line: var(--sail-line, color-mix(in srgb, var(--theme-colors-foreground) 12%, transparent));
+    --as-r-s: var(--sail-r-s, 10px);
+    --as-r-m: var(--sail-r-m, 16px);
+    --as-r-l: var(--sail-r-l, 24px);
+    --as-shadow: var(--sail-shadow, 0 12px 40px rgb(0 0 0 / 35%));
+    --as-ease: var(--sail-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+
+    color: var(--as-fg);
+}
+
+/* ---- the re-login sheet ---- */
+
+.backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgb(0 0 0 / 45%);
+    backdrop-filter: blur(6px);
+    animation: fade 180ms var(--as-ease) both;
+}
+
+.sheet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: min(400px, 100%);
+    padding: 28px;
+    background: linear-gradient(var(--as-surface), var(--as-surface)), var(--as-bg);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-l);
+    box-shadow: var(--as-shadow);
+    animation: rise 220ms var(--as-ease) both;
+}
+
+.badge {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    color: var(--as-accent);
+    background: color-mix(in srgb, var(--as-accent) 16%, transparent);
+    border-radius: 999px;
+}
+
+.title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.text {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--as-muted);
+}
+
+.who {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--as-surface);
+    border-radius: var(--as-r-m);
+}
+
+.initial {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    font-weight: 800;
+    color: var(--as-on-accent);
+    text-transform: uppercase;
+    background: var(--as-accent);
+    border-radius: 999px;
+}
+
+.whoName {
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.whoWhere {
+    overflow: hidden;
+    font-size: 12px;
+    color: var(--as-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.field {
+    display: flex;
+    align-items: center;
+    background: var(--as-surface-2);
+    border: 1px solid transparent;
+    border-radius: 999px;
+    transition: border-color 160ms var(--as-ease);
+}
+
+.field:focus-within {
+    border-color: var(--as-accent);
+}
+
+.input {
+    flex: 1;
+    min-width: 0;
+    padding: 12px 18px;
+    font: inherit;
+    font-size: 15px;
+    color: var(--as-fg);
+    background: none;
+    border: 0;
+    outline: none;
+}
+
+.input::placeholder {
+    color: var(--as-muted);
+}
+
+.eye {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin-right: 4px;
+    color: var(--as-muted);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 999px;
+}
+
+.eye:hover {
+    color: var(--as-fg);
+    background: var(--as-surface);
+}
+
+.keep {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    font-size: 14px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.keep input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--as-accent);
+    cursor: pointer;
+}
+
+.error {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--mantine-color-red-5, #ff6b6b);
+}
+
+.actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
+.primary,
+.secondary {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0 20px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 0;
+    border-radius: 999px;
+    transition:
+        filter 160ms var(--as-ease),
+        transform 160ms var(--as-ease);
+}
+
+.primary {
+    color: var(--as-on-accent);
+    background: var(--as-accent);
+}
+
+.secondary {
+    color: var(--as-fg);
+    background: var(--as-surface-2);
+}
+
+.primary:hover:not(:disabled),
+.secondary:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+.primary:disabled,
+.secondary:disabled {
+    cursor: default;
+    opacity: 0.55;
+}
+
+.link {
+    align-self: center;
+    padding: 4px 8px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--as-muted);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 999px;
+}
+
+.link:hover {
+    color: var(--as-fg);
+    text-decoration: underline;
+}
+
+/* phones: a sheet from the bottom */
+@media (width <= 600px) {
+    .backdrop {
+        place-items: end center;
+        padding: 0;
+    }
+
+    .sheet {
+        width: 100%;
+        padding-bottom: calc(28px + env(safe-area-inset-bottom));
+        border-bottom: 0;
+        border-radius: var(--as-r-l) var(--as-r-l) 0 0;
+    }
+}
+
+/* ---- the "can't reach" screen ---- */
+
+.reach {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    min-height: 60vh;
+    padding: 32px 24px;
+}
+
+.reachCard {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    align-items: center;
+    width: min(460px, 100%);
+    padding: 32px 28px;
+    text-align: center;
+    background: var(--as-surface);
+    border: 1px solid var(--as-line);
+    border-radius: var(--as-r-l);
+    animation: fade 220ms var(--as-ease) both;
+}
+
+.addresses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.address {
+    padding: 4px 12px;
+    font-size: 12px;
+    color: var(--as-muted);
+    background: var(--as-surface-2);
+    border-radius: 999px;
+}
+
+.status {
+    margin: 0;
+    font-size: 12px;
+    color: var(--as-muted);
+}
+
+@keyframes fade {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* simple mode / reduced motion: fades only */
+:global(html.sour-calm) .sheet {
+    animation-name: fade;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sheet {
+        animation-name: fade;
+    }
+}

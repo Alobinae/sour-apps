@@ -977,7 +977,7 @@ export const SubsonicController: InternalControllerEndpoint = {
         const { apiClientProps, query } = args;
 
         return (
-            `${apiClientProps.server?.url}/rest/download.view` +
+            `${getServerUrl(apiClientProps.server)}/rest/download.view` +
             `?id=${query.id}` +
             `&${apiClientProps.server?.credential}` +
             '&v=1.13.0' +
@@ -1974,7 +1974,7 @@ export const SubsonicController: InternalControllerEndpoint = {
         const { server } = apiClientProps;
         const { bitrate, format, id, mediaType = 'song', skipAutoTranscode, transcode } = query;
 
-        const streamUrl = `${server?.url}/rest/stream.view?id=${id}&v=1.13.0&c=SourPlayer&${server?.credential}`;
+        const streamUrl = `${getServerUrl(server)}/rest/stream.view?id=${id}&v=1.13.0&c=SourPlayer&${server?.credential}`;
 
         // If transcoding is explicitly enabled, just return the direct transcoded stream URL
         if (transcode) {

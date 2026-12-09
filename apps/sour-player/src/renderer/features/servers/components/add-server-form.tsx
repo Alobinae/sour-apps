@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api } from '/@/renderer/api';
+import { sameServerAs, uniqueAddresses } from '/@/renderer/auth/address-picker';
+import { canKeepPassword, savePassword } from '/@/renderer/auth/vault';
 import {
     isLegacyAuth,
     isServerLock,
@@ -20,7 +22,7 @@ import {
 } from '/@/renderer/features/servers/components/jellyfin-sign-in-method-picker';
 import { useJellyfinQuickConnect } from '/@/renderer/features/servers/hooks/use-jellyfin-quick-connect';
 import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
-import { useAuthStoreActions, useServerList } from '/@/renderer/store';
+import { getServerById, useAuthStoreActions, useServerList } from '/@/renderer/store';
 import { normalizeServerUrl } from '/@/renderer/utils/normalize-server-url';
 import { Checkbox } from '/@/shared/components/checkbox/checkbox';
 import { Divider } from '/@/shared/components/divider/divider';
@@ -157,7 +159,7 @@ export const AddServerForm = ({ onCancel }: AddServerFormProps) => {
         !(typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches),
     );
     const [isLoading, setIsLoading] = useState(false);
-    const { addServer, setCurrentServer } = useAuthStoreActions();
+    const { addServer, setCurrentServer, updateServer } = useAuthStoreActions();
     const serverList = useServerList();
     const { servers: discovered } = useAutodiscovery();
 
@@ -171,9 +173,9 @@ export const AddServerForm = ({ onCancel }: AddServerFormProps) => {
                 (localSettings ? localSettings.env.SERVER_NAME : window.SERVER_NAME) || 'My Server',
             password: '',
             preferInstantMix: undefined,
-            preferRemoteUrl: false,
             remoteUrl: '',
-            savePassword: undefined,
+            // (0.17) "Keep me signed in", ticked by default wherever this device can keep a password
+            savePassword: canKeepPassword(),
             type:
                 (localSettings
                     ? localSettings.env.SERVER_TYPE
@@ -217,9 +219,7 @@ export const AddServerForm = ({ onCancel }: AddServerFormProps) => {
                 serverItem.remoteUrl = form.values.remoteUrl.trim().replace(/\/$/, '');
             }
 
-            if (form.values.preferRemoteUrl !== undefined) {
-                serverItem.preferRemoteUrl = form.values.preferRemoteUrl;
-            }
+            serverItem.addresses = uniqueAddresses([serverItem.url, serverItem.remoteUrl]);
 
             if (form.values.preferInstantMix !== undefined) {
                 serverItem.preferInstantMix = form.values.preferInstantMix;
@@ -329,24 +329,42 @@ export const AddServerForm = ({ onCancel }: AddServerFormProps) => {
                 serverItem.remoteUrl = values.remoteUrl.trim().replace(/\/$/, '');
             }
 
-            if (values.preferRemoteUrl !== undefined) {
-                serverItem.preferRemoteUrl = values.preferRemoteUrl;
-            }
-
             if (data.ndCredential !== undefined) {
                 serverItem.ndCredential = data.ndCredential;
             }
 
-            addServer(serverItem);
-            setCurrentServer(serverItem);
+            // (0.17) every address it answered at; the address picker switches between them
+            serverItem.addresses = uniqueAddresses([serverItem.url, serverItem.remoteUrl]);
+
+            // the same account on a server that's already here (at another address, e.g. Tailscale
+            // instead of home): that entry gets the new address and login, no second entry
+            const existing = sameServerAs(serverList, serverItem);
+            if (existing) {
+                serverItem.id = existing.id;
+                updateServer(existing.id, {
+                    ...serverItem,
+                    addresses: uniqueAddresses([
+                        serverItem.url,
+                        ...(existing.addresses ?? []),
+                        existing.url,
+                        serverItem.remoteUrl,
+                    ]),
+                    name: existing.name,
+                    remoteUrl: serverItem.remoteUrl ?? existing.remoteUrl,
+                });
+                setCurrentServer(getServerById(existing.id) ?? serverItem);
+            } else {
+                addServer(serverItem);
+                setCurrentServer(serverItem);
+            }
             closeAllModals();
 
             toast.success({
                 message: t('form.addServer.success'),
             });
 
-            if (localSettings && values.savePassword) {
-                const saved = await localSettings.passwordSet(values.password, serverItem.id);
+            if (values.savePassword && values.password) {
+                const saved = await savePassword(serverItem.id, values.password);
                 if (!saved) {
                     toast.error({
                         message: t('form.addServer.error', {
@@ -447,16 +465,6 @@ export const AddServerForm = ({ onCancel }: AddServerFormProps) => {
                             {...form.getInputProps('remoteUrl')}
                         />
                     )}
-                    {form.values.remoteUrl && (
-                        <Checkbox
-                            label={t('form.addServer.input', {
-                                context: 'preferRemoteUrl',
-                            })}
-                            {...form.getInputProps('preferRemoteUrl', {
-                                type: 'checkbox',
-                            })}
-                        />
-                    )}
                     {isElectron() && (
                         <>
                             <Divider />
@@ -494,7 +502,7 @@ export const AddServerForm = ({ onCancel }: AddServerFormProps) => {
                             />
                         </>
                     )}
-                    {localSettings && form.values.type === ServerType.NAVIDROME && (
+                    {canKeepPassword() && form.values.type !== ServerType.JELLYFIN && (
                         <Checkbox
                             label={t('form.addServer.input', {
                                 context: 'savePassword',

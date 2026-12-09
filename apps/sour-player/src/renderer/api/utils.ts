@@ -1,41 +1,13 @@
-import isElectron from 'is-electron';
-
-import i18n from '/@/i18n/i18n';
+import { credentialRejected } from '/@/renderer/auth/relogin';
 import { useAuthStore } from '/@/renderer/store';
-import { toast } from '/@/shared/components/toast/toast';
 import { ServerListItem } from '/@/shared/types/types';
 
-const localSettings = isElectron() ? window.api.localSettings : null;
-
-const AUTH_FAILURE_TOAST_ID = 'auth-failure';
-
+// (0.17) The music server refused the login. This used to delete the saved password and sign out; now it
+// never does: the app signs in again quietly with the saved password, or the re-login sheet asks for it over
+// the page (src/renderer/auth/relogin.ts). The saved password is forgotten only when the server says it's
+// wrong, or on an explicit Sign out.
 export const authenticationFailure = (currentServer: null | ServerListItem, message?: string) => {
-    const store = useAuthStore.getState();
-    const serverId = currentServer?.id ?? store.currentServer?.id;
-
-    toast.error({
-        id: AUTH_FAILURE_TOAST_ID,
-        message: message ?? (i18n.t('error.sessionExpiredError') as string),
-    });
-
-    if (!serverId) {
-        return;
-    }
-
-    console.error(
-        `token is expired: ${currentServer?.ndCredential ?? store.currentServer?.ndCredential}`,
-    );
-    localSettings?.passwordRemove(serverId);
-
-    // logout() clears credentials on the server list entry and sets currentServer to null.
-    // If there is no current server, still clear the matching server list entry.
-    if (store.currentServer) {
-        store.actions.logout();
-    } else {
-        store.actions.updateServer(serverId, {
-            credential: '',
-            ndCredential: undefined,
-            savePassword: false,
-        });
-    }
+    const serverId = currentServer?.id ?? useAuthStore.getState().currentServer?.id;
+    if (message) console.warn(`music server refused the login: ${message}`);
+    credentialRejected(serverId);
 };

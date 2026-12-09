@@ -1,22 +1,23 @@
 import { initClient, initContract } from '@ts-rest/core';
-import axios, { AxiosError, AxiosResponse, isAxiosError, Method } from 'axios';
-import isElectron from 'is-electron';
-import debounce from 'lodash/debounce';
+import axios, {
+    AxiosError,
+    AxiosResponse,
+    InternalAxiosRequestConfig,
+    isAxiosError,
+    Method,
+} from 'axios';
 import omitBy from 'lodash/omitBy';
 import qs from 'qs';
 
 import i18n from '/@/i18n/i18n';
 import { validateResponse } from '/@/renderer/api/response-validation';
-import { authenticationFailure } from '/@/renderer/api/utils';
-import { useAuthStore } from '/@/renderer/store';
-import { logger } from '/@/renderer/utils/logger';
+import { repickServer } from '/@/renderer/auth/address-picker';
+import { reloginInFlight, reloginServer } from '/@/renderer/auth/relogin';
+import { getServerById, useAuthStore } from '/@/renderer/store/auth.store';
 import { getServerUrl } from '/@/renderer/utils/normalize-server-url';
 import { ndType } from '/@/shared/api/navidrome/navidrome-types';
 import { resultWithHeaders } from '/@/shared/api/utils';
-import { toast } from '/@/shared/components/toast/toast';
 import { ServerListItemWithCredential } from '/@/shared/types/domain-types';
-
-const localSettings = isElectron() ? window.api.localSettings : null;
 
 const c = initContract();
 
@@ -332,32 +333,17 @@ const parsePath = (fullPath: string) => {
     };
 };
 
-let authSuccess = true;
-let shouldDelay = false;
-
-const RETRY_DELAY_MS = 1000;
-const MAX_RETRIES = 5;
-
-const waitForResult = async (count = 0): Promise<void> => {
-    return new Promise((resolve) => {
-        if (count === MAX_RETRIES || !shouldDelay) resolve();
-
-        setTimeout(() => {
-            waitForResult(count + 1)
-                .then(resolve)
-                .catch(resolve);
-        }, RETRY_DELAY_MS);
-    });
-};
-
-const limitedFail = debounce(authenticationFailure, RETRY_DELAY_MS);
-const TIMEOUT_ERROR = Error();
+// (0.17) A refused token (Navidrome's runs out after 24 hours by default) never signs anyone out: the app signs
+// in again quietly with the saved password, one sign-in at a time (src/renderer/auth/relogin.ts), and sends
+// the request again; with no saved password the re-login sheet asks over the page. Requests made while a
+// sign-in is running wait for it instead of piling up more refusals (Navidrome's login rate limit).
+const isLoginRequest = (config?: { url?: string }) => /\/auth\/login$/.test(config?.url || '');
 
 axiosClient.interceptors.response.use(
     (response) => {
         const serverId = useAuthStore.getState().currentServer?.id;
 
-        if (serverId) {
+        if (serverId && !isLoginRequest(response.config)) {
             const headerCredential = response.headers['x-nd-authorization'] as string | undefined;
 
             if (headerCredential) {
@@ -367,108 +353,39 @@ axiosClient.interceptors.response.use(
             }
         }
 
-        authSuccess = true;
-
         return response;
     },
     (error) => {
-        if (error.response && error.response.status === 401) {
-            const currentServer = useAuthStore.getState().currentServer;
+        const config = error?.config as
+            | (InternalAxiosRequestConfig & { sourSignedInAgain?: boolean })
+            | undefined;
 
-            if (localSettings && currentServer?.savePassword) {
-                return localSettings
-                    .passwordGet(currentServer.id)
-                    .then(async (password: null | string) => {
-                        authSuccess = false;
-
-                        if (password === null) {
-                            throw error;
-                        }
-
-                        if (shouldDelay) {
-                            await waitForResult();
-
-                            // Hopefully the delay was sufficient for authentication.
-                            // Otherwise, it will require manual intervention
-                            if (authSuccess) {
-                                return axiosClient.request(error.config);
-                            }
-
-                            throw error;
-                        }
-
-                        shouldDelay = true;
-
-                        // Do not use axiosClient. Instead, manually make a post
-                        const res = await axios.post(`${currentServer.url}/auth/login`, {
-                            password,
-                            username: currentServer.username,
-                        });
-
-                        if (res.status === 429) {
-                            toast.error({
-                                message: i18n.t('error.loginRateError') as string,
-                                title: i18n.t('error.sessionExpiredError') as string,
-                            });
-
-                            const serverId = currentServer.id;
-                            useAuthStore.getState().actions.updateServer(serverId, {
-                                credential: undefined,
-                                ndCredential: undefined,
-                            });
-                            useAuthStore.getState().actions.setCurrentServer(null);
-
-                            // special error to prevent sending a second message, and stop other messages that could be enqueued
-                            limitedFail.cancel();
-                            throw TIMEOUT_ERROR;
-                        }
-                        if (res.status !== 200) {
-                            throw new Error(i18n.t('error.authenticatedFailed') as string);
-                        }
-
-                        const newCredential = res.data.token;
-                        const subsonicCredential = `u=${currentServer.username}&s=${res.data.subsonicSalt}&t=${res.data.subsonicToken}`;
-
-                        useAuthStore.getState().actions.updateServer(currentServer.id, {
-                            credential: subsonicCredential,
-                            ndCredential: newCredential,
-                        });
-
-                        error.config.headers['x-nd-authorization'] = `Bearer ${newCredential}`;
-
-                        authSuccess = true;
-
-                        return axiosClient.request(error.config);
-                    })
-                    .catch((newError: any) => {
-                        if (newError !== TIMEOUT_ERROR) {
-                            console.error('Error when trying to reauthenticate: ', newError);
-
-                            if (isAxiosError(newError) && newError.code === 'ERR_NETWORK') {
-                                logger.warn(
-                                    'Network error during reauthentication - preserving credentials',
-                                );
-                            } else {
-                                limitedFail(currentServer);
-                            }
-                        }
-
-                        // make sure to pass the error so axios will error later on
-                        throw newError;
-                    })
-                    .finally(() => {
-                        shouldDelay = false;
-                    });
-            }
-
-            if (isAxiosError(error) && error.code === 'ERR_NETWORK') {
-                logger.warn('Network error during authentication - preserving credentials');
-            } else {
-                limitedFail(currentServer);
-            }
+        if (
+            !isAxiosError(error) ||
+            error.response?.status !== 401 ||
+            !config ||
+            isLoginRequest(config) ||
+            config.sourSignedInAgain
+        ) {
+            return Promise.reject(error);
         }
 
-        return Promise.reject(error);
+        const serverId = useAuthStore.getState().currentServer?.id;
+        if (!serverId) return Promise.reject(error);
+
+        const before = getServerById(serverId)?.url;
+
+        return reloginServer(serverId).then((result) => {
+            const fresh = getServerById(serverId);
+            if (result !== 'ok' || !fresh?.ndCredential) throw error;
+            config.sourSignedInAgain = true;
+            config.headers.set('x-nd-authorization', `Bearer ${fresh.ndCredential}`);
+            // the sign-in may have found the server at another address
+            if (before && fresh.url !== before && config.url?.startsWith(before)) {
+                config.url = fresh.url + config.url.slice(before.length);
+            }
+            return axiosClient.request(config);
+        });
     },
 );
 
@@ -488,17 +405,20 @@ export const ndApiClient = (args: {
             const { params, path: api } = parsePath(path);
 
             if (server) {
-                const serverUrl = getServerUrl(server, forceRemoteUrl);
+                // a sign-in running for this server: wait for its fresh token, then use the token and
+                // address in use now
+                const signingIn = reloginInFlight(server.id);
+                if (signingIn) await signingIn.catch(() => undefined);
+                const live = getServerById(server.id) ?? server;
+                const serverUrl = getServerUrl(live, forceRemoteUrl);
                 baseUrl = serverUrl ? `${serverUrl}/api` : undefined;
-                token = server?.ndCredential;
+                token = live.ndCredential;
             } else {
                 baseUrl = url;
             }
 
-            try {
-                if (shouldDelay) await waitForResult();
-
-                const result = await axiosClient.request({
+            const send = (base: string | undefined) =>
+                axiosClient.request({
                     data: body,
                     headers: {
                         ...headers,
@@ -507,8 +427,29 @@ export const ndApiClient = (args: {
                     method: method as Method,
                     params,
                     signal,
-                    url: `${baseUrl}/${api}`,
+                    url: `${base}/${api}`,
                 });
+
+            try {
+                let result: AxiosResponse;
+                try {
+                    result = await send(baseUrl);
+                } catch (first) {
+                    // (0.17) this address doesn't answer (away from home, Tailscale off...): ask the server's
+                    // other addresses, switch to one that works and send it there once
+                    if (
+                        !server ||
+                        forceRemoteUrl ||
+                        !isAxiosError(first) ||
+                        first.code !== 'ERR_NETWORK'
+                    ) {
+                        throw first;
+                    }
+                    const other = await repickServer(server.id);
+                    if (!other || `${other}/api` === baseUrl) throw first;
+                    baseUrl = `${other}/api`;
+                    result = await send(baseUrl);
+                }
                 validateResponse({
                     controller: 'Navidrome',
                     method,

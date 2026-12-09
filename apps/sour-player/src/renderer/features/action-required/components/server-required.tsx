@@ -1,17 +1,20 @@
-import { closeAllModals, openModal } from '@mantine/modals';
-import isElectron from 'is-electron';
-import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
+import { askForPassword, reloginServer } from '/@/renderer/auth/relogin';
 import styles from '/@/renderer/features/action-required/components/server-required.module.css';
 import { isServerLock } from '/@/renderer/features/action-required/utils/window-properties';
+import { ReauthSheet } from '/@/renderer/features/auth/reauth-sheet';
 import JellyfinLogo from '/@/renderer/features/servers/assets/jellyfin.png';
 import NavidromeLogo from '/@/renderer/features/servers/assets/navidrome.png';
 import OpenSubsonicLogo from '/@/renderer/features/servers/assets/opensubsonic.png';
 import { AddServerForm } from '/@/renderer/features/servers/components/add-server-form';
-import { EditServerForm } from '/@/renderer/features/servers/components/edit-server-form';
 import { AppRoute } from '/@/renderer/router/routes';
-import { useAuthStoreActions, useCurrentServer, useServerList } from '/@/renderer/store';
+import {
+    getServerById,
+    useAuthStoreActions,
+    useCurrentServer,
+    useServerList,
+} from '/@/renderer/store';
 import { Button } from '/@/shared/components/button/button';
 import { Divider } from '/@/shared/components/divider/divider';
 import { Group } from '/@/shared/components/group/group';
@@ -24,8 +27,6 @@ import {
     ServerListItemWithCredential,
     ServerType,
 } from '/@/shared/types/domain-types';
-
-const localSettings = isElectron() ? window.api.localSettings : null;
 
 export const ServerRequired = () => {
     const serverList = useServerList();
@@ -42,6 +43,7 @@ export const ServerRequired = () => {
                         </>
                     )}
                 </Stack>
+                <ReauthSheet />
             </ScrollArea>
         );
     }
@@ -50,7 +52,6 @@ export const ServerRequired = () => {
 };
 
 function ServerSelector() {
-    const { t } = useTranslation();
     const navigate = useNavigate();
     const serverList = useServerList();
     const currentServer = useCurrentServer();
@@ -61,28 +62,14 @@ function ServerSelector() {
         setCurrentServer(server);
     };
 
+    // (0.17) a server whose login ran out: sign in quietly with the saved password; without one, the
+    // re-login sheet asks (username kept, "Keep me signed in" ticked)
     const handleCredentialsModal = async (server: ServerListItem) => {
-        let password: null | string = null;
-
-        try {
-            if (localSettings && server.savePassword) {
-                password = await localSettings.passwordGet(server.id);
-            }
-        } catch (error) {
-            console.error(error);
-        }
-        openModal({
-            children: server && (
-                <EditServerForm
-                    isUpdate
-                    onCancel={closeAllModals}
-                    password={password}
-                    server={server}
-                />
-            ),
-            size: 'sm',
-            title: t('form.updateServer.title'),
-        });
+        const result = await reloginServer(server.id, { ask: false });
+        const fresh = getServerById(server.id);
+        if (result === 'ok' && fresh) return handleSetCurrentServer(fresh);
+        if (result === 'unreachable' && fresh?.credential) return handleSetCurrentServer(fresh);
+        return askForPassword(server.id, 'expired', { force: true, makeCurrent: true });
     };
 
     return (
