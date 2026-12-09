@@ -359,6 +359,8 @@ export const ApplicationSettings = memo(() => {
                         setSettings({
                             general: {
                                 ...settings,
+                                // (0.17) a typed size turns App size Auto off
+                                zoomAuto: false,
                                 zoomFactor: newVal,
                             },
                         });

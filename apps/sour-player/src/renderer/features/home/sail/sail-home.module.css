@@ -48,7 +48,8 @@
     gap: 20px;
 }
 
-@media (width < 1000px) {
+/* below 1200px the leaderboard and playlists move under Newly added, which then gets the whole width */
+@media (width < 1200px) {
     .top {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -63,6 +64,7 @@
 }
 
 /* ---- Newly added: the newest big, the rest in two rows ---- */
+
 /* (covers grow on big windows: 132px up to ~1900px wide, 220px at most) */
 .fresh {
     --c: clamp(132px, 6.9vw, 220px);

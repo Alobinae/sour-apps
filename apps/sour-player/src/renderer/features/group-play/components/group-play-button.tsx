@@ -8,6 +8,8 @@ export const GroupPlayDrawer = () => {
     const open = useGroupPlayStore((s) => s.panelOpen);
     return (
         <Drawer
+            // (0.17) in Sail it sits between the top bar and the player, like the queue (sour-sail.css)
+            classNames={{ content: 'sail-side-panel', inner: 'sail-side-panel-inner' }}
             closeOnClickOutside={false}
             lockScroll={false}
             onClose={() => useGroupPlayStore.setState({ panelOpen: false })}

@@ -623,6 +623,8 @@ export const GeneralSettingsSchema = z.object({
     useThemePrimaryShade: z.boolean(),
     volumeWheelStep: z.number(),
     volumeWidth: z.number(),
+    // (0.17) App size Auto (app-size.ts); unset = Auto unless a size other than 100% was saved
+    zoomAuto: z.boolean().optional(),
     zoomFactor: z.number(),
 });
 

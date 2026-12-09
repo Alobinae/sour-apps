@@ -643,7 +643,7 @@ const More = ({ show }: { show: (id: string) => boolean }) => {
                 <Icon icon="ellipsisHorizontal" size={18} />
             </DeckButton>
             {open ? (
-                <Tray rating={rating} show={show} />
+                <Tray onClose={() => setOpen(false)} rating={rating} show={show} />
             ) : (
                 rating && (
                     // the rating shortcuts (Ctrl 1-5...) live in the rating stars, so they stay mounted
@@ -656,9 +656,19 @@ const More = ({ show }: { show: (id: string) => boolean }) => {
     );
 };
 
-const Tray = ({ rating, show }: { rating: boolean; show: (id: string) => boolean }) => {
+const Tray = ({
+    onClose,
+    rating,
+    show,
+}: {
+    onClose: () => void;
+    rating: boolean;
+    show: (id: string) => boolean;
+}) => {
     const visualizer = useSourStore((s) => s.look.barVisualizer);
-    const tile = (label: string, node: ReactNode) => (
+    // opens: the tile opens a panel, window or page of its own, so the tray gets out of its way (tiles with
+    // their own small pop-up, like the sleep timer, keep the tray open: the pop-up hangs off it)
+    const tile = (label: string, node: ReactNode, opens = false) => (
         <div
             className={styles.tile}
             key={label}
@@ -667,6 +677,9 @@ const Tray = ({ rating, show }: { rating: boolean; show: (id: string) => boolean
                 if ((e.target as HTMLElement).closest('button, a, input, [role="slider"]')) return;
                 e.currentTarget.querySelector<HTMLButtonElement>('button')?.click();
             }}
+            // capture: some of these buttons stop the click from bubbling; later: a click on the tile's label
+            // clicks its button, which must still be there
+            onClickCapture={opens ? () => window.setTimeout(onClose, 0) : undefined}
         >
             <span className={styles.slot}>{node}</span>
             <span className={styles.tileLabel}>{label}</span>
@@ -681,12 +694,12 @@ const Tray = ({ rating, show }: { rating: boolean; show: (id: string) => boolean
             )}
             <span className={styles.trayHeading}>Together</span>
             <div className={styles.tiles}>
-                {show('group') && tile('Group Play', <GroupPlayButton />)}
-                {show('request') && tile('Request', <RequestButton />)}
-                {show('stage') && tile('Sour Stage', <SourStageButton />)}
-                {show('video') && tile('Video', <MusicVideoButton />)}
-                {show('people') && tile('People', <PeopleButton />)}
-                {show('mini') && tile('Mini player', <MiniPlayerButton />)}
+                {show('group') && tile('Group Play', <GroupPlayButton />, true)}
+                {show('request') && tile('Request', <RequestButton />, true)}
+                {show('stage') && tile('Sour Stage', <SourStageButton />, true)}
+                {show('video') && tile('Video', <MusicVideoButton />, true)}
+                {show('people') && tile('People', <PeopleButton />, true)}
+                {show('mini') && tile('Mini player', <MiniPlayerButton />, true)}
             </div>
             <span className={styles.trayHeading}>Playback</span>
             <div className={styles.tiles}>
@@ -697,8 +710,8 @@ const Tray = ({ rating, show }: { rating: boolean; show: (id: string) => boolean
                 {tile('Tools', <PlaybackTools />)}
                 {tile('Auto DJ', <AutoDJButton />)}
                 {tile('Cast', <DlnaCastButton />)}
-                {show('studio') && tile('Sour Studio', <SourStudioButton />)}
-                {tile('Feedback', <FeedbackButton />)}
+                {show('studio') && tile('Sour Studio', <SourStudioButton />, true)}
+                {tile('Feedback', <FeedbackButton />, true)}
             </div>
             {rating && (
                 <div className={styles.trayRating}>

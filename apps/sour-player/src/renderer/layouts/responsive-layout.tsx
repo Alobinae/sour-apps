@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 
 import { CommandPalette } from '/@/renderer/features/search/components/command-palette';
+import { useAppZoom } from '/@/renderer/features/sour/sail/app-size';
 import { HotkeyItem, useHotkeys } from '/@/renderer/hooks/use-hotkeys';
 import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
 import { DefaultLayout } from '/@/renderer/layouts/default-layout';
@@ -12,7 +13,6 @@ import {
     useCommandPaletteState,
     useLayoutHotkeyBindings,
     useSettingsStoreActions,
-    useZoomFactor,
 } from '/@/renderer/store';
 
 interface ResponsiveLayoutProps {
@@ -42,7 +42,8 @@ const localSettings = isElectron() ? window.api.localSettings : null;
 
 const LayoutHotkeys = () => {
     const navigate = useNavigate();
-    const zoomFactor = useZoomFactor();
+    // (0.17) the size the app is drawn at: the picked App size, or Auto from the screen (app-size.ts)
+    const { zoom } = useAppZoom();
     const { setSettings } = useSettingsStoreActions();
     const bindings = useLayoutHotkeyBindings();
     const { close, open, opened, toggle } = useCommandPaletteState();
@@ -58,24 +59,25 @@ const LayoutHotkeys = () => {
 
     const updateZoom = useCallback(
         (increase: number) => {
-            const newVal = zoomFactor + increase;
+            const newVal = zoom + increase;
             if (newVal > 300 || newVal < 50 || !localSettings) return;
 
             setSettings({
                 general: {
+                    zoomAuto: false,
                     zoomFactor: newVal,
                 },
             });
             localSettings?.setZoomFactor(newVal);
         },
-        [setSettings, zoomFactor],
+        [setSettings, zoom],
     );
 
     useEffect(() => {
         if (localSettings) {
-            localSettings?.setZoomFactor(zoomFactor);
+            localSettings?.setZoomFactor(zoom);
         }
-    }, [zoomFactor]);
+    }, [zoom]);
 
     const hotkeys = useMemo<HotkeyItem[]>(
         () => [

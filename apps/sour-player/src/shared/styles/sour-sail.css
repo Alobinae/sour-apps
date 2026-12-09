@@ -326,3 +326,22 @@ html.sour-sail:not(.sour-phone, .sour-ios) ::-webkit-scrollbar-track {
 html.sour-sail.sour-calm.sour-animated-bg #sail-layout::before {
     animation: none;
 }
+
+/* (0.17) side panels that leave the page usable (Group Play): between the mast and the deck, like the queue,
+   so they never cover the player */
+html.sour-sail:not(.sour-phone, .sour-ios) .sail-side-panel-inner {
+    top: calc(var(--sail-mast-h, 56px) + 2px);
+    right: 12px;
+    bottom: calc(var(--stage-bottom, 104px) - 4px);
+    left: auto;
+    width: min(460px, calc(100vw - 24px));
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .sail-side-panel {
+    flex: 1 1 auto;
+    max-width: 100%;
+    height: 100%;
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-l);
+    box-shadow: var(--sail-shadow);
+}
