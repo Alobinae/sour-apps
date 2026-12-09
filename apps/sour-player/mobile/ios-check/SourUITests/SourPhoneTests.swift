@@ -166,14 +166,19 @@ final class SourPhoneTests: XCTestCase {
     // one button, "Toggle fullscreen player", so the title inside it isn't an element of its own)
     func miniPlayer(_ title: String, wait: TimeInterval = 0) -> XCUIElement? {
         let until = Date().addingTimeInterval(wait)
+        // the card's own button first; else the title, as a whole word ("Song 1" isn't "Song 12" in a list)
+        let card = NSPredicate(format: "label CONTAINS[c] 'fullscreen player'")
+        let named = NSPredicate(format: "label MATCHES[c] %@", ".*\\b\(NSRegularExpression.escapedPattern(for: title))\\b.*")
         repeat {
             let height = app.windows.firstMatch.frame.height
-            let p = NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] 'fullscreen player'", title)
-            let found = app.descendants(matching: .any).matching(p)
-                .allElementsBoundByIndex
-                .filter { $0.exists && $0.frame.minY > height * 0.55 && $0.frame.height < 140 }
-                .max { $0.frame.minY < $1.frame.minY }
-            if found != nil || Date() > until { return found }
+            for p in [card, named] {
+                let found = app.descendants(matching: .any).matching(p)
+                    .allElementsBoundByIndex
+                    .filter { $0.exists && $0.frame.minY > height * 0.55 && $0.frame.height < 140 }
+                    .max { $0.frame.minY < $1.frame.minY }
+                if let found { return found }
+            }
+            if Date() > until { return nil }
             sleep(1)
         } while true
     }
