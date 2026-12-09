@@ -116,7 +116,9 @@
     pointer-events: none;
 }
 
-.sail > :global(#player-bar) > * {
+/* the holder inside spans the whole width too: only what it draws (the bubble, the listen-along chip, the floating
+   video...) takes taps, so the page beside a narrower bubble can still be tapped and scrolled */
+.sail > :global(#player-bar) > * > * {
     pointer-events: auto;
 }
 

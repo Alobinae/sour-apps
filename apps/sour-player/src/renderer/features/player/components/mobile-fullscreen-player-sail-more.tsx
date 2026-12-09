@@ -4,8 +4,8 @@ import { type ReactNode } from 'react';
 import styles from './mobile-fullscreen-player-sail.module.css';
 
 import { useGroupPlayStore } from '/@/renderer/features/group-play/store/group-play.store';
-import { RatingButton } from '/@/renderer/features/player/components/right-controls';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
+import { useSetRating } from '/@/renderer/features/shared/hooks/use-set-rating';
 import { setNowPlaying } from '/@/renderer/features/sour/mobile/phone-store';
 import { PhoneVolume } from '/@/renderer/features/sour/mobile/phone-tabs';
 import { isPodcast } from '/@/renderer/features/sour/podcasts/podcast-id';
@@ -15,6 +15,7 @@ import { toggleStage } from '/@/renderer/features/sour/stage/stage-store';
 import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { useSongVideo } from '/@/renderer/features/sour/versions/version-video';
 import {
+    useCurrentServer,
     useGeneralSettings,
     usePlayerRepeat,
     usePlayerShuffle,
@@ -30,6 +31,8 @@ import {
 } from '/@/renderer/store/sleep-timer.store';
 import { AppIcon, Icon } from '/@/shared/components/icon/icon';
 import { Modal } from '/@/shared/components/modal/modal';
+import { Rating } from '/@/shared/components/rating/rating';
+import { LibraryItem, ServerType } from '/@/shared/types/domain-types';
 import { PlayerRepeat, PlayerShuffle } from '/@/shared/types/types';
 
 // (0.17) Sail's Now Playing on phones, "more": a bottom sheet with everything that isn't an everyday button -
@@ -113,6 +116,28 @@ const Section = ({
     </section>
 );
 
+// your stars for the song, finger-sized (servers that keep ratings: Navidrome, Subsonic); nothing otherwise
+const PhoneRating = () => {
+    const server = useCurrentServer();
+    const song = usePlayerSong();
+    const setRating = useSetRating();
+    const rates = server?.type === ServerType.NAVIDROME || server?.type === ServerType.SUBSONIC;
+    if (!song?.id || !rates) return null;
+    return (
+        <Section title="Your rating">
+            <div className={styles.rating}>
+                <Rating
+                    onChange={(rating: number) =>
+                        setRating(song._serverId, [song.id], LibraryItem.SONG, rating)
+                    }
+                    size="xl"
+                    value={song.userRating || 0}
+                />
+            </div>
+        </Section>
+    );
+};
+
 const SleepChips = () => {
     const active = useSleepTimerActive();
     const mode = useSleepTimerMode();
@@ -146,7 +171,16 @@ const SleepChips = () => {
     );
 };
 
-export const MoreSheet = ({ onClose, opened }: { onClose: () => void; opened: boolean }) => {
+// simple mode (Look > Simple): the same sheet without speed and ratings
+export const MoreSheet = ({
+    onClose,
+    opened,
+    simple,
+}: {
+    onClose: () => void;
+    opened: boolean;
+    simple?: boolean;
+}) => {
     const song = usePlayerSong();
     const podcast = isPodcast(song);
     const hidden = useSourStore((s) => s.look.hiddenButtons);
@@ -216,7 +250,7 @@ export const MoreSheet = ({ onClose, opened }: { onClose: () => void; opened: bo
                                 )
                             }
                         >
-                            <Icon icon="mediaRepeat" size={16} />
+                            <Icon fill="inherit" icon="mediaRepeat" size={16} />
                             Repeat all
                         </Chip>
                         <Chip
@@ -229,7 +263,7 @@ export const MoreSheet = ({ onClose, opened }: { onClose: () => void; opened: bo
                                 )
                             }
                         >
-                            <Icon icon="mediaRepeatOne" size={16} />
+                            <Icon fill="inherit" icon="mediaRepeatOne" size={16} />
                             Repeat this song
                         </Chip>
                     </div>
@@ -250,19 +284,21 @@ export const MoreSheet = ({ onClose, opened }: { onClose: () => void; opened: bo
 
                 <SleepChips />
 
-                <Section title="Speed">
-                    <div className={styles.chips}>
-                        {SPEEDS.map((s) => (
-                            <Chip
-                                key={s.id}
-                                on={s.id === speedId}
-                                onClick={() => setSpeedPreset(s.id)}
-                            >
-                                {s.label}
-                            </Chip>
-                        ))}
-                    </div>
-                </Section>
+                {!simple && (
+                    <Section title="Speed">
+                        <div className={styles.chips}>
+                            {SPEEDS.map((s) => (
+                                <Chip
+                                    key={s.id}
+                                    on={s.id === speedId}
+                                    onClick={() => setSpeedPreset(s.id)}
+                                >
+                                    {s.label}
+                                </Chip>
+                            ))}
+                        </div>
+                    </Section>
+                )}
 
                 <Section title="Volume">
                     <div className={styles.volume}>
@@ -270,13 +306,7 @@ export const MoreSheet = ({ onClose, opened }: { onClose: () => void; opened: bo
                     </div>
                 </Section>
 
-                {showRatings && !podcast && song && (
-                    <Section title="Your rating">
-                        <div className={styles.rating}>
-                            <RatingButton />
-                        </div>
-                    </Section>
-                )}
+                {showRatings && !podcast && !simple && <PhoneRating />}
             </div>
         </Modal>
     );

@@ -137,7 +137,7 @@
 /* ---- phones (html.sour-phone: the Android app, a narrow window, the iPhone app): buttons a finger can hit,
    and room at the bottom of a page for the floating player and the tab bar (from the phone shell) ---- */
 :global(html.sour-phone) .page {
-    padding-bottom: var(--phone-bottom-space, 140px);
+    padding-bottom: 24px;
 }
 
 :global(html.sour-phone) .pill {

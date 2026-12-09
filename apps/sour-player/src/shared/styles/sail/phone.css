@@ -17,6 +17,12 @@ html.sour-sail.sour-phone #mobile-layout [class*='native-scroll-area-module-scro
     height: var(--phone-page-h, calc(100dvh - 220px));
 }
 
+/* a tab's first page has the big title above it inside <main>: the page takes only the room under it (its scroll
+   area is already --phone-page-h, which leaves the title out), so <main> doesn't scroll as well */
+html.sour-sail.sour-phone #mobile-layout[data-phone-root] > main > [class~='fs-animated-page-module-animated-page'] {
+    height: auto;
+}
+
 /* the old pages' invisible window-drag strip (window bar style "Web") swallowed taps at the top */
 html.sour-sail.sour-phone #mobile-layout [class*='native-scroll-area-module-drag-container'] {
     display: none;

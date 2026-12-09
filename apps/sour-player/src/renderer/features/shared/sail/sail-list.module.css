@@ -646,15 +646,15 @@
 
 /* ---------- phones (html.sour-phone: the Android app, a narrow window, the iPhone app) ----------
    The same page, sized for a thumb: a smaller title, Play and Shuffle sharing the width, the pills in one row
-   that scrolls sideways (the search first), 44px targets, and room at the bottom for the floating player and
-   the tab bar (--phone-bottom-space, from the phone shell). */
+   that scrolls sideways (the search first) and 44px targets. The phone shell's <main> already stops above the
+   floating player and the tab bar (--phone-bottom-space), so the list only adds a little air at its end. */
 :global(html.sour-phone) .head {
     gap: 12px;
     padding: 12px 16px 10px;
 }
 
 :global(html.sour-phone) .body {
-    padding: 0 10px var(--phone-bottom-space, 140px);
+    padding: 0 10px 24px;
 }
 
 :global(html.sour-phone) .body[data-display='grid'] {
@@ -690,8 +690,45 @@
     height: 44px;
 }
 
+/* (Albums > Tools) the tabs get a row of their own, so Play and Shuffle keep readable labels */
+:global(html.sour-phone) .actions:has(.tabs) {
+    flex-wrap: wrap;
+}
+
 :global(html.sour-phone) .actions .tabs {
-    flex: 1 1 auto;
+    flex: 1 1 100%;
+}
+
+/* a phone on its side has ~250px between the bars: the title, Play / Shuffle and the tools share rows so the
+   list keeps most of it */
+@media (orientation: landscape) and (height <= 540px) {
+    :global(html.sour-phone) .head {
+        gap: 8px;
+        padding-block: 6px 4px;
+    }
+
+    :global(html.sour-phone) .top {
+        flex-wrap: nowrap;
+    }
+
+    :global(html.sour-phone) .title {
+        font-size: 22px;
+    }
+
+    :global(html.sour-phone) .actions,
+    :global(html.sour-phone) .actions:has(.tabs) {
+        flex-wrap: nowrap;
+        width: auto;
+    }
+
+    :global(html.sour-phone) .actions .tabs {
+        flex: none;
+    }
+
+    :global(html.sour-phone) .actions > button:not(.round-big) {
+        flex: none;
+        padding-inline: 16px;
+    }
 }
 
 :global(html.sour-phone) .toolbar {

@@ -414,6 +414,24 @@ button.from-name {
     opacity: 0.5;
 }
 
+/* five buttons (the jumps show for podcasts, or with the skip-buttons setting) need 340px: on phones under 400px
+   wide they get a little smaller and closer, so the outer ones aren't cut off */
+@media (width < 400px) {
+    .transport:has(.jump) {
+        gap: 4px;
+    }
+
+    .transport:has(.jump) .skip {
+        width: 50px;
+        height: 50px;
+    }
+
+    .transport:has(.jump) .play {
+        width: 66px;
+        height: 66px;
+    }
+}
+
 .skip:focus-visible,
 .play:focus-visible,
 .jump:focus-visible,
@@ -674,6 +692,9 @@ button.from-name {
     background: var(--sail-surface-2);
     border: 0;
     border-radius: var(--sail-r-pill);
+
+    /* filled icons (repeat) take the text colour */
+    fill: currentcolor;
 }
 
 .chip:disabled {
@@ -690,6 +711,13 @@ button.from-name {
 .volume,
 .rating {
     padding: 2px 0;
+}
+
+/* finger-sized stars (the shared Rating tops out at the theme's xl text size) */
+.rating :global(.mantine-Rating-root)[data-size] {
+    --rating-size: 34px !important;
+
+    padding-inline: 0;
 }
 
 /* ---------- a phone on its side: the cover on the left, the rest beside it ---------- */

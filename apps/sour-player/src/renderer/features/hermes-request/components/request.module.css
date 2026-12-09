@@ -37,6 +37,11 @@
     padding: 0 0 24px;
 }
 
+/* Sail on phones: the phone shell has no page padding of its own (on computers the Sail content area does) */
+:global(html.sour-sail.sour-phone) .page {
+    padding: 14px 16px 24px;
+}
+
 .head {
     display: flex;
     gap: 12px;

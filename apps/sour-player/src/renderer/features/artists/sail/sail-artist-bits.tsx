@@ -62,7 +62,7 @@ export const SectionPlay = ({
         onLongPress: () => onPlay(LONG_PRESS_PLAY_BEHAVIOR[Play.LAST]),
     });
     return (
-        <div className={styles.playGroup}>
+        <div className={clsx(styles.playGroup, nextAndLast && styles.playGroupHero)}>
             {!nextAndLast && (
                 <PlayTooltip type={Play.NOW}>
                     <button
@@ -80,7 +80,7 @@ export const SectionPlay = ({
             <PlayTooltip type={Play.NEXT}>
                 <button
                     aria-label="Play next"
-                    className={tokens.iconButton}
+                    className={clsx(tokens.iconButton, nextAndLast && styles.roundButton)}
                     type="button"
                     {...next.handlers}
                     {...next.props}
@@ -92,7 +92,7 @@ export const SectionPlay = ({
             <PlayTooltip type={Play.LAST}>
                 <button
                     aria-label="Add to queue"
-                    className={tokens.iconButton}
+                    className={clsx(tokens.iconButton, nextAndLast && styles.roundButton)}
                     type="button"
                     {...last.handlers}
                     {...last.props}

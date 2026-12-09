@@ -362,20 +362,22 @@ const NowPlaying = ({ calm }: { calm: boolean }) => {
                                 />
                             )}
                             {!radio && <ModeBubbles />}
-                            {!simple && (
-                                <Bubble
-                                    icon="ellipsisHorizontal"
-                                    label="More: Group Play, Sour Stage, sleep timer, speed..."
-                                    on={more}
-                                    onClick={() => setMore(true)}
-                                />
-                            )}
+                            <Bubble
+                                icon="ellipsisHorizontal"
+                                label={
+                                    simple
+                                        ? 'More: Group Play, Sour Stage, sleep timer...'
+                                        : 'More: Group Play, Sour Stage, sleep timer, speed...'
+                                }
+                                on={more}
+                                onClick={() => setMore(true)}
+                            />
                         </div>
                         {!radio && view === 'cover' && <Footer onQueue={() => setView('queue')} />}
                     </div>
                 </div>
             </div>
-            {!simple && <MoreSheet onClose={() => setMore(false)} opened={more} />}
+            <MoreSheet onClose={() => setMore(false)} opened={more} simple={simple} />
         </motion.div>
     );
 };

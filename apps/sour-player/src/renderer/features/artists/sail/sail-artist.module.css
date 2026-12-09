@@ -384,6 +384,11 @@
     gap: 2px;
 }
 
+/* in the hero the two round buttons sit in its row like the others, with its spacing */
+.play-group-hero {
+    display: contents;
+}
+
 .play-group button:disabled {
     cursor: default;
     opacity: 0.45;
@@ -1241,7 +1246,7 @@
 }
 
 :global(html.sour-phone) .sub-table {
-    padding: 0 6px var(--phone-bottom-space, 140px);
+    padding: 0 6px 24px;
 }
 
 :global(html.sour-phone) .back {

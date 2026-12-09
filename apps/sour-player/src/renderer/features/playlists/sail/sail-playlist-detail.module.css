@@ -177,7 +177,7 @@
 }
 
 :global(html.sour-phone) .list {
-    padding: 8px 6px var(--phone-bottom-space, 140px);
+    padding: 8px 6px 24px;
 }
 
 :global(html.sour-phone) .list:has(+ .rules) {
@@ -185,7 +185,7 @@
 }
 
 :global(html.sour-phone) .rules {
-    padding: 0 10px var(--phone-bottom-space, 140px);
+    padding: 0 10px 24px;
 }
 
 :global(html.sour-phone) .toolbar {

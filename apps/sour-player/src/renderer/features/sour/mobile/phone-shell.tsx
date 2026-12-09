@@ -274,12 +274,15 @@ export const PhoneTopBar = () => {
 // (0.17) Sail: the first page of a tab (Home, Favorites, Request, Friends, Sour) starts with its name, big, and your
 // picture on the right (it opens the Sour tab, or your profile when you're on it). It's the first thing in the
 // page, so it scrolls away with it.
+const OWN_TITLE = new Set<string>([AppRoute.FAVORITES, AppRoute.REQUEST]);
+
 export const PhoneRootTitle = () => {
     const navigate = useNavigate();
     const { pathname } = useLocation();
     const mine = useMyProfile().data;
     const tab = PHONE_TABS.find((t) => t.match(pathname));
-    if (!isTabRoot(pathname) || !tab) return null;
+    // Favorites and Request open with a big title of their own (their hero), so they don't get a second one
+    if (!isTabRoot(pathname) || !tab || OWN_TITLE.has(tab.to ?? '')) return null;
     const onSour = tab.to === AppRoute.PHONE_ME;
     return (
         <header className={styles.rootTitle} data-phone-root-title="">

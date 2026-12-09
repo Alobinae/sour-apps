@@ -22,7 +22,7 @@
 /* phones: the page's edges closer in, room at the bottom for the floating player and the tab bar */
 :global(html.sour-phone) .page {
     gap: 28px;
-    padding: 12px 14px var(--phone-bottom-space, 140px);
+    padding: 12px 14px 24px;
 }
 
 :global(html.sour-phone) .about {

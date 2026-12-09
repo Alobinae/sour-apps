@@ -540,7 +540,7 @@
    accent for what's on, covers rounded 24px, 44px targets, room at the bottom for the floating player and the
    tab bar. ---------- */
 .sail.page {
-    padding: 4px 16px var(--phone-bottom-space, 140px);
+    padding: 4px 16px 24px;
     color: var(--s-fg);
 }
 
