@@ -1,5 +1,14 @@
 # Sail: the 0.17 look
 
+> **OWNER DECISIONS FOR THE SHOP BUILDER (2026-12-08, these override your task text):**
+> - Do NOT build any Game Styles now (no "Pixel Quest", no "Arcade", no style CSS). The owner's Game Styles
+>   will be themes based on real games, coming in the NEXT update with material from the owner.
+> - The Shop page in 0.17 shows a friendly "Game Styles - coming soon" state (no items for sale yet), keeping
+>   the points header. Keep the server-side plumbing for styles (STYLE_ITEMS empty list, /api/shop/styles,
+>   ownership in p.owned 'style-*', equipped.style, html[data-game-style] hook) so the next update only adds
+>   content.
+> - Refunds: confirmed. Everyone gets back the price of every look they bought (REFUND_POLICY 'list-price').
+
 Sail is Sour Player's default look from 0.17 on (`look.ui = 'sail'`). The owner asked for "everything the same,
 but 99% different": every feature stays, nothing may look like Feishin. The older looks (Bubble, Liquid, v2,
 Classic) stay selectable in Sour Studio > Layout and keep their own code untouched.
