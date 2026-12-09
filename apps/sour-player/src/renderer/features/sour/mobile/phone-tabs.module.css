@@ -812,6 +812,15 @@
     background: var(--s-surface-2);
 }
 
+/* the narrowest phones (320px): "Downloads" fits its tile */
+@media (width < 360px) {
+    .tile,
+    .sail .tile {
+        padding-inline: 2px;
+        font-size: 11px;
+    }
+}
+
 /* the Library's covers and rows */
 .sail-grid {
     display: grid;
