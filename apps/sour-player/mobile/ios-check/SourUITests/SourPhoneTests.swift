@@ -736,10 +736,15 @@ final class SourPhoneTests: XCTestCase {
         shot("start-without-music-server")
         check(reached, "started with the music server gone: the can't-reach screen shows (after \(Int(gaveUpAfter)) s)")
         note("on the can't-reach screen: tabs \(tabs.exists ? "shown" : "not shown")")
+        // (the song left in the player has a saved copy: it waits for it instead of asking the server)
+        note("songs asked of the music server while the app started: \(asked("down") - triedBefore)")
 
         // the way to the saved songs: true once Downloads shows (its Play all, and "5 songs" for the saved album;
         // the can't-reach screen itself says "The 5 songs you saved...")
         let playAll = named("Play all")
+        func downloadsShows(_ timeout: TimeInterval) -> Bool {
+            playAll.waitForExistence(timeout: timeout) && !reach.exists && any("5 songs").exists
+        }
         func playYourDownloads(_ label: String) -> Bool {
             let button = any("Play your downloads")
             guard button.waitForExistence(timeout: 10) else {
@@ -748,7 +753,15 @@ final class SourPhoneTests: XCTestCase {
             }
             reveal(button)
             tap(button)
-            let opened = playAll.waitForExistence(timeout: 20) && !reach.exists && any("5 songs").exists
+            var opened = downloadsShows(8)
+            if !opened && reach.exists && button.exists {
+                // once in the simulator the first tap after the start did nothing (the screen stayed, still
+                // trying by itself): written down, then tapped again as someone would
+                note("NOTE \(label): the first tap on Play your downloads didn't open Downloads; tapped again")
+                tree("\(label)-first-tap")
+                tap(button)
+                opened = downloadsShows(20)
+            }
             shot(label)
             if !opened { tree(label) }
             return opened
