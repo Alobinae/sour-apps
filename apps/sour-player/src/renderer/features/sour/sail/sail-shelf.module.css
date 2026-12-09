@@ -1,0 +1,133 @@
+/* stylelint-disable selector-class-pattern, no-descending-specificity */
+
+/* ---------- the shelf: a glass drawer on the left, between the mast and the deck ---------- */
+.shelf {
+    position: absolute;
+    top: calc(var(--sail-mast-h) + 2px);
+    bottom: calc(var(--sail-deck-space) - 4px);
+    left: 12px;
+    z-index: 120;
+    display: flex;
+    flex-direction: column;
+    width: min(340px, calc(100% - 24px));
+    overflow: hidden;
+    background: var(--sail-glass);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-l);
+    box-shadow: var(--sail-shadow);
+    backdrop-filter: blur(26px) saturate(1.4);
+}
+
+.head {
+    display: flex;
+    flex-shrink: 0;
+    gap: 12px;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 18px 14px 10px 20px;
+}
+
+.heading {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.title {
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+}
+
+.sub {
+    font-size: 12px;
+    color: var(--sail-muted);
+}
+
+.close {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: var(--sail-muted);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    transition:
+        background-color 160ms var(--sail-ease),
+        color 160ms var(--sail-ease);
+}
+
+.close:hover {
+    color: var(--sail-fg);
+    background: var(--sail-surface-2);
+}
+
+.scroll {
+    flex: 1;
+    min-height: 0;
+    padding: 0 8px 14px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--sail-line) transparent;
+}
+
+/* ---------- the sections (the old sidebar's pieces, dressed for Sail) ---------- */
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.item {
+    border-bottom: 0 !important;
+}
+
+.control {
+    min-height: 36px;
+    padding: 6px 10px 6px 12px;
+    background: transparent;
+    border-radius: 14px;
+    transition: background-color 160ms var(--sail-ease);
+}
+
+.control:hover {
+    background: var(--sail-surface);
+}
+
+.label {
+    padding: 0;
+}
+
+/* section names: small and spaced out, so the rows below carry the weight */
+.control :global(.mantine-Text-root) {
+    font-size: 11.5px;
+    font-weight: 750;
+    color: var(--sail-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.chevron {
+    color: var(--sail-muted);
+}
+
+.panel {
+    background: transparent;
+}
+
+.content {
+    padding: 2px 0 6px;
+    background: transparent;
+}
+
+/* rows inside (pins, playlists, friends): rounder, with the Sail hover */
+.content :is(a, button)[class*='-module-row'],
+.content [class*='-module-pin'] {
+    border-radius: 14px;
+}

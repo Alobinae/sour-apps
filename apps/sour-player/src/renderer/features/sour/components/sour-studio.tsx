@@ -6,6 +6,7 @@ import styles from './sour-studio.module.css';
 
 import { Customize } from '/@/renderer/features/sour/components/customize';
 import { fontFamily, SOUR_FONTS } from '/@/renderer/features/sour/fonts';
+import { IconSetPicker, LookPicker } from '/@/renderer/features/sour/sail/look-picker';
 import { drawAppIcon, ICON_PACKS } from '/@/renderer/features/sour/skins/app-icon';
 import { setCitrusMode } from '/@/renderer/features/sour/skins/citrus-mode';
 import { currentHoliday, HOLIDAY_LIST } from '/@/renderer/features/sour/skins/holidays';
@@ -14,6 +15,7 @@ import {
     type SourLook,
     useMyProfile,
     useSourStore,
+    useUi,
 } from '/@/renderer/features/sour/store/sour.store';
 import {
     BAR_STYLES,
@@ -226,36 +228,37 @@ const Visualizers = () => {
 const Layout = () => {
     const look = useSourStore((s) => s.look);
     const setLook = useSourStore((s) => s.setLook);
+    // (0.17) Sail has its own floating player and no sidebar: those two options are for the older looks
+    const sail = useUi() === 'sail';
     return (
         <Stack gap="md">
             <Stack gap={4}>
                 <Text fw={600} size="sm">
                     App look
                 </Text>
-                <SegmentedControl
-                    data={[
-                        { label: 'Bubble (0.13)', value: 'bubble' },
-                        { label: 'Liquid (v0.10)', value: 'liquid' },
-                        { label: 'v2 (v0.9)', value: 'new' },
-                        { label: 'Classic (v0.7)', value: 'classic' },
-                    ]}
-                    onChange={(v) => setLook({ ui: v as SourLook['ui'] })}
-                    value={look.ui ?? 'bubble'}
-                />
+                <LookPicker />
             </Stack>
-            <Stack gap={4}>
-                <Text fw={600} size="sm">
-                    Player bar
+            <IconSetPicker />
+            {sail ? (
+                <Text isMuted size="xs">
+                    Sail has its own floating player and a shelf instead of the sidebar, so the
+                    player bar and sidebar options are only in the older looks.
                 </Text>
-                <SegmentedControl
-                    data={[
-                        { label: 'Classic', value: 'classic' },
-                        { label: 'Floating', value: 'floating' },
-                    ]}
-                    onChange={(v) => setLook({ barLayout: v as SourLook['barLayout'] })}
-                    value={look.barLayout}
-                />
-            </Stack>
+            ) : (
+                <Stack gap={4}>
+                    <Text fw={600} size="sm">
+                        Player bar
+                    </Text>
+                    <SegmentedControl
+                        data={[
+                            { label: 'Classic', value: 'classic' },
+                            { label: 'Floating', value: 'floating' },
+                        ]}
+                        onChange={(v) => setLook({ barLayout: v as SourLook['barLayout'] })}
+                        value={look.barLayout}
+                    />
+                </Stack>
+            )}
             <Stack gap={4}>
                 <Text fw={600} size="sm">
                     Corners
@@ -283,11 +286,13 @@ const Layout = () => {
                     step={0.05}
                 />
             </Stack>
-            <LookSwitch
-                description="Swap the sidebar to the right side."
-                id="sidebarRight"
-                label="Sidebar on the right"
-            />
+            {!sail && (
+                <LookSwitch
+                    description="Swap the sidebar to the right side."
+                    id="sidebarRight"
+                    label="Sidebar on the right"
+                />
+            )}
             <LookSwitch
                 description="See-through menus and popups."
                 id="glass"
@@ -498,7 +503,8 @@ const STUDIO_INDEX: [string, string][] = [
     ['skin theme colours', 'skins'],
     ['holiday skins snow bats halloween christmas', 'holidays'],
     ['visualizer player bar strip mix', 'visualizer'],
-    ['app look bubble liquid new v2 classic player bar corners', 'layout'],
+    ['app look sail bubble liquid new v2 classic older looks player bar corners', 'layout'],
+    ['pixel icons line icons icon set drawings', 'layout'],
     ['font app font name font playlist font', 'fonts'],
     ['app icon icon pack', 'icon'],
     ['theme builder colours accent', 'customize'],

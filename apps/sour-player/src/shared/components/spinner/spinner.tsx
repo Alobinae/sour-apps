@@ -1,7 +1,6 @@
 import { Center } from '@mantine/core';
 import { memo } from 'react';
 import { IconBaseProps } from 'react-icons';
-import { LuLoader } from 'react-icons/lu';
 
 import styles from './spinner.module.css';
 
@@ -12,7 +11,8 @@ interface SpinnerProps extends IconBaseProps {
     container?: boolean;
 }
 
-export const SpinnerIcon = LuLoader;
+// a small inline loading mark (counts that are still coming), through <Icon> like every other drawing
+export const SpinnerIcon = () => <Icon animate="spin" icon="spinner" size="1em" />;
 
 const _Spinner = ({ size = 'xl', ...props }: SpinnerProps) => {
     if (props.container) {

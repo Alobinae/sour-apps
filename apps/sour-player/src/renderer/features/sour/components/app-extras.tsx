@@ -96,7 +96,7 @@ export const sourCommands = (navigate: (to: string) => void) => [
     { label: "Mix: the playing song's genre", run: quickMixes.genre },
     { label: 'Remove duplicates from the queue', run: removeQueueDuplicates },
     { label: 'Copy what is playing', run: copyNowPlaying },
-    { label: 'Switch between the new and Classic look', run: toggleClassicLook },
+    { label: 'Switch between Sail and the Classic look', run: toggleClassicLook },
     { label: 'Focus mode (Ctrl+Shift+F)', run: () => toggleFocus(true) },
     {
         label: 'Private session on / off',

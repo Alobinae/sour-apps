@@ -12,10 +12,12 @@ import {
 import { getAlbumSongsById, getPlaylistSongsById } from '/@/renderer/features/player/utils';
 import { sourApi } from '/@/renderer/features/sour/api/sour-api';
 import { Card } from '/@/renderer/features/sour/components/hub-panels';
+import { LOOKS, type SourUi } from '/@/renderer/features/sour/skins/look-kind';
 import {
     useMyProfile,
     useSourProfiles,
     useSourStore,
+    useUi,
 } from '/@/renderer/features/sour/store/sour.store';
 import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
 import { useCurrentServer } from '/@/renderer/store';
@@ -511,7 +513,7 @@ export const SetupGuide = () => {
     const { setUrl } = useHermesVideoActions();
     const [step, setStep] = useState(0);
     const [addr, setAddr] = useState(url || '');
-    const ui = useSourStore((s) => s.look.ui ?? 'bubble');
+    const ui = useUi();
     const navigate = useNavigate();
     // not on a phone that already has Hermes Music's address (the iPhone app and the browser version
     // run from it): the looks are for computers and the sign-in it points to is already on the
@@ -571,14 +573,9 @@ export const SetupGuide = () => {
                                 Pick how it looks (you can change it any time in Sour Studio).
                             </Text>
                             <SegmentedControl
-                                data={[
-                                    { label: 'Bubble', value: 'bubble' },
-                                    { label: 'Liquid', value: 'liquid' },
-                                    { label: 'v2', value: 'new' },
-                                    { label: 'Classic', value: 'classic' },
-                                ]}
+                                data={LOOKS.map((l) => ({ label: l.short, value: l.id }))}
                                 onChange={(v) =>
-                                    useSourStore.getState().setLook({ ui: v as 'bubble' })
+                                    useSourStore.getState().setLook({ ui: v as SourUi })
                                 }
                                 value={ui}
                             />

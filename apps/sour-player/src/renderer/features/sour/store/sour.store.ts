@@ -8,6 +8,12 @@ import { createWithEqualityFn } from 'zustand/traditional';
 import { type GroupSong } from '/@/renderer/features/group-play/store/group-play.store';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import { type Me, sourApi } from '/@/renderer/features/sour/api/sour-api';
+import {
+    DEFAULT_UI,
+    type IconSet,
+    type SourUi,
+    uiOf,
+} from '/@/renderer/features/sour/skins/look-kind';
 import { CITRUS } from '/@/shared/citrus';
 import { type Song } from '/@/shared/types/domain-types';
 
@@ -61,6 +67,8 @@ export interface SourLook {
     homeBackgroundDim: number;
     hoverPreview: boolean;
     iconPack: string;
+    // (0.17) the drawings in the app: auto = the pixel set in Sail, the line set in the older looks
+    iconSet?: IconSet;
     // when the queue runs out, add songs like the last one (0.10.6: off unless you turn it on; the
     // old keepPlaying key was on for everyone and surprised people with Auto DJ off)
     keepPlayingOn: boolean;
@@ -79,9 +87,9 @@ export interface SourLook {
     stageScene: 'concert' | 'drive' | 'none' | 'rain' | 'snow' | 'stars';
     stageVinyl: boolean;
     startupSound: boolean;
-    // the whole app's look: the v0.8 redesign, or Classic (how it looked up to v0.7)
-    // liquid = the v0.10 look, new = v2 (v0.8-0.9), classic = v0.7, bubble = 0.13 (the default)
-    ui: 'bubble' | 'classic' | 'liquid' | 'new';
+    // the whole app's look: sail = 0.17 (the default), bubble = 0.13, liquid = v0.10, new = v2 (v0.8-0.9),
+    // classic = v0.7 (see skins/look-kind.ts)
+    ui: SourUi;
     // a heads-up with the next song a few seconds before this one ends
     upNext: boolean;
     visualizer: VisualizerStyle;
@@ -136,7 +144,7 @@ export const DEFAULT_LOOK: SourLook = {
     stageScene: 'none',
     stageVinyl: false,
     startupSound: false,
-    ui: CITRUS ? 'classic' : 'bubble',
+    ui: DEFAULT_UI,
     upNext: false,
     visualizer: 'bars',
     vizMix: ['aurora', 'constellations'],
@@ -208,6 +216,9 @@ interface SourStore {
 
 // Simple mode is on (Settings > Sour Player)
 export const useSimpleMode = () => useSourStore((state) => !!state.look.simple);
+
+// the look the app wears (Sail, Bubble, Liquid, v2 or Classic), unknown values read as the default
+export const useUi = () => useSourStore((state) => uiOf(state.look));
 
 export const useSourStore = createWithEqualityFn<SourStore>()(
     persist(

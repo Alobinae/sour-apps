@@ -12,6 +12,7 @@ const url = (name: string): string | undefined => files[`./pixel/${name}.png`];
 // AppIcon name -> pixel drawing. Icons missing here keep their line drawing.
 const PIXEL_FOR: Record<string, string> = {
     add: 'add',
+    bell: 'notifications',
     cache: 'cloud',
     citrus: 'orange',
     clipboardCopy: 'copy',
@@ -81,14 +82,14 @@ const PIXEL_FOR: Record<string, string> = {
     xCircle: 'error',
 };
 
+/** URL of a pixel drawing by its own name (for places that use the set directly). */
+export function pixelIcon(name: string): string | undefined {
+    return url(name);
+}
+
 /** URL of the pixel drawing for an AppIcon name, or undefined to keep the line icon. */
 export function pixelIconUrl(icon: string, filled: boolean): string | undefined {
     const name = PIXEL_FOR[icon];
     if (!name) return undefined;
     return (filled && url(`${name}_fill`)) || url(name);
-}
-
-/** URL of a pixel drawing by its own name (for places that use the set directly). */
-export function pixelIcon(name: string): string | undefined {
-    return url(name);
 }

@@ -1,0 +1,85 @@
+/* stylelint-disable selector-class-pattern */
+
+/*
+ * Sail (0.17): the window is one calm surface. The mast (top bar) and the deck (the floating player) sit on
+ * it; the shelf and the queue slide in as drawers. The tokens are repeated from sour-sail.css so the shell
+ * looks right even before that file arrives.
+ */
+.layout {
+    --sail-bg: var(--theme-colors-background);
+    --sail-fg: var(--theme-colors-foreground);
+    --sail-muted: var(--theme-colors-foreground-muted);
+    --sail-accent: var(--theme-colors-primary-filled, var(--theme-colors-primary));
+    --sail-on-accent: var(--theme-colors-primary-contrast, #fff);
+    --sail-surface: color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent);
+    --sail-surface-2: color-mix(in srgb, var(--theme-colors-foreground) 10%, transparent);
+    --sail-line: color-mix(in srgb, var(--theme-colors-foreground) 12%, transparent);
+    --sail-glass: color-mix(in srgb, var(--theme-colors-background) 72%, transparent);
+    --sail-r-s: 10px;
+    --sail-r-m: 16px;
+    --sail-r-l: 24px;
+    --sail-r-pill: 999px;
+    --sail-shadow: 0 12px 40px rgb(0 0 0 / 35%);
+    --sail-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --sail-mast-h: 56px;
+    --sail-deck-h: 76px;
+    --sail-deck-gap: 14px;
+    --sail-deck-space: calc(var(--sail-deck-h) + var(--sail-deck-gap) * 2);
+
+    /* what a page keeps free at its bottom for the deck (sail.md: deck height + 32px) */
+    --sail-page-end: calc(var(--sail-deck-h) + 32px);
+
+    position: relative;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    color: var(--sail-fg);
+
+    /* a whisper of the accent in the top corner, so the window isn't a flat sheet */
+    background:
+        radial-gradient(
+            1200px 520px at 12% -18%,
+            color-mix(in srgb, var(--sail-accent) 9%, transparent),
+            transparent 70%
+        ),
+        var(--sail-bg);
+    isolation: isolate;
+}
+
+/* the page: under the mast, ending above the deck (it floats in a band of its own) */
+.main {
+    position: absolute;
+    top: var(--sail-mast-h);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding-bottom: var(--sail-page-end);
+}
+
+/* the last bit of a page fades into the band behind the deck instead of stopping at a hard edge */
+.main::after {
+    position: absolute;
+    right: 0;
+    bottom: var(--sail-page-end);
+    left: 0;
+    z-index: 2;
+    height: 18px;
+    pointer-events: none;
+    content: '';
+    background: linear-gradient(to bottom, transparent, var(--sail-bg));
+}
+
+/* the mini player covers the whole (small) window */
+:global(.sour-mini) .layout {
+    visibility: hidden;
+}
+
+/* high contrast: a black window */
+:global(.sour-contrast) .layout {
+    background: #000;
+}

@@ -1,0 +1,580 @@
+/* stylelint-disable selector-class-pattern, no-descending-specificity */
+
+/* ---------- the deck: a glass capsule floating at the bottom, centred ---------- */
+.deck {
+    position: absolute;
+    right: 0;
+    bottom: var(--sail-deck-gap);
+    left: 0;
+    z-index: 110;
+    width: min(980px, calc(100% - 32px));
+    height: var(--sail-deck-h);
+    margin-inline: auto;
+    background: linear-gradient(var(--sail-surface), var(--sail-surface)), var(--sail-glass);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-pill);
+    box-shadow:
+        var(--sail-shadow),
+        inset 0 1px 0 rgb(255 255 255 / 6%);
+    backdrop-filter: blur(28px) saturate(1.5);
+}
+
+/* a soft pool of the accent behind the cover */
+.deck::before {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    content: '';
+    background: radial-gradient(
+        260px 120px at 40px 50%,
+        color-mix(in srgb, var(--sail-accent) 12%, transparent),
+        transparent 70%
+    );
+    border-radius: inherit;
+}
+
+.grid {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 16px;
+    align-items: center;
+    height: 100%;
+    padding: 0 12px 2px;
+}
+
+/* ---------- left: what's playing ---------- */
+.now {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+}
+
+.cover {
+    position: relative;
+    flex-shrink: 0;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    overflow: hidden;
+    cursor: pointer;
+    background: var(--sail-surface-2);
+    border: 0;
+    border-radius: 14px;
+    box-shadow: 0 6px 18px -8px rgb(0 0 0 / 60%);
+    transition:
+        transform 200ms var(--sail-ease),
+        box-shadow 200ms var(--sail-ease);
+}
+
+.cover:hover:not(:disabled) {
+    box-shadow: 0 12px 26px -10px rgb(0 0 0 / 70%);
+    transform: translateY(-2px) scale(1.04);
+}
+
+.cover:active:not(:disabled) {
+    transform: scale(0.97);
+}
+
+.cover:disabled {
+    cursor: default;
+}
+
+.cover-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+}
+
+.cover-blank {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    color: var(--sail-muted);
+}
+
+.text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.title-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+}
+
+.title {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 650;
+    color: var(--sail-fg);
+    text-decoration: none;
+    text-overflow: ellipsis;
+    letter-spacing: -0.005em;
+    white-space: nowrap;
+}
+
+a.title:hover {
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--sail-fg) 35%, transparent);
+    text-underline-offset: 3px;
+}
+
+.subtitle {
+    font-weight: 500;
+    color: var(--sail-muted);
+}
+
+.artist {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 12.5px;
+    color: var(--sail-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.artist-text {
+    overflow: hidden;
+    font-size: 12.5px !important;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---------- buttons ---------- */
+.button {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--sail-muted);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    transition:
+        background-color 160ms var(--sail-ease),
+        color 160ms var(--sail-ease),
+        opacity 160ms var(--sail-ease),
+        transform 160ms var(--sail-ease);
+}
+
+.button:hover:not(:disabled) {
+    color: var(--sail-fg);
+    background: var(--sail-surface-2);
+}
+
+.button:active:not(:disabled) {
+    transform: scale(0.92);
+}
+
+.button:disabled {
+    cursor: default;
+    opacity: 0.35;
+}
+
+.button.on {
+    color: var(--sail-accent);
+    background: color-mix(in srgb, var(--sail-accent) 14%, transparent);
+}
+
+/* ---------- middle: the transport ---------- */
+.transport {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    justify-self: center;
+}
+
+.skip {
+    width: 40px;
+    height: 40px;
+    color: var(--sail-fg);
+    fill: currentcolor;
+}
+
+/* shuffle and repeat stay quiet until you reach for the deck (or they're on) */
+.minor {
+    width: 32px;
+    height: 32px;
+    opacity: 0.55;
+}
+
+.deck:hover .minor,
+.deck:focus-within .minor,
+.minor.on {
+    opacity: 1;
+}
+
+.play {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 50px;
+    height: 50px;
+    padding: 0;
+    margin: 0 6px;
+    color: var(--sail-on-accent);
+    cursor: pointer;
+    background: var(--sail-accent);
+    border: 0;
+    border-radius: 50%;
+    box-shadow:
+        0 8px 22px -8px color-mix(in srgb, var(--sail-accent) 80%, transparent),
+        inset 0 1px 0 rgb(255 255 255 / 22%);
+    transition:
+        transform 200ms var(--sail-ease),
+        box-shadow 200ms var(--sail-ease);
+    fill: currentcolor;
+}
+
+.play:hover:not(:disabled) {
+    box-shadow:
+        0 12px 30px -8px color-mix(in srgb, var(--sail-accent) 90%, transparent),
+        inset 0 1px 0 rgb(255 255 255 / 26%);
+    transform: scale(1.06);
+}
+
+.play:active:not(:disabled) {
+    transform: scale(0.94);
+}
+
+.play:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+/* ---------- right: the everyday buttons ---------- */
+.right {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+}
+
+.helpers {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-right: 4px;
+}
+
+.helpers:empty {
+    display: none;
+}
+
+/* the reused buttons (heart, request) wear the deck's round shape */
+.right > :global(.mantine-ActionIcon-root),
+.right > :global(.mantine-Tooltip-root) > :global(.mantine-ActionIcon-root) {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    color: var(--sail-muted);
+    border-radius: 50%;
+}
+
+.right :global(.mantine-ActionIcon-root):hover {
+    color: var(--sail-fg);
+    background: var(--sail-surface-2);
+}
+
+/* the volume pop-up */
+.pop {
+    padding: 12px !important;
+    border-radius: 20px !important;
+}
+
+.volume-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+.volume-value {
+    min-width: 28px;
+    font-size: 12px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    color: var(--theme-colors-foreground-muted);
+    text-align: right;
+}
+
+/* ---------- more: the tray above the deck ---------- */
+.more {
+    position: relative;
+}
+
+.tray {
+    position: absolute;
+    right: -12px;
+    bottom: calc(100% + 30px);
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 400px;
+    max-width: calc(100vw - 32px);
+    padding: 14px;
+    background: linear-gradient(var(--sail-surface), var(--sail-surface)), var(--sail-glass);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-l);
+    box-shadow: var(--sail-shadow);
+    backdrop-filter: blur(28px) saturate(1.5);
+    animation: tray-in 200ms var(--sail-ease);
+}
+
+@keyframes tray-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes tray-fade {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+:global(.sour-calm) .tray {
+    animation-name: tray-fade;
+}
+
+.tray-viz {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    overflow: hidden;
+    background: var(--sail-surface);
+    border-radius: var(--sail-r-m);
+}
+
+.tray-viz:empty {
+    display: none;
+}
+
+.tray-heading {
+    padding: 2px 4px 0;
+    font-size: 11px;
+    font-weight: 750;
+    color: var(--sail-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.tiles:empty,
+.tiles:not(:has(.tile:not(:has(.slot:empty)))) {
+    display: none;
+}
+
+.tile {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
+    justify-content: center;
+    height: 72px;
+    padding: 8px 4px 6px;
+    cursor: pointer;
+    background: var(--sail-surface);
+    border-radius: var(--sail-r-m);
+    transition: background-color 160ms var(--sail-ease);
+}
+
+.tile:hover {
+    background: var(--sail-surface-2);
+}
+
+/* a button that has nothing to show (no cast devices, no video...) takes its tile with it */
+.tile:has(.slot:empty) {
+    display: none;
+}
+
+.slot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+}
+
+.slot :global(.mantine-ActionIcon-root) {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+    color: var(--sail-fg);
+    border-radius: 50%;
+}
+
+.tile-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--sail-muted);
+    text-align: center;
+}
+
+.tray-rating {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 6px 0 0;
+}
+
+.tray-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+
+.tray-info:empty {
+    display: none;
+}
+
+/* ---------- the progress line along the bottom edge ---------- */
+.progress {
+    position: absolute;
+    right: 36px;
+    bottom: 0;
+    left: 36px;
+    z-index: 2;
+    height: 14px;
+}
+
+.track {
+    position: absolute;
+    inset: 0;
+    cursor: pointer;
+    outline: none;
+    touch-action: none;
+}
+
+.rail {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 3px;
+    background: color-mix(in srgb, var(--sail-fg) 14%, transparent);
+    border-radius: 3px;
+    transition: height 160ms var(--sail-ease);
+}
+
+.fill {
+    height: 100%;
+    background: var(--sail-accent);
+    border-radius: inherit;
+    box-shadow: 0 0 12px color-mix(in srgb, var(--sail-accent) 55%, transparent);
+}
+
+.thumb {
+    position: absolute;
+    bottom: -4.5px;
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    pointer-events: none;
+    background: var(--sail-fg);
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 3px color-mix(in srgb, var(--sail-accent) 45%, transparent),
+        0 2px 6px rgb(0 0 0 / 40%);
+    opacity: 0;
+    transform: scale(0.5);
+    transition:
+        opacity 160ms var(--sail-ease),
+        transform 160ms var(--sail-ease),
+        bottom 160ms var(--sail-ease);
+}
+
+.live .rail,
+.track:focus-visible .rail {
+    height: 5px;
+}
+
+.live .thumb,
+.track:focus-visible .thumb {
+    bottom: -3.5px;
+    opacity: 1;
+    transform: scale(1);
+}
+
+.tip {
+    position: absolute;
+    bottom: calc(var(--sail-deck-h) + 10px);
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    color: var(--sail-bg);
+    white-space: nowrap;
+    pointer-events: none;
+    background: var(--sail-fg);
+    border-radius: var(--sail-r-pill);
+    box-shadow: 0 8px 20px -6px rgb(0 0 0 / 45%);
+    transform: translateX(-50%);
+}
+
+.tip-total {
+    font-weight: 500;
+    opacity: 0.6;
+}
+
+/* ---------- special moments ---------- */
+
+/* Group Play blind round: listeners can't see what's playing */
+:global(.sour-blind) .now {
+    pointer-events: none;
+    filter: blur(14px);
+}
+
+/* smaller windows: shuffle and repeat fold away first */
+@media (width < 900px) {
+    /* (the helpers stay: the Hermes Music update button must always be reachable) */
+    .minor {
+        display: none;
+    }
+
+    .grid {
+        gap: 10px;
+    }
+}
+
+/* calm (reduced motion or simple mode): no lifting or squishing */
+:global(.sour-calm) .cover:hover:not(:disabled),
+:global(.sour-calm) .cover:active:not(:disabled),
+:global(.sour-calm) .play:hover:not(:disabled),
+:global(.sour-calm) .play:active:not(:disabled),
+:global(.sour-calm) .button:active:not(:disabled) {
+    transform: none;
+}

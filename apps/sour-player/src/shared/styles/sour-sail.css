@@ -1,0 +1,319 @@
+/* stylelint-disable selector-class-pattern, no-descending-specificity */
+
+/*
+ * Sail (Sour Player 0.17, the default look on computers). The shell itself (mast, deck, shelf, queue) has
+ * its own CSS modules in src/renderer/features/sour/sail/; this file only dresses the shared pieces that
+ * every page and pop-up uses (buttons, inputs, menus, dialogs, cards, headers) so they match it.
+ *
+ * Everything is scoped to html.sour-sail on computers: phones and iPhones keep their own looks for now.
+ * Colours come from the theme variables, so skins and Customize colours keep working.
+ */
+
+/* ---------- tokens (docs/sail.md), on html so the pop-ups (outside the layout) can use them too ---------- */
+html.sour-sail {
+    --sail-bg: var(--theme-colors-background);
+    --sail-fg: var(--theme-colors-foreground);
+    --sail-muted: var(--theme-colors-foreground-muted);
+    --sail-accent: var(--theme-colors-primary-filled, var(--theme-colors-primary));
+    --sail-on-accent: var(--theme-colors-primary-contrast, #fff);
+    --sail-surface: color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent);
+    --sail-surface-2: color-mix(in srgb, var(--theme-colors-foreground) 10%, transparent);
+    --sail-line: color-mix(in srgb, var(--theme-colors-foreground) 12%, transparent);
+    --sail-glass: color-mix(in srgb, var(--theme-colors-background) 72%, transparent);
+    --sail-r-s: 10px;
+    --sail-r-m: 16px;
+    --sail-r-l: 24px;
+    --sail-r-pill: 999px;
+    --sail-shadow: 0 12px 40px rgb(0 0 0 / 35%);
+    --sail-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    /* a solid version of the glass for pop-ups that sit on busy pages */
+    --sail-pop: color-mix(
+        in srgb,
+        var(--theme-colors-background) 86%,
+        var(--theme-colors-foreground) 4%
+    );
+}
+
+/* ---------- shell glue: what the old layout put around pages, which Sail does itself ---------- */
+
+/* the web title bar (window bar style "Web") sat over the top-right corner; the mast has those buttons */
+html.sour-sail:has(#sail-layout) [class*='titlebar-outlet-module-container'] {
+    display: none;
+}
+
+/* pages measured themselves against the old player bar (100vh - 90px); in Sail they fill the page area
+   between the mast and the deck */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    #sail-main
+    [class*='native-scroll-area-module-scroll-area'] {
+    height: calc(100vh - var(--sail-mast-h, 56px) - var(--sail-page-end, 108px));
+}
+
+/* the old pages' invisible window-drag strip would swallow clicks at the top of every page; the mast is
+   the window's handle now */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    #sail-main
+    [class*='native-scroll-area-module-drag-container'] {
+    display: none;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) #sail-main [class*='page-header-module-header'] {
+    -webkit-app-region: no-drag;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) #sail-main [class*='page-header-module-pad-right'] {
+    margin-right: 0;
+}
+
+/* the header that appears when a page scrolls: a strip of glass instead of a flat bar */
+html.sour-sail:not(.sour-phone, .sour-ios) #sail-main [class*='page-header-module-container'] {
+    background: var(--sail-glass);
+    border-bottom: 1px solid var(--sail-line);
+    backdrop-filter: blur(20px) saturate(1.3);
+}
+
+/* "Animated background" (Sour Studio): the slow colour drift, behind the Sail window */
+html.sour-sail.sour-animated-bg #sail-layout::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    width: 200%;
+    height: 200%;
+    pointer-events: none;
+    content: '';
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--sour-album-color, var(--theme-colors-primary)) 55%, transparent) 0%,
+        transparent 45%,
+        transparent 100%
+    );
+    opacity: 0.7;
+    animation: sour-drift 18s ease-in-out infinite alternate;
+    will-change: transform;
+}
+
+/* ---------- page chrome: helpers for Sail pages ---------- */
+
+/* the content column: centred, up to 1440px, 32px 40px around it, 40px between sections */
+html.sour-sail .sail-page {
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+    width: 100%;
+    max-width: 1440px;
+    padding: 32px 40px;
+    margin-inline: auto;
+}
+
+html.sour-sail .sail-section-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+}
+
+/* ---------- buttons: pills; icon buttons round ---------- */
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Button-root {
+    border-radius: var(--sail-r-pill);
+    transition:
+        background-color 160ms var(--sail-ease),
+        transform 160ms var(--sail-ease),
+        box-shadow 160ms var(--sail-ease);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Button-root[data-variant='filled'] {
+    box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--sail-accent) 70%, transparent);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Button-root[data-variant='default'] {
+    background: var(--sail-surface-2);
+    border-color: transparent;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-ActionIcon-root {
+    border-radius: var(--sail-r-pill);
+    transition:
+        background-color 160ms var(--sail-ease),
+        color 160ms var(--sail-ease),
+        transform 160ms var(--sail-ease);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios, .sour-calm) .mantine-Button-root:active:not(:disabled),
+html.sour-sail:not(.sour-phone, .sour-ios, .sour-calm)
+    .mantine-ActionIcon-root:active:not(:disabled) {
+    transform: scale(0.95);
+}
+
+/* ---------- inputs: soft pills ---------- */
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Input-input:not(textarea),
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-TextInput-input,
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Select-input,
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Autocomplete-input,
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-NumberInput-input,
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-MultiSelect-input,
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-TagsInput-input {
+    border-radius: var(--sail-r-pill);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) textarea.mantine-Input-input,
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Textarea-input {
+    border-radius: var(--sail-r-m);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Input-input:focus,
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Input-input:focus-within {
+    border-color: var(--sail-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sail-accent) 22%, transparent);
+}
+
+/* ---------- switches, segmented controls, tabs ---------- */
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-SegmentedControl-root {
+    padding: 4px;
+    background: var(--sail-surface);
+    border-radius: var(--sail-r-pill);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-SegmentedControl-indicator {
+    border-radius: var(--sail-r-pill);
+    box-shadow: 0 4px 12px -6px rgb(0 0 0 / 50%);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Tabs-list::before {
+    display: none;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Tabs-list {
+    gap: 4px;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Tabs-tab {
+    border: 0;
+    border-radius: var(--sail-r-pill);
+    transition:
+        background-color 160ms var(--sail-ease),
+        color 160ms var(--sail-ease);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Tabs-tab:hover {
+    background: var(--sail-surface);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Tabs-tab[data-active] {
+    color: var(--sail-on-accent);
+    background: var(--sail-accent);
+}
+
+/* ---------- cards and headers ---------- */
+html.sour-sail:not(.sour-phone, .sour-ios) #sail-main [class*='item-card-module-container'] {
+    background-color: transparent;
+    border-radius: var(--sail-r-l);
+    transition: background-color 200ms var(--sail-ease);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) #sail-main [class*='item-card-module-container']:hover {
+    background-color: var(--sail-surface);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) #sail-main [class*='item-card-module-image-container'] {
+    border-radius: var(--sail-r-l);
+    box-shadow: 0 10px 24px -14px rgb(0 0 0 / 60%);
+    transition:
+        transform 220ms var(--sail-ease),
+        box-shadow 220ms var(--sail-ease);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios, .sour-calm)
+    #sail-main
+    [class*='item-card-module-container']:hover
+    [class*='item-card-module-image-container'] {
+    box-shadow: 0 18px 30px -14px rgb(0 0 0 / 65%);
+    transform: translateY(-4px);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) #sail-main [class*='library-header-module-image'] {
+    border-radius: var(--sail-r-l);
+}
+
+/* ---------- pop-ups: menus, pickers, tooltips ---------- */
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Menu-dropdown,
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Popover-dropdown,
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Combobox-dropdown {
+    background: var(--sail-pop);
+    border: 1px solid var(--sail-line);
+    border-radius: 18px;
+    box-shadow: var(--sail-shadow);
+    backdrop-filter: blur(24px) saturate(1.4);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Menu-item,
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Combobox-option {
+    border-radius: 12px;
+    transition: background-color 140ms var(--sail-ease);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Menu-divider {
+    border-color: var(--sail-line);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Tooltip-tooltip {
+    padding: 5px 12px;
+    font-weight: 600;
+    border-radius: var(--sail-r-pill);
+    box-shadow: 0 8px 22px -8px rgb(0 0 0 / 50%);
+}
+
+/* ---------- dialogs, drawers, toasts ---------- */
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Modal-content {
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-l);
+    box-shadow: var(--sail-shadow);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Modal-header {
+    background: transparent;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Modal-overlay {
+    backdrop-filter: blur(6px);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Drawer-content {
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-l);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Drawer-inner {
+    padding: 12px;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .mantine-Notification-root {
+    background: var(--sail-pop);
+    border: 1px solid var(--sail-line);
+    border-radius: 18px;
+    box-shadow: var(--sail-shadow);
+    backdrop-filter: blur(24px) saturate(1.4);
+}
+
+/* ---------- scrollbars: thin and round ---------- */
+html.sour-sail:not(.sour-phone, .sour-ios) ::-webkit-scrollbar-thumb {
+    background-color: var(--sail-line);
+    background-clip: padding-box;
+    border: 3px solid transparent;
+    border-radius: var(--sail-r-pill);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) ::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--sail-fg) 24%, transparent);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) ::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+/* ---------- calm (reduced motion or simple mode): fades only ---------- */
+html.sour-sail.sour-calm.sour-animated-bg #sail-layout::before {
+    animation: none;
+}

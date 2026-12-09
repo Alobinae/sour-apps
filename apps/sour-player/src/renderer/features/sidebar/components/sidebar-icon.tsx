@@ -1,36 +1,9 @@
-import {
-    RiAlbumFill,
-    RiAlbumLine,
-    RiFlag2Fill,
-    RiFlag2Line,
-    RiFolder3Fill,
-    RiFolder3Line,
-    RiHeartFill,
-    RiHeartLine,
-    RiHome6Fill,
-    RiHome6Line,
-    RiMic2Fill,
-    RiMic2Line,
-    RiMusic2Fill,
-    RiMusic2Line,
-    RiPlayFill,
-    RiPlayLine,
-    RiPlayListFill,
-    RiPlayListLine,
-    RiRadioFill,
-    RiRadioLine,
-    RiSearchFill,
-    RiSearchLine,
-    RiSettings2Fill,
-    RiSettings2Line,
-    RiUserVoiceFill,
-    RiUserVoiceLine,
-} from 'react-icons/ri';
 import { generatePath, useLocation } from 'react-router';
 
 import styles from './sidebar-icon.module.css';
 
 import { AppRoute } from '/@/renderer/router/routes';
+import { AppIcon, Icon } from '/@/shared/components/icon/icon';
 import { LibraryItem } from '/@/shared/types/domain-types';
 
 interface SidebarIconProps {
@@ -39,57 +12,40 @@ interface SidebarIconProps {
     size?: string;
 }
 
+// (0.17) through <Icon>, so the pixel set (Sour Studio > Layout > Icons) reaches the sidebar too
+const ROUTE_ICONS: Record<string, keyof typeof AppIcon> = {
+    [AppRoute.HOME]: 'house',
+    [AppRoute.LIBRARY_ALBUM_ARTISTS]: 'artist',
+    [AppRoute.LIBRARY_ALBUMS]: 'album',
+    [AppRoute.LIBRARY_ARTISTS]: 'artist',
+    [AppRoute.LIBRARY_FOLDERS]: 'folder',
+    [AppRoute.LIBRARY_GENRES]: 'genre',
+    [AppRoute.LIBRARY_SONGS]: 'itemSong',
+    [AppRoute.NOW_PLAYING]: 'mediaPlay',
+    [AppRoute.PLAYLISTS]: 'playlist',
+    [AppRoute.RADIO]: 'radio',
+    [AppRoute.SETTINGS]: 'settings',
+    [AppRoute.SOUR_PODCASTS]: 'podcast',
+    [generatePath(AppRoute.SEARCH, { itemType: LibraryItem.SONG })]: 'search',
+};
+
+const iconFor = (route: string): keyof typeof AppIcon =>
+    ROUTE_ICONS[route] ?? (route.startsWith(AppRoute.FAVORITES) ? 'favorite' : 'house');
+
 export const SidebarIcon = ({ active, route, size }: SidebarIconProps) => {
     const location = useLocation();
     const isActive = active !== undefined ? active : location.pathname === route;
-    const renderIcon = () => {
-        switch (route) {
-            case AppRoute.HOME:
-                if (isActive) return <RiHome6Fill size={size} />;
-                return <RiHome6Line size={size} />;
-            case AppRoute.LIBRARY_ALBUM_ARTISTS:
-                if (isActive) return <RiUserVoiceFill size={size} />;
-                return <RiUserVoiceLine size={size} />;
-            case AppRoute.LIBRARY_ALBUMS:
-                if (isActive) return <RiAlbumFill size={size} />;
-                return <RiAlbumLine size={size} />;
-            case AppRoute.LIBRARY_ARTISTS:
-                if (isActive) return <RiUserVoiceFill size={size} />;
-                return <RiUserVoiceLine size={size} />;
-            case AppRoute.LIBRARY_FOLDERS:
-                if (isActive) return <RiFolder3Fill size={size} />;
-                return <RiFolder3Line size={size} />;
-            case AppRoute.LIBRARY_GENRES:
-                if (isActive) return <RiFlag2Fill size={size} />;
-                return <RiFlag2Line size={size} />;
-            case AppRoute.LIBRARY_SONGS:
-                if (isActive) return <RiMusic2Fill size={size} />;
-                return <RiMusic2Line size={size} />;
-            case AppRoute.NOW_PLAYING:
-                if (isActive) return <RiPlayFill size={size} />;
-                return <RiPlayLine size={size} />;
-            case AppRoute.PLAYLISTS:
-                if (isActive) return <RiPlayListFill size={size} />;
-                return <RiPlayListLine size={size} />;
-            case AppRoute.RADIO:
-                if (isActive) return <RiRadioFill size={size} />;
-                return <RiRadioLine size={size} />;
-            case AppRoute.SETTINGS:
-                if (isActive) return <RiSettings2Fill size={size} />;
-                return <RiSettings2Line size={size} />;
-            case AppRoute.SOUR_PODCASTS:
-                if (isActive) return <RiMic2Fill size={size} />;
-                return <RiMic2Line size={size} />;
-            case generatePath(AppRoute.SEARCH, { itemType: LibraryItem.SONG }):
-                if (isActive) return <RiSearchFill size={size} />;
-                return <RiSearchLine size={size} />;
-            default:
-                if (route.startsWith(AppRoute.FAVORITES)) {
-                    if (isActive) return <RiHeartFill size={size} />;
-                    return <RiHeartLine size={size} />;
-                }
-                return <RiHome6Line size={size} />;
-        }
-    };
-    return <span className={styles.wrapper}>{renderIcon()}</span>;
+    const icon = iconFor(route);
+    // sizes come as plain numbers ("25") or CSS lengths; nothing given = the text size, like before
+    const dim = size ? (/^\d+(\.\d+)?$/.test(size) ? Number(size) : size) : '1em';
+    return (
+        <span className={styles.wrapper}>
+            <Icon
+                color={isActive && icon !== 'favorite' ? 'primary' : undefined}
+                fill={isActive && icon === 'favorite' ? 'primary' : undefined}
+                icon={icon}
+                size={dim}
+            />
+        </span>
+    );
 };

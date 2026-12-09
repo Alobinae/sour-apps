@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 
 import {
     BlindWatcher,
@@ -28,10 +28,12 @@ import { SongMenuAnywhere } from '/@/renderer/features/sour/components/song-menu
 import { SourSafe } from '/@/renderer/features/sour/components/sour-safe';
 import { TvInvite } from '/@/renderer/features/sour/components/sour-tv';
 import { UiTen } from '/@/renderer/features/sour/components/ui10';
-import { LiquidTint, TenthUpdate } from '/@/renderer/features/sour/components/v10';
+import { LiquidTint } from '/@/renderer/features/sour/components/v10';
 import { PodcastProgress } from '/@/renderer/features/sour/podcasts/podcasts';
+import { LookMigration } from '/@/renderer/features/sour/sail/look-migration';
 import { applyAppIcon } from '/@/renderer/features/sour/skins/app-icon';
 import { currentHoliday, holidayById } from '/@/renderer/features/sour/skins/holidays';
+import { iconStyleFor, uiOf } from '/@/renderer/features/sour/skins/look-kind';
 import { loadLookStyles } from '/@/renderer/features/sour/skins/look-styles';
 import { AmbiencePlayer } from '/@/renderer/features/sour/stage/ambience';
 import { LoopWatcher } from '/@/renderer/features/sour/stage/loop';
@@ -40,7 +42,9 @@ import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { UpdateRings } from '/@/renderer/features/sour/updates/test-log';
 import { VersionDeck } from '/@/renderer/features/sour/versions/version-deck';
 import { VersionPrompt } from '/@/renderer/features/sour/versions/version-picker';
+import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
 import { useSettingsStore } from '/@/renderer/store/settings.store';
+import { setIconStyle } from '/@/shared/components/icon/icon-style';
 
 const DAILY_COLORS = [
     '#f2c14e',
@@ -92,15 +96,25 @@ const LookSwitches = () => {
         root.classList.toggle('sour-sidebar-right', look.sidebarRight);
         root.classList.toggle('sour-fade-covers', look.fadeCovers && !look.reducedMotion);
         root.classList.toggle('sour-lemon-loader', look.lemonLoader && !simple);
-        const ui = look.ui ?? 'bubble';
-        root.classList.toggle('sour-v8', ui !== 'classic');
+        const ui = uiOf(look);
+        // the v2 panels (sour-v8.css) are only under v2, v0.10 and Bubble; Sail has its own shell
+        root.classList.toggle('sour-v8', ui === 'new' || ui === 'liquid' || ui === 'bubble');
         root.classList.toggle('sour-v10', ui === 'liquid');
         // 0.13: soft, round and springy (sour-bubble.css, on top of the v2 panels)
         root.classList.toggle('sour-bubble', ui === 'bubble');
+        // 0.17: Sail (its own shell; sour-sail.css restyles the shared page bits and pop-ups)
+        root.classList.toggle('sour-sail', ui === 'sail');
         // calm: reduced motion or simple mode (the little "alive" animations rest)
         root.classList.toggle('sour-calm', !!look.reducedMotion || simple);
         loadLookStyles(ui);
     }, [look]);
+
+    // the drawings <Icon> uses (the one place that sets them): before paint, so icons don't flash
+    const phone = useIsMobile();
+    const iconStyle = iconStyleFor(look.iconSet, uiOf(look), phone);
+    useLayoutEffect(() => {
+        setIconStyle(iconStyle);
+    }, [iconStyle]);
 
     useEffect(() => {
         const root = document.documentElement;
@@ -225,8 +239,8 @@ export const SourRoot = () => (
         <SourSafe name="liquid tint">
             <LiquidTint />
         </SourSafe>
-        <SourSafe name="tenth update">
-            <TenthUpdate />
+        <SourSafe name="look migration">
+            <LookMigration />
         </SourSafe>
         <SourSafe name="mini player">
             <MiniPlayer />

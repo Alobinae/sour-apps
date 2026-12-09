@@ -181,12 +181,12 @@ import { MdOutlineVisibility, MdOutlineVisibilityOff } from 'react-icons/md';
 import { PiMouseLeftClickFill, PiMouseRightClickFill } from 'react-icons/pi';
 import { RiPlayListAddLine, RiRepeat2Line, RiRepeatOneLine } from 'react-icons/ri';
 
-import styles from './icon.module.css';
 import { useIconStyle } from './icon-style';
-import { pixelIconUrl } from './pixel-icons';
+import styles from './icon.module.css';
 import lastfmLogoIcon from './lastfm_logo_icon.png';
 import listenbrainzLogoIcon from './listenbrainz_logo_icon.svg';
 import musicbrainzLogoIcon from './musicbrainz_logo_icon.svg';
+import { pixelIcon, pixelIconUrl } from './pixel-icons';
 import qobuzLogoIcon from './qobuz_logo_icon.png';
 import spotifyLogoIcon from './spotify_logo_icon.svg';
 
@@ -479,16 +479,20 @@ export interface IconProps extends Omit<IconBaseProps, 'color' | 'fill' | 'size'
     color?: IconColor;
     fill?: IconColor;
     icon: keyof typeof AppIcon;
+    // a drawing from the pixel set by its own name, for this spot only (used while the pixel set is on)
+    pixel?: string;
     size?: '2xl' | '3xl' | '4xl' | '5xl' | 'lg' | 'md' | 'sm' | 'xl' | 'xs' | number | string;
 }
 
 const _Icon = forwardRef<HTMLDivElement, IconProps>((props, ref) => {
-    const { animate, className, color, fill, icon, size = 'md' } = props;
+    const { animate, className, color, fill, icon, pixel, size = 'md' } = props;
 
     const IconComponent: ComponentType<any> = AppIcon[icon];
     const iconStyle = useIconStyle();
     const pixelUrl =
-        iconStyle === 'pixel' ? pixelIconUrl(icon, !!fill && fill !== 'transparent') : undefined;
+        iconStyle === 'pixel'
+            ? (pixel && pixelIcon(pixel)) || pixelIconUrl(icon, !!fill && fill !== 'transparent')
+            : undefined;
 
     const colorClassToken = color ?? (fill && fill !== 'transparent' ? fill : undefined);
 

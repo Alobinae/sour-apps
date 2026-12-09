@@ -1,0 +1,457 @@
+/* stylelint-disable selector-class-pattern, no-descending-specificity */
+
+/* ---------- the mast: Sail's top bar (it moves the window where nothing else is) ---------- */
+.mast {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 100;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 16px;
+    align-items: center;
+    height: var(--sail-mast-h);
+    padding: 0 12px 0 14px;
+    user-select: none;
+    -webkit-app-region: drag;
+}
+
+.mast :is(button, a, input, kbd, [role='button'], [role='menuitem']) {
+    -webkit-app-region: no-drag;
+}
+
+.mast button {
+    font: inherit;
+    cursor: pointer;
+}
+
+.left,
+.right {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.left {
+    gap: 8px;
+    justify-self: start;
+}
+
+.right {
+    gap: 6px;
+    justify-self: end;
+}
+
+/* ---------- left: the lemon, the shelf and back / forward ---------- */
+.lemon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--sail-accent);
+    background: color-mix(in srgb, var(--sail-accent) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--sail-accent) 24%, transparent);
+    border-radius: 12px;
+    transition:
+        background-color 180ms var(--sail-ease),
+        transform 220ms var(--sail-ease);
+}
+
+.lemon:hover {
+    background: color-mix(in srgb, var(--sail-accent) 22%, transparent);
+    transform: rotate(-8deg) scale(1.05);
+}
+
+.lemon:active {
+    transform: scale(0.94);
+}
+
+.shelf-button {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 8px;
+    align-items: center;
+    height: 34px;
+    padding: 0 15px 0 12px;
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--sail-fg);
+    background: var(--sail-surface);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-pill);
+    transition:
+        background-color 160ms var(--sail-ease),
+        border-color 160ms var(--sail-ease),
+        color 160ms var(--sail-ease);
+}
+
+.shelf-button:hover {
+    background: var(--sail-surface-2);
+}
+
+.shelf-button.on {
+    color: var(--sail-accent);
+    background: color-mix(in srgb, var(--sail-accent) 14%, transparent);
+    border-color: color-mix(in srgb, var(--sail-accent) 32%, transparent);
+}
+
+.history {
+    display: flex;
+    gap: 2px;
+}
+
+.round {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: var(--sail-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    transition:
+        background-color 160ms var(--sail-ease),
+        color 160ms var(--sail-ease);
+}
+
+.round:hover {
+    color: var(--sail-fg);
+    background: var(--sail-surface);
+}
+
+/* ---------- middle: the pill tabs, with an accent pill that glides to the open one ---------- */
+.tabs {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+    padding: 4px;
+    background: var(--sail-surface);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-pill);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%);
+}
+
+.tab {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 16px;
+    font-size: 13.5px;
+    font-weight: 650;
+    color: var(--sail-muted);
+    letter-spacing: -0.005em;
+    white-space: nowrap;
+    background: transparent;
+    border: 0;
+    border-radius: var(--sail-r-pill);
+    transition: color 160ms var(--sail-ease);
+}
+
+.tab::before {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: var(--sail-surface-2);
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity 160ms var(--sail-ease);
+}
+
+.tab:hover {
+    color: var(--sail-fg);
+}
+
+.tab:hover:not(.active)::before {
+    opacity: 1;
+}
+
+.tab.active {
+    color: var(--sail-on-accent);
+}
+
+.glider {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: var(--sail-accent);
+    border-radius: var(--sail-r-pill);
+    box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--sail-accent) 70%, transparent);
+}
+
+.tab-label {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    gap: 3px;
+    align-items: center;
+}
+
+.caret {
+    margin-right: -4px;
+    opacity: 0.7;
+}
+
+/* ---------- right: search, inbox, you and the window's buttons ---------- */
+.search {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    width: clamp(160px, 17vw, 240px);
+    height: 34px;
+    padding: 0 6px 0 12px;
+    font-size: 13px;
+    color: var(--sail-muted);
+    background: var(--sail-surface);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-pill);
+    transition:
+        background-color 160ms var(--sail-ease),
+        border-color 160ms var(--sail-ease),
+        color 160ms var(--sail-ease);
+}
+
+.search:hover {
+    color: var(--sail-fg);
+    background: var(--sail-surface-2);
+    border-color: color-mix(in srgb, var(--sail-fg) 20%, transparent);
+}
+
+.search-text {
+    flex: 1;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.kbd {
+    flex-shrink: 0;
+    padding: 2px 7px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 650;
+    color: var(--sail-muted);
+    letter-spacing: 0.02em;
+    background: var(--sail-surface-2);
+    border-radius: 8px;
+}
+
+.inbox {
+    display: inline-flex;
+    align-items: center;
+}
+
+.inbox :global(.mantine-ActionIcon-root) {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+    color: var(--sail-muted);
+    border-radius: 50%;
+}
+
+.inbox :global(.mantine-ActionIcon-root):hover {
+    color: var(--sail-fg);
+    background: var(--sail-surface);
+}
+
+.you {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    color: var(--sail-muted);
+    background: var(--sail-surface);
+    border: 1px solid var(--sail-line);
+    border-radius: 50%;
+    transition: box-shadow 160ms var(--sail-ease);
+}
+
+.you:hover {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sail-accent) 35%, transparent);
+}
+
+.window {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+    padding-left: 8px;
+    margin-left: 6px;
+    border-left: 1px solid var(--sail-line);
+}
+
+.window-button {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 30px;
+    padding: 0;
+    color: var(--sail-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 10px;
+    transition:
+        background-color 140ms var(--sail-ease),
+        color 140ms var(--sail-ease);
+}
+
+.window-button:hover {
+    color: var(--sail-fg);
+    background: var(--sail-surface-2);
+}
+
+.window-button.close:hover {
+    color: #fff;
+    background: #e5484d;
+}
+
+/* macOS-style lights */
+.lights {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-right: 6px;
+}
+
+.light {
+    width: 12px;
+    height: 12px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+}
+
+.light:hover {
+    filter: brightness(1.12);
+}
+
+.light-close {
+    background: #ff5f57;
+}
+
+.light-min {
+    background: #febc2e;
+}
+
+.light-max {
+    background: #28c840;
+}
+
+/* ---------- the Library and Sour menus (they open in a pop-up layer, outside the shell) ---------- */
+.menu {
+    min-width: 300px;
+    padding: 8px !important;
+    background: color-mix(in srgb, var(--theme-colors-background) 84%, transparent) !important;
+    border: 1px solid color-mix(in srgb, var(--theme-colors-foreground) 12%, transparent) !important;
+    border-radius: 22px !important;
+    box-shadow: 0 18px 50px rgb(0 0 0 / 40%) !important;
+    backdrop-filter: blur(24px) saturate(1.5);
+}
+
+.menu-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(200px, 1fr));
+    gap: 4px;
+}
+
+.menu-item {
+    padding: 10px !important;
+    border-radius: 14px !important;
+    transition: background-color 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.menu-item:hover,
+.menu-item[data-hovered] {
+    background: color-mix(in srgb, var(--theme-colors-foreground) 8%, transparent) !important;
+}
+
+.menu-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+}
+
+.menu-icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    color: var(--theme-colors-primary-filled, var(--theme-colors-primary));
+    background: color-mix(
+        in srgb,
+        var(--theme-colors-primary-filled, var(--theme-colors-primary)) 14%,
+        transparent
+    );
+    border-radius: 11px;
+}
+
+.menu-text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.menu-label {
+    font-size: 14px;
+    font-weight: 650;
+    color: var(--theme-colors-foreground);
+}
+
+.menu-hint {
+    overflow: hidden;
+    font-size: 12px;
+    color: var(--theme-colors-foreground-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---------- smaller windows: the search pill and back / forward fold away first ---------- */
+@media (width < 1180px) {
+    .search {
+        justify-content: center;
+        width: 34px;
+        padding: 0;
+    }
+
+    .search-text,
+    .kbd {
+        display: none;
+    }
+}
+
+@media (width < 960px) {
+    .history {
+        display: none;
+    }
+
+    .shelf-button {
+        justify-content: center;
+        width: 34px;
+        padding: 0;
+    }
+
+    .shelf-button span {
+        display: none;
+    }
+
+    .tab {
+        padding: 0 11px;
+    }
+}
+
+/* calm (reduced motion or simple mode): no wobbles */
+:global(.sour-calm) .lemon:hover,
+:global(.sour-calm) .lemon:active {
+    transform: none;
+}
