@@ -3,7 +3,8 @@
 # to be built for the simulator first (ios-check.yml does it): this one into $RUNNER_TEMP/dd; for "upgrade"
 # also the app friends have now (0.16.2) into $RUNNER_TEMP/dd-old, with its web build in $RUNNER_TEMP/oldweb.
 #   run.sh new       a fresh install of this app, an album saved for offline that plays with the music
-#                    server gone, then Hermes Music gone
+#                    server cut off, a start with the music server stopped (only noted), then Hermes
+#                    Music gone
 #   run.sh upgrade   the app friends have now; then Hermes Music serves this web build at /app/ (what
 #                    Hermes 3.18 does); then this app installed over it, like SideStore does
 # Either fails the run when a check of this code fails (the old app's own steps are only noted).
@@ -34,7 +35,9 @@ start_hermes() {
 }
 MOCK=""
 start_mock() {
-    PORT=4533 LONG=1 node "$HERE/mock-subsonic.cjs" >> "$SHOTS/mock.log" 2>&1 &
+    rm -f "$SHOTS/music-server-down"
+    PORT=4533 LONG=1 DOWN_FILE="$SHOTS/music-server-down" STREAM_LOG="$SHOTS/streams.log" \
+        node "$HERE/mock-subsonic.cjs" >> "$SHOTS/mock.log" 2>&1 &
     MOCK=$!
 }
 start_mock
@@ -105,16 +108,18 @@ if [ "$VARIANT" = upgrade ]; then
 else
     xcrun simctl install "$UDID" "$APP"
     run_test testIphone
-    # an album saved for offline; then the music server goes away and a saved song has to play (the copies
-    # are in the page's CacheStorage, under capacitor://localhost)
+    # an album saved for offline; started again it's still there, and with the music server cut off (the
+    # test puts $SHOTS/music-server-down) a saved song has to play: the copies are in the page's
+    # CacheStorage, under capacitor://localhost
     run_test testSaveAlbum
+    run_test testSavedAlbumOffline
+    # the app started with the music server stopped (only noted)
     kill "$MOCK"
     sleep 1
-    curl -s -m 3 -o /dev/null -w "music server after stopping it: %{http_code}
-" "http://127.0.0.1:4533/rest/ping.view" || true
-    run_test testSavedAlbumOffline
+    run_test testStartWithoutMusicServer
     start_mock
     sleep 2
+    cat "$SHOTS/streams.log" | sort | uniq -c
     # Hermes Music goes away: the app has to start anyway
     kill "$HERMES"
     run_test testOffline

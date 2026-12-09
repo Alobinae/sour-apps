@@ -105,13 +105,17 @@ Tailscale-style IP and name) and a mock music server (`ios-check/mock-subsonic.c
 
 - `new`: a fresh install; the welcome screen (a page that isn't Hermes Music is turned down, then the
   Tailscale-style name), the sign-in, tabs, an album, a song playing, Now Playing upright and sideways, the
-  newer-build line, a second start (straight in, signed in), Change address to the IP; an album downloaded
-  for offline, then with the music server stopped the app starts again and a saved song plays (CacheStorage
-  under `capacitor://`); then with Hermes Music stopped: the app still starts signed in, the music server
-  still works, Change address > Keep.
+  newer-build line (low on the screen, clear of the headers), a second start (straight in, signed in),
+  Change address to the IP; an album downloaded for offline (More > Download), still saved after a new
+  start (not downloaded again), then with the music server cutting off every request a saved song plays
+  from its copy (CacheStorage under `capacitor://`); a start with the music server stopped (only noted:
+  what shows, and whether Downloads can be reached); then with Hermes Music stopped: the app still starts
+  signed in, the music server still works, Change address > Keep. The mock music server cuts requests off
+  while `$SHOTS/music-server-down` exists and logs every song asked for in `$SHOTS/streams.log`.
 - `upgrade`: the app friends have now (built from Alobinae/feishin's `v0.16.2` tag with that release's web
-  build) signs in; Hermes Music then serves this web build at `/app/` (still signed in, the newer-build line
-  shows); then this app is installed over it (no welcome screen, still signed in, the address kept).
+  build) signs in and plays Song 2; Hermes Music then serves this web build at `/app/` (still signed in, the
+  newer-build line shows); then this app is installed over it (no welcome screen, still signed in, the
+  address kept, Song 2 still in the mini player: the queue's IndexedDB moved in).
 
 Screenshots, `notes.txt` and the logs are in the run's `ios-check-new` / `ios-check-upgrade` artifacts. On
 Xcode 16.4 with iOS 26.2, XCUITest sometimes reports the web view's frames at a third of their size, so taps

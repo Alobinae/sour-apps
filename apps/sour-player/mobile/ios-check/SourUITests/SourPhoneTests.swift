@@ -11,9 +11,11 @@ import XCTest
 //     Playing, upright and sideways; the newer-build line shows and closes; started again it goes
 //     straight into the app, signed in; You > Phone settings > Change address connects by the IP.
 //   testSaveAlbum: the first album's More > Download saves it for offline (Home > Downloads shows its songs).
-//   testSavedAlbumOffline (run.sh stopped the music server): the app starts, the album is still saved, and
-//     a song from it that never streamed before plays (its copy is in the page's CacheStorage, which only
-//     keeps http(s) addresses: the app's page is capacitor://localhost).
+//   testSavedAlbumOffline: started again, the album is still saved (not downloaded again); then the mock
+//     music server cuts off every request (as if it were gone) and Song 3 of it plays from its saved copy
+//     (the page's CacheStorage, which only keeps http(s) addresses: the app's page is capacitor://localhost).
+//   testStartWithoutMusicServer (run.sh stopped the music server; only noted): what the app shows when it
+//     starts like that, and whether Downloads and the saved songs can be reached from there.
 //   testOffline (run.sh stopped Hermes Music): the app starts anyway (no welcome screen in the way),
 //     still signed in, the music server still works, and Change address > Keep goes back.
 // VARIANT=upgrade, from the app friends have now (0.16.2, its pages come from Hermes Music's /app/):
@@ -329,6 +331,27 @@ final class SourPhoneTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label ==[c] 'Close Now Playing' OR label ==[c] 'Close the Sour Stage'")).firstMatch
     }
 
+    // the mock music server cut off (every request, as if it were gone) or back: it looks for this file
+    // (mock-subsonic.cjs, DOWN_FILE in run.sh)
+    func musicServer(down: Bool) {
+        let file = dir + "/music-server-down"
+        if down {
+            FileManager.default.createFile(atPath: file, contents: Data("down".utf8))
+        } else {
+            try? FileManager.default.removeItem(atPath: file)
+        }
+    }
+
+    // how often the mock music server was asked for a song (its STREAM_LOG: "stream so2 whole", "down stream
+    // so2 range"...); whole: only whole files that were sent, which are downloads (players ask for ranges)
+    func asked(_ id: String, whole: Bool = false) -> Int {
+        let log = (try? String(contentsOfFile: dir + "/streams.log", encoding: .utf8)) ?? ""
+        return log.split(separator: "\n").filter { line in
+            let words = line.split(separator: " ").map(String.init)
+            return words.contains(id) && (!whole || (words.last == "whole" && words.first != "down"))
+        }.count
+    }
+
     // Home > Library > Downloads
     func openDownloads() {
         tap(named("Home"))
@@ -502,21 +525,26 @@ final class SourPhoneTests: XCTestCase {
         check(saved, "the album is saved for offline (Downloads: 5 songs)")
     }
 
-    // run.sh stopped the music server: the saved album plays from the phone
+    // started again with the album saved; then the music server goes away and a saved song plays
     func testSavedAlbumOffline() throws {
         prefix = "d"
+        musicServer(down: false)
         app.launch()
-        let started = tabs.waitForExistence(timeout: 90)
+        check(tabs.waitForExistence(timeout: 90), "started again with the album saved: the phone tabs show")
         sleep(6)
         prompts()
-        shot("no-music-server")
-        check(started, "with the music server gone, the app starts")
         openDownloads()
-        check(appears("5 songs", 20), "the saved album is still on the phone after a new start (5 songs)")
-        shot("downloads-no-server")
-        // a song that was never streamed (only Song 1 was): it can only come from its saved copy
-        let pattern = ".*\\bSong 3\\b.*"
-        let row = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", pattern)).firstMatch
+        check(appears("5 songs", 30), "after a new start the album is still saved (Downloads: 5 songs)")
+        shot("downloads-again")
+        // a copy that was gone after the new start would have been downloaded again (loadWebOffline)
+        let downloads = asked("so2", whole: true)
+        note("Song 3 downloaded from the music server \(downloads) time(s) so far")
+        check(downloads == 1, "the saved copies are still there after a new start (Song 3 wasn't downloaded again)")
+
+        // the music server goes away: from now on every request to it is cut off
+        musicServer(down: true)
+        let before = asked("so2")
+        let row = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", ".*\\bSong 3\\b.*")).firstMatch
         reveal(row)
         check(row.exists, "Downloads lists Song 3")
         tap(row.exists ? row : any("Song 3"))
@@ -530,10 +558,46 @@ final class SourPhoneTests: XCTestCase {
         let first = elapsed()
         sleep(6)
         let later = elapsed()
-        shot("plays-offline")
+        shot("plays-without-music-server")
         note("Song 3 with the music server gone: \(first.map { String($0) } ?? "no time") -> \(later.map { String($0) } ?? "no time") s")
-        check(first != nil && later != nil && later! > first!, "a saved song plays with the music server gone (from CacheStorage under capacitor://)")
+        check(first != nil && later != nil && later! > first!, "a saved song plays with the music server gone (CacheStorage works under capacitor://)")
+        check(asked("so2") == before, "it played from the saved copy (the music server wasn't asked for it)")
         if closeNowPlaying.exists { tap(closeNowPlaying) }
+        sleep(1)
+        musicServer(down: false)
+    }
+
+    // (only noted) run.sh stopped the music server before the app starts: what someone away from home without
+    // Tailscale sees, and whether Downloads and the saved songs can be reached from there
+    func testStartWithoutMusicServer() throws {
+        prefix = "e"
+        strict = false
+        app.launch()
+        sleep(30)
+        prompts()
+        shot("start-without-music-server")
+        let reach = any("reach your music server").exists
+        note("NOTE started with the music server stopped: \(reach ? "the can't-reach screen" : "no can't-reach screen"), tabs \(tabs.exists ? "shown" : "not shown")")
+        if let card = miniPlayer("Song", wait: 3) {
+            let play = app.buttons.matching(NSPredicate(format: "label ==[c] 'Play'")).allElementsBoundByIndex
+                .filter { $0.exists && abs($0.frame.midY - card.frame.midY) < 40 }
+                .first
+            if let play { tap(play) }
+            sleep(6)
+            shot("start-without-music-server-play")
+            let pause = app.buttons.matching(NSPredicate(format: "label ==[c] 'Pause'")).firstMatch
+            note("NOTE the mini player is there (\(card.label)); after Play it \(pause.exists ? "shows Pause" : "doesn't show Pause")")
+        } else {
+            note("NOTE no mini player")
+        }
+        if tabs.exists {
+            openDownloads()
+            sleep(10)
+            shot("start-without-music-server-downloads")
+            let landed = any("5 songs").exists ? "the saved songs show"
+                : any("reach your music server").exists ? "back on the can't-reach screen" : "something else (see the screenshot)"
+            note("NOTE Home > Downloads from there: \(landed)")
+        }
     }
 
     func testOffline() throws {
