@@ -97,6 +97,24 @@ const NoNetworkRoute = () => {
                             ? ' Away from home? Turn Tailscale on.'
                             : ' Away from home? Add your Tailscale address to the server.'}
                     </p>
+                    {/* (0.17) phones: the saved songs, high up where the floating bars never cover it */}
+                    {saved > 0 && phoneOffline() && (
+                        <div className={styles.downloads}>
+                            <p className={styles.text}>
+                                {saved === 1
+                                    ? 'The song you saved on this phone plays without it.'
+                                    : `The ${saved} songs you saved on this phone play without it.`}
+                            </p>
+                            <button
+                                className={styles.primary}
+                                onClick={() => navigate(AppRoute.PHONE_OFFLINE)}
+                                type="button"
+                            >
+                                <Icon icon="download" />
+                                Play your downloads
+                            </button>
+                        </div>
+                    )}
                     {addresses.length > 0 && (
                         <ul aria-label="Addresses tried" className={styles.addresses}>
                             {addresses.map((a) => (
@@ -125,23 +143,6 @@ const NoNetworkRoute = () => {
                         <p className={styles.status}>
                             Tried {tries} {tries === 1 ? 'time' : 'times'} so far
                         </p>
-                    )}
-                    {saved > 0 && phoneOffline() && (
-                        <div className={styles.downloads}>
-                            <p className={styles.text}>
-                                {saved === 1
-                                    ? 'The song you saved on this phone plays without it.'
-                                    : `The ${saved} songs you saved on this phone play without it.`}
-                            </p>
-                            <button
-                                className={styles.primary}
-                                onClick={() => navigate(AppRoute.PHONE_OFFLINE)}
-                                type="button"
-                            >
-                                <Icon icon="download" />
-                                Play your downloads
-                            </button>
-                        </div>
                     )}
                 </div>
             </div>

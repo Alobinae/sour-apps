@@ -273,6 +273,9 @@
     height: 100%;
     min-height: 60vh;
     padding: 32px 24px;
+
+    /* a card taller than the page (a phone) scrolls instead of being cut off */
+    overflow-y: auto;
 }
 
 .reachCard {
@@ -282,6 +285,9 @@
     align-items: center;
     width: min(460px, 100%);
     padding: 32px 28px;
+
+    /* centred, but from the top when it's taller than the page (so its top can be scrolled to) */
+    margin: auto;
     text-align: center;
     background: var(--as-surface);
     border: 1px solid var(--as-line);
@@ -320,8 +326,9 @@
     gap: 12px;
     align-items: center;
     width: 100%;
-    padding-top: 16px;
-    border-top: 1px solid var(--as-line);
+    padding: 16px;
+    background: var(--as-surface-2);
+    border-radius: var(--as-r-m);
 }
 
 @keyframes fade {
