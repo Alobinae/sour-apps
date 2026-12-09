@@ -302,6 +302,18 @@ html.sour-sail:not(.sour-phone, .sour-ios)
     stroke: var(--sail-on-accent);
 }
 
+/* holding it (play next / last): the circle that grows inside would be the accent too and vanish on the
+   button, so it takes the button's icon colour */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row
+    :is(
+        .fs-title-combined-column-module-play-button-overlay,
+        .fs-image-column-module-play-button-overlay
+    )
+    .fs-play-button-module-play-button::before {
+    background-color: color-mix(in srgb, var(--sail-on-accent) 45%, transparent);
+}
+
 /* ---------- the column header: small muted labels, no bar ---------- */
 html.sour-sail:not(.sour-phone, .sour-ios)
     .fs-item-table-list-module-item-table-pinned-rows-grid-container.fs-item-table-list-module-with-header::after,
