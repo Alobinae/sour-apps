@@ -1,14 +1,10 @@
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { getItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import { artistsQueries } from '/@/renderer/features/artists/api/artists-api';
-import { genresQueries } from '/@/renderer/features/genres/api/genres-api';
-import {
-    ArtistMultiSelectRow,
-    GenreMultiSelectRow,
-} from '/@/renderer/features/shared/components/multi-select-rows';
+import { ArtistMultiSelectRow } from '/@/renderer/features/shared/components/multi-select-rows';
 import { TagFilters } from '/@/renderer/features/shared/components/tag-filter';
 import { useSongListFilters } from '/@/renderer/features/songs/hooks/use-song-list-filters';
 import { useCurrentServer } from '/@/renderer/store';
@@ -22,54 +18,18 @@ import { Stack } from '/@/shared/components/stack/stack';
 import { Text } from '/@/shared/components/text/text';
 import { YesNoSelect } from '/@/shared/components/yes-no-select/yes-no-select';
 import { useDebouncedCallback } from '/@/shared/hooks/use-debounced-callback';
-import {
-    AlbumArtistListSort,
-    GenreListSort,
-    LibraryItem,
-    SortOrder,
-} from '/@/shared/types/domain-types';
+import { AlbumArtistListSort, LibraryItem, SortOrder } from '/@/shared/types/domain-types';
 
 interface JellyfinSongFiltersProps {
     disableArtistFilter?: boolean;
-    disableGenreFilter?: boolean;
 }
 
-export const JellyfinSongFilters = ({
-    disableArtistFilter,
-    disableGenreFilter,
-}: JellyfinSongFiltersProps) => {
+export const JellyfinSongFilters = ({ disableArtistFilter }: JellyfinSongFiltersProps) => {
     const server = useCurrentServer();
     const serverId = server.id;
     const { t } = useTranslation();
     const { query, setArtistIds, setCustom, setFavorite, setMaxYear, setMinYear } =
         useSongListFilters();
-
-    // Despite the fact that getTags returns genres, it only returns genre names.
-    // We prefer using IDs, hence the double query
-    const genreListQuery = useQuery(
-        genresQueries.list({
-            options: {
-                gcTime: 1000 * 60 * 2,
-                staleTime: 1000 * 60 * 1,
-            },
-            query: {
-                sortBy: GenreListSort.NAME,
-                sortOrder: SortOrder.ASC,
-                startIndex: 0,
-            },
-            serverId,
-        }),
-    );
-
-    const genreList = useMemo(() => {
-        if (!genreListQuery.data) return [];
-        return genreListQuery.data.items.map((genre) => ({
-            albumCount: genre.albumCount,
-            label: genre.name,
-            songCount: genre.songCount,
-            value: genre.id,
-        }));
-    }, [genreListQuery.data]);
 
     const albumArtistListQuery = useSuspenseQuery(
         artistsQueries.albumArtistList({
@@ -105,10 +65,6 @@ export const JellyfinSongFilters = ({
     }, [albumArtistListQuery.data?.items]);
 
     const selectedArtistIds = useMemo(() => query.artistIds || [], [query.artistIds]);
-
-    const selectedGenres = useMemo(() => {
-        return query._custom?.GenreIds?.split(',') || [];
-    }, [query._custom?.GenreIds]);
 
     const yesNoFilters = [
         {
@@ -161,33 +117,8 @@ export const JellyfinSongFilters = ({
     const debouncedHandleMinYearFilter = useDebouncedCallback(handleMinYearFilter, 300);
     const debouncedHandleMaxYearFilter = useDebouncedCallback(handleMaxYearFilter, 300);
 
-    const handleGenresFilter = useCallback(
-        (e: null | string[]) => {
-            setCustom((prev) => {
-                const current = prev ?? {};
-
-                if (!e || e.length === 0) {
-                    // Remove GenreIds and IncludeItemTypes if genres are cleared
-                    const rest = { ...current };
-                    delete rest.GenreIds;
-                    delete rest.IncludeItemTypes;
-                    // Return null if object is empty, otherwise return the rest
-                    return Object.keys(rest).length === 0 ? null : rest;
-                }
-
-                return {
-                    ...current,
-                    GenreIds: e.join(','),
-                    IncludeItemTypes: 'Audio',
-                };
-            });
-        },
-        [setCustom],
-    );
-
     const artistSelectMode = useAppStore((state) => state.artistSelectMode);
-    const genreSelectMode = useAppStore((state) => state.genreSelectMode);
-    const { setArtistSelectMode, setGenreSelectMode } = useAppStoreActions();
+    const { setArtistSelectMode } = useAppStoreActions();
 
     const handleArtistSelectModeChange = useCallback(
         (value: string) => {
@@ -237,43 +168,6 @@ export const JellyfinSongFilters = ({
         [setArtistIds],
     );
 
-    const handleGenreSelectModeChange = useCallback(
-        (value: string) => {
-            const newMode = value as 'multi' | 'single';
-            setGenreSelectMode(newMode);
-
-            if (newMode === 'single' && selectedGenres.length > 1) {
-                handleGenresFilter([selectedGenres[0]]);
-            }
-        },
-        [selectedGenres, handleGenresFilter, setGenreSelectMode],
-    );
-
-    const genreFilterLabel = useMemo(() => {
-        return (
-            <Group gap="xs" justify="space-between" w="100%">
-                <Text fw={500} size="sm">
-                    {t('entity.genre', { count: 2 })}
-                </Text>
-                <SegmentedControl
-                    data={[
-                        {
-                            label: t('common.filter_single'),
-                            value: 'single',
-                        },
-                        {
-                            label: t('common.filter_multiple'),
-                            value: 'multi',
-                        },
-                    ]}
-                    onChange={handleGenreSelectModeChange}
-                    size="xs"
-                    value={genreSelectMode}
-                />
-            </Group>
-        );
-    }, [genreSelectMode, handleGenreSelectModeChange, t]);
-
     return (
         <Stack px="md" py="md">
             {yesNoFilters.map((filter) => (
@@ -296,22 +190,6 @@ export const JellyfinSongFilters = ({
                         RowComponent={ArtistMultiSelectRow}
                         singleSelect={artistSelectMode === 'single'}
                         value={selectedArtistIds}
-                    />
-                </>
-            )}
-            {!disableGenreFilter && (
-                <>
-                    <Divider my="md" />
-                    <VirtualMultiSelect
-                        displayCountType="song"
-                        height={220}
-                        isLoading={genreListQuery.isFetching}
-                        label={genreFilterLabel}
-                        onChange={handleGenresFilter}
-                        options={genreList}
-                        RowComponent={GenreMultiSelectRow}
-                        singleSelect={genreSelectMode === 'single'}
-                        value={selectedGenres}
                     />
                 </>
             )}

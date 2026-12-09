@@ -6,7 +6,7 @@ import type {
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { ReactNode, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { generatePath, useParams } from 'react-router';
+import { useParams } from 'react-router';
 
 import styles from './album-detail-content.module.css';
 
@@ -36,7 +36,7 @@ import { useHotkeys } from '/@/renderer/hooks/use-hotkeys';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServer, usePlayerSong } from '/@/renderer/store';
 import { useExternalLinks, useSettingsStore } from '/@/renderer/store/settings.store';
-import { sentenceCase, titleCase } from '/@/renderer/utils';
+import { titleCase } from '/@/renderer/utils';
 import { replaceURLWithHTMLLinks } from '/@/renderer/utils/linkify';
 import { normalizeReleaseTypes } from '/@/renderer/utils/normalize-release-types';
 import { setJsonSearchParam } from '/@/renderer/utils/query-params';
@@ -267,39 +267,6 @@ const AlbumMetadataTags = ({ album }: AlbumMetadataTagsProps) => {
     );
 };
 
-interface AlbumMetadataGenresProps {
-    genres?: Array<{ id: string; name: string }>;
-}
-
-const AlbumMetadataGenres = ({ genres }: AlbumMetadataGenresProps) => {
-    const { t } = useTranslation();
-
-    if (!genres || genres.length === 0) return null;
-
-    return (
-        <Stack gap="xs">
-            <Text fw={600} isNoSelect size="sm" tt="uppercase">
-                {t('entity.genre', {
-                    count: genres.length,
-                })}
-            </Text>
-            <Pill.Group>
-                {genres.map((genre) => (
-                    <PillLink
-                        key={`genre-${genre.id}`}
-                        size="md"
-                        to={generatePath(AppRoute.LIBRARY_GENRES_DETAIL, {
-                            genreId: genre.id,
-                        })}
-                    >
-                        {genre.name}
-                    </PillLink>
-                ))}
-            </Pill.Group>
-        </Stack>
-    );
-};
-
 // interface AlbumMetadataArtistsProps {
 //     artists?: Array<{ id: string; name: string }>;
 // }
@@ -527,7 +494,6 @@ export const AlbumDetailContent = () => {
                         )}
                     </div>
                     <div className={styles.metadataColumn}>
-                        <AlbumMetadataGenres genres={detailQuery?.data?.genres} />
                         <AlbumMetadataTags album={detailQuery?.data} />
                         <AlbumMetadataExternalLinks
                             albumArtist={detailQuery?.data?.albumArtistName}
@@ -640,36 +606,6 @@ const DiscGroupRow = ({ discGroup, groupItems, internalState, t }: DiscGroupRowP
 function AlbumDetailCarousels({ data }: { data: Album }) {
     const { t } = useTranslation();
 
-    const genreCarousels = useMemo(() => {
-        const genreLimit = 2;
-        const selectedGenres = data?.genres?.slice(0, genreLimit);
-
-        if (!selectedGenres || selectedGenres.length === 0) return [];
-
-        return selectedGenres
-            .map((genre) => {
-                const uniqueId = `moreFromGenre-${genre.id}`;
-                return {
-                    enableRefresh: true,
-                    excludeIds: data?.id ? [data.id] : undefined,
-                    isHidden: !genre,
-                    query: {
-                        genreIds: [genre.id],
-                    },
-                    rowCount: 1,
-                    sortBy: AlbumListSort.RANDOM,
-                    sortOrder: SortOrder.ASC,
-                    title: sentenceCase(
-                        t('page.albumDetail.moreFromGeneric', {
-                            item: genre.name,
-                        }),
-                    ),
-                    uniqueId,
-                };
-            })
-            .filter((carousel) => !carousel.isHidden);
-    }, [data, t]);
-
     const carousels = useMemo(() => {
         const moreFromArtistUniqueId = 'moreFromArtist';
         return [
@@ -686,9 +622,8 @@ function AlbumDetailCarousels({ data }: { data: Album }) {
                 title: t('page.albumDetail.moreFromArtist'),
                 uniqueId: moreFromArtistUniqueId,
             },
-            ...genreCarousels,
         ];
-    }, [data.albumArtists, data.id, genreCarousels, t]);
+    }, [data.albumArtists, data.id, t]);
 
     const cq = useGridCarouselContainerQuery();
 

@@ -250,27 +250,6 @@
     border-radius: 999px;
 }
 
-.genres {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-}
-
-.genre {
-    position: relative;
-    height: 84px;
-    padding: 12px;
-    overflow: hidden;
-    font: inherit;
-    font-size: 16px;
-    font-weight: 800;
-    color: #fff;
-    text-align: left;
-    cursor: pointer;
-    border: 0;
-    border-radius: 12px;
-}
-
 .card {
     padding: 14px;
     background: color-mix(in srgb, var(--theme-colors-foreground) 5%, transparent);

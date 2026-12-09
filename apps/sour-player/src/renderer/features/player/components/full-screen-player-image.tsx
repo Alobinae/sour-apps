@@ -161,11 +161,8 @@ export const FullScreenPlayerImage = () => {
                 {t('common.disc')} {currentSong?.discNumber}
             </Badge>
         ),
-        genres:
-            currentSong?.genres &&
-            currentSong?.genres
-                .slice(0, 2)
-                .map((genre) => <Badge key={genre.id}>{genre.name}</Badge>),
+        // 0.17: no genre badges any more (the setting is gone too)
+        genres: null,
         release_date: currentSong?.releaseDate && (
             <Badge>{formatPartialIsoDateUTC(currentSong?.releaseDate)}</Badge>
         ),

@@ -4,6 +4,8 @@ import { useSearchParams } from 'react-router';
 import { ListContext } from '/@/renderer/context/list-context';
 import { FavoritesContent } from '/@/renderer/features/favorites/components/favorites-content';
 import { FavoritesHeader } from '/@/renderer/features/favorites/components/favorites-header';
+import { SailFavorites } from '/@/renderer/features/favorites/sail/sail-favorites';
+import { useIsSail } from '/@/renderer/features/home/sail/use-sail';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
 import { FavoritesThemed } from '/@/renderer/features/sour/components/playlist-theme';
@@ -69,11 +71,9 @@ const FavoritesRoute = () => {
 };
 
 const FavoritesRouteWithBoundary = () => {
-    return (
-        <PageErrorBoundary>
-            <FavoritesRoute />
-        </PageErrorBoundary>
-    );
+    // 0.17: the Sail look has its own Favorites page
+    const sail = useIsSail();
+    return <PageErrorBoundary>{sail ? <SailFavorites /> : <FavoritesRoute />}</PageErrorBoundary>;
 };
 
 export default FavoritesRouteWithBoundary;

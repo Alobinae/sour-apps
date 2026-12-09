@@ -63,7 +63,7 @@ const getRowIdFromTableColumn = (tableColumn: TableColumn): null | string => {
         [TableColumn.DATE_ADDED]: 'createdAt',
         [TableColumn.DISC_NUMBER]: null,
         [TableColumn.DURATION]: 'duration',
-        [TableColumn.GENRE]: 'genres',
+        [TableColumn.GENRE]: null,
         [TableColumn.GENRE_BADGE]: null,
         [TableColumn.ID]: null,
         [TableColumn.IMAGE]: null,

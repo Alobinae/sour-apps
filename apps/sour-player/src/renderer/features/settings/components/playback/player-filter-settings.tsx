@@ -57,11 +57,6 @@ const getFilterFields = (t: (key: string, options?: any) => string): FilterField
         value: 'duration',
     },
     {
-        label: t('table.config.label.genre'),
-        type: 'string',
-        value: 'genre',
-    },
-    {
         label: t('table.config.label.year'),
         type: 'number',
         value: 'year',

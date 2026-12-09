@@ -71,7 +71,6 @@ export const SECTIONS: Array<[string, string]> = [
     ['favoriteAlbums', 'Favourite albums'],
     ['favoriteArtists', 'Favourite artists'],
     ['favoriteSongs', 'Favourite songs'],
-    ['genres', 'Favourite genres'],
     ['pinnedPlaylist', 'Pinned playlist'],
     ['recent', 'Recently played'],
     ['stats', 'Stats'],
@@ -271,17 +270,6 @@ export const ProfileView = ({
                 {favorites
                     .filter((f) => favoriteKind(f) === 'song')
                     .map((s) => songRow(s, removeButton(s)))}
-            </Section>
-        ),
-        genres: !!c.genres?.length && (
-            <Section title="Favourite genres">
-                <Group gap={6}>
-                    {c.genres.map((g) => (
-                        <span className={styles.chip} key={g} style={{ borderColor: accent }}>
-                            {g}
-                        </span>
-                    ))}
-                </Group>
             </Section>
         ),
         heatmap: <HeatmapSection profile={profile} />,

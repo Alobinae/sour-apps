@@ -178,11 +178,6 @@ export const CLIENT_SIDE_SONG_FILTERS = [
     },
     {
         defaultOrder: SortOrder.ASC,
-        name: i18n.t('filter.genre'),
-        value: SongListSort.GENRE,
-    },
-    {
-        defaultOrder: SortOrder.ASC,
         name: i18n.t('filter.name'),
         value: SongListSort.NAME,
     },
@@ -562,11 +557,6 @@ const SONG_LIST_FILTERS: Partial<
             defaultOrder: SortOrder.DESC,
             name: i18n.t('filter.isFavorited'),
             value: SongListSort.FAVORITED,
-        },
-        {
-            defaultOrder: SortOrder.ASC,
-            name: i18n.t('filter.genre'),
-            value: SongListSort.GENRE,
         },
         {
             defaultOrder: SortOrder.ASC,

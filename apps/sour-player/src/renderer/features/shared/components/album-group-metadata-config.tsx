@@ -19,7 +19,6 @@ const ALBUM_GROUP_ITEM_LABELS: Array<[AlbumGroupItem, string]> = [
     [AlbumGroupItem.SONG_COUNT, 'table.column.songCount'],
     [AlbumGroupItem.DURATION, 'common.duration'],
     [AlbumGroupItem.RELEASE_TYPE, 'common.releaseType'],
-    [AlbumGroupItem.GENRES, 'table.column.genre'],
     [AlbumGroupItem.SIZE, 'table.column.size'],
 ];
 

@@ -19,8 +19,6 @@ import { DefaultColumn } from './default-column';
 import { DiscNumberColumn } from './disc-number-column';
 import { DurationColumn } from './duration-column';
 import { FavoriteColumn } from './favorite-column';
-import { GenreBadgeColumn } from './genre-badge-column';
-import { GenreColumn } from './genre-column';
 import { ImageColumn } from './image-column';
 import { LastPlayedColumn } from './last-played-column';
 import { PathColumn } from './path-column';
@@ -58,8 +56,6 @@ const COLUMN_MAP: Partial<Record<TableColumn, CellComponent>> = {
     [TableColumn.DATE_ADDED]: DateAddedColumn,
     [TableColumn.DISC_NUMBER]: DiscNumberColumn,
     [TableColumn.DURATION]: DurationColumn,
-    [TableColumn.GENRE]: GenreColumn,
-    [TableColumn.GENRE_BADGE]: GenreBadgeColumn,
     [TableColumn.IMAGE]: ImageColumn,
     [TableColumn.LAST_PLAYED]: LastPlayedColumn,
     [TableColumn.PATH]: PathColumn,
@@ -114,8 +110,6 @@ export {
     DiscNumberColumn,
     DurationColumn,
     FavoriteColumn,
-    GenreBadgeColumn,
-    GenreColumn,
     ImageColumn,
     ItemDetailRowPlayControlCell,
     LastPlayedColumn,

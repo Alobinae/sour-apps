@@ -19,7 +19,6 @@ const ROUTE_ICONS: Record<string, keyof typeof AppIcon> = {
     [AppRoute.LIBRARY_ALBUMS]: 'album',
     [AppRoute.LIBRARY_ARTISTS]: 'artist',
     [AppRoute.LIBRARY_FOLDERS]: 'folder',
-    [AppRoute.LIBRARY_GENRES]: 'genre',
     [AppRoute.LIBRARY_SONGS]: 'itemSong',
     [AppRoute.NOW_PLAYING]: 'mediaPlay',
     [AppRoute.PLAYLISTS]: 'playlist',

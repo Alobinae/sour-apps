@@ -20,7 +20,6 @@ import {
     ActivityTicker,
     DecadeDial,
     FriendCards,
-    GenreBlobs,
     HotSeatHome,
     MoodTiles,
     PlayedTimeline,
@@ -58,7 +57,6 @@ export const SOUR_HOME_ITEMS = new Set<string>([
     HomeItem.DECADE_DIAL,
     HomeItem.FRIEND_CARDS,
     HomeItem.FRIENDS_PLAYING,
-    HomeItem.GENRE_BLOBS,
     HomeItem.GROUP_TOP,
     HomeItem.HOT_SEAT,
     HomeItem.JUMP_BACK_IN,
@@ -468,7 +466,6 @@ const SmartPlaylists = () => {
 // sections that work without Hermes Music (they only use the music server or this computer)
 const LOCAL_ONLY = new Set<string>([
     HomeItem.DECADE_DIAL,
-    HomeItem.GENRE_BLOBS,
     HomeItem.JUMP_BACK_IN,
     HomeItem.MOODS,
     HomeItem.PLAYED_TODAY,
@@ -499,8 +496,6 @@ const SourHomeSectionInner = ({ id }: { id: string }) => {
             return <FriendCards />;
         case HomeItem.FRIENDS_PLAYING:
             return <FriendsPlaying />;
-        case HomeItem.GENRE_BLOBS:
-            return <GenreBlobs />;
         case HomeItem.GROUP_TOP:
             return <GroupTop />;
         case HomeItem.HOT_SEAT:

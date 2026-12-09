@@ -44,7 +44,6 @@ import { searchLibraryItems } from '/@/renderer/features/shared/utils';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
 import { FollowArtistButton } from '/@/renderer/features/sour/components/song-actions';
 import { useContainerQuery } from '/@/renderer/hooks';
-import { useGenreRoute } from '/@/renderer/hooks/use-genre-route';
 import { useHotkeys } from '/@/renderer/hooks/use-hotkeys';
 import { AppRoute } from '/@/renderer/router/routes';
 import {
@@ -155,51 +154,6 @@ const AlbumArtistActionButtons = ({
                 <FollowArtistButton name={artistName} />
             </Group>
         </>
-    );
-};
-
-interface AlbumArtistMetadataGenresProps {
-    genres?: Array<{ id: string; name: string }>;
-    order?: number;
-}
-
-const AlbumArtistMetadataGenres = ({ genres, order }: AlbumArtistMetadataGenresProps) => {
-    const { t } = useTranslation();
-    const genrePath = useGenreRoute();
-
-    if (!genres || genres.length === 0) return null;
-
-    return (
-        <Grid.Col order={order} span={12}>
-            <Stack gap="xs">
-                <Text fw={600} isNoSelect size="sm" tt="uppercase">
-                    {t('entity.genre', {
-                        count: genres.length,
-                    })}
-                </Text>
-                <Group gap="sm">
-                    {genres.map((genre) => (
-                        <Button
-                            component={Link}
-                            key={`genre-${genre.id}`}
-                            radius="md"
-                            size="compact-md"
-                            to={generatePath(genrePath, {
-                                albumArtistId: null,
-                                albumId: null,
-                                artistId: null,
-                                genreId: genre.id,
-                                itemType: null,
-                                playlistId: null,
-                            })}
-                            variant="outline"
-                        >
-                            {genre.name}
-                        </Button>
-                    ))}
-                </Group>
-            </Stack>
-        </Grid.Col>
     );
 };
 
@@ -1305,9 +1259,7 @@ export const AlbumArtistDetailContent = ({
         }
     }, [addToQueueByData, artistRadioCount, queryClient, routeId, server.id]);
 
-    // Calculate order for genres and external links (show before other sections)
-    // Use a very low order number to ensure they appear first
-    const genresOrder = 0;
+    // external links show before other sections (a very low order number puts them first)
     const externalLinksOrder = 0.5;
 
     return (
@@ -1320,10 +1272,6 @@ export const AlbumArtistDetailContent = ({
                     onArtistRadio={handleArtistRadio}
                 />
                 <Grid gap="2xl">
-                    <AlbumArtistMetadataGenres
-                        genres={detailQuery.data?.genres}
-                        order={genresOrder}
-                    />
                     {externalLinks &&
                         (lastFM || listenBrainz || musicBrainz || qobuz || spotify) && (
                             <AlbumArtistMetadataExternalLinks

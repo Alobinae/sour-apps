@@ -1177,10 +1177,6 @@ export const playerItems: SortableItem<PlayerItem>[] = [
     },
     {
         disabled: true,
-        id: PlayerItem.GENRES,
-    },
-    {
-        disabled: true,
         id: PlayerItem.RELEASE_DATE,
     },
     {
@@ -1250,12 +1246,6 @@ export const sidebarItems: SidebarItemType[] = [
         route: AppRoute.LIBRARY_ARTISTS,
     },
     {
-        disabled: false,
-        id: 'Genres',
-        label: i18n.t('page.sidebar.genres'),
-        route: AppRoute.LIBRARY_GENRES,
-    },
-    {
         disabled: true,
         id: 'Folders',
         label: i18n.t('page.sidebar.folders'),
@@ -1303,10 +1293,8 @@ const defaultHomeItemOrder: HomeItem[] = [
     HomeItem.YOUR_REQUESTS,
     HomeItem.SONG_OF_THE_DAY,
     HomeItem.JUMP_BACK_IN,
-    HomeItem.GENRES,
     HomeItem.RANDOM,
     HomeItem.RECENTLY_ADDED,
-    HomeItem.RECENTLY_RELEASED,
     HomeItem.RECENTLY_PLAYED,
     HomeItem.MOST_PLAYED,
     HomeItem.BLEND,
@@ -1318,7 +1306,6 @@ const defaultHomeItemOrder: HomeItem[] = [
     HomeItem.HOT_SEAT,
     HomeItem.ROULETTE,
     HomeItem.PLAYED_TODAY,
-    HomeItem.GENRE_BLOBS,
     HomeItem.DECADE_DIAL,
     HomeItem.PLAYLISTS,
 ];
@@ -1345,7 +1332,6 @@ const albumGroupItems: SortableItem<AlbumGroupItem>[] = [
     { disabled: true, id: AlbumGroupItem.SONG_COUNT },
     { disabled: true, id: AlbumGroupItem.DURATION },
     { disabled: true, id: AlbumGroupItem.RELEASE_TYPE },
-    { disabled: true, id: AlbumGroupItem.GENRES },
     { disabled: true, id: AlbumGroupItem.SIZE },
 ];
 
@@ -1675,7 +1661,6 @@ const initialState: SettingsState = {
                         TableColumn.BIT_RATE,
                         TableColumn.BPM,
                         TableColumn.DATE_ADDED,
-                        TableColumn.GENRE,
                         TableColumn.PLAY_COUNT,
                         TableColumn.SONG_COUNT,
                         TableColumn.RELEASE_DATE,
@@ -1756,7 +1741,6 @@ const initialState: SettingsState = {
                         TableColumn.BIT_RATE,
                         TableColumn.BPM,
                         TableColumn.DATE_ADDED,
-                        TableColumn.GENRE,
                         TableColumn.PLAY_COUNT,
                         TableColumn.SONG_COUNT,
                         TableColumn.RELEASE_DATE,
@@ -1974,7 +1958,6 @@ const initialState: SettingsState = {
                         TableColumn.CODEC,
                         TableColumn.DATE,
                         TableColumn.DATE_ADDED,
-                        TableColumn.GENRE,
                         TableColumn.LAST_PLAYED,
                         TableColumn.RELEASE_DATE,
                         TableColumn.RELEASE_YEAR,
@@ -2052,7 +2035,6 @@ const initialState: SettingsState = {
                         TableColumn.CODEC,
                         TableColumn.DATE,
                         TableColumn.DATE_ADDED,
-                        TableColumn.GENRE,
                         TableColumn.LAST_PLAYED,
                         TableColumn.RELEASE_DATE,
                         TableColumn.RELEASE_YEAR,
@@ -3086,10 +3068,56 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                     }
                 }
 
+                if (version < 40) {
+                    // Sour Player 0.17: no more Genres pages, columns or genre filters (songs keep
+                    // their genre tags; Auto DJ and the radio still use them)
+                    const general = state.general;
+                    general.sidebarItems = general.sidebarItems.filter(
+                        (item) => item.id !== 'Genres',
+                    );
+                    const goneHome: string[] = [
+                        HomeItem.GENRES,
+                        HomeItem.GENRE_BLOBS,
+                        HomeItem.RECENTLY_RELEASED,
+                    ];
+                    general.homeItems = general.homeItems.filter(
+                        (item) => !goneHome.includes(item.id),
+                    );
+                    if (general.playerItems) {
+                        general.playerItems = general.playerItems.filter(
+                            (item) => item.id !== PlayerItem.GENRES,
+                        );
+                    }
+                    if (general.albumGroupItems) {
+                        general.albumGroupItems = general.albumGroupItems.filter(
+                            (item) => item.id !== AlbumGroupItem.GENRES,
+                        );
+                    }
+                    const isGenre = (column: { id: TableColumn }) =>
+                        column.id === TableColumn.GENRE || column.id === TableColumn.GENRE_BADGE;
+                    for (const list of Object.values(state.lists ?? {})) {
+                        if (list?.table?.columns) {
+                            list.table.columns = list.table.columns.filter((c) => !isGenre(c));
+                        }
+                        if (list?.detail?.columns) {
+                            list.detail.columns = list.detail.columns.filter((c) => !isGenre(c));
+                        }
+                        if (list?.grid?.rows) {
+                            list.grid.rows = list.grid.rows.filter((row) => !isGenre(row));
+                        }
+                    }
+                    // a genre filter would keep hiding songs with no switch left to turn it off
+                    if (state.playback?.filters) {
+                        state.playback.filters = state.playback.filters.filter(
+                            (filter) => filter.field !== 'genre',
+                        );
+                    }
+                }
+
                 return persistedState;
             },
             name: 'store_settings',
-            version: 39,
+            version: 40,
         },
     ),
 );

@@ -4,6 +4,7 @@ import {
     BlindWatcher,
     CountdownOverlay,
 } from '/@/renderer/features/group-play/components/group-room';
+import { LastPlaylistWatcher } from '/@/renderer/features/home/sail/last-playlist-watcher';
 import { AlongWatcher } from '/@/renderer/features/sour/components/along-extras';
 import { ExtraShortcuts, Splash } from '/@/renderer/features/sour/components/app-extras';
 import { CustomizeApply } from '/@/renderer/features/sour/components/customize';
@@ -219,6 +220,9 @@ export const SourRoot = () => (
             <UpdateRings />
             <SongMenuAnywhere />
             <PodcastProgress />
+        </SourSafe>
+        <SourSafe name="last playlist">
+            <LastPlaylistWatcher />
         </SourSafe>
         <SourSafe name="setup guide">
             <SetupGuide />

@@ -9,12 +9,10 @@ import {
 } from '/@/renderer/store';
 
 const HOME_ITEMS: Array<[string, string]> = [
-    [HomeItem.GENRES, 'page.home.genres'],
     [HomeItem.RANDOM, 'page.home.explore'],
     [HomeItem.PLAYLISTS, 'page.home.playlists'],
     [HomeItem.RECENTLY_PLAYED, 'page.home.recentlyPlayed'],
     [HomeItem.RECENTLY_ADDED, 'page.home.newlyAdded'],
-    [HomeItem.RECENTLY_RELEASED, 'page.home.recentlyReleased'],
     [HomeItem.MOST_PLAYED, 'page.home.mostPlayed'],
     [HomeItem.SOUR_RADIO, 'Sour Radio (live)'],
     [HomeItem.FRIENDS_PLAYING, 'Friends are playing'],
@@ -34,7 +32,6 @@ const HOME_ITEMS: Array<[string, string]> = [
     [HomeItem.HOT_SEAT, 'Hot seat'],
     [HomeItem.ROULETTE, 'Song roulette'],
     [HomeItem.PLAYED_TODAY, 'Today so far'],
-    [HomeItem.GENRE_BLOBS, 'Library by genre'],
     [HomeItem.DECADE_DIAL, 'Decade dial'],
 ];
 

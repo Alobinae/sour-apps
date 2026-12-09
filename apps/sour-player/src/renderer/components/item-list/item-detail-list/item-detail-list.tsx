@@ -14,16 +14,7 @@ import clsx from 'clsx';
 import throttle from 'lodash/throttle';
 import { AnimatePresence } from 'motion/react';
 import { useOverlayScrollbars } from 'overlayscrollbars-react';
-import {
-    Fragment,
-    memo,
-    type ReactElement,
-    useCallback,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
-} from 'react';
+import { memo, type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { generatePath, Link } from 'react-router';
 import { List, RowComponentProps, useDynamicRowHeight, useListRef } from 'react-window-v2';
@@ -514,25 +505,6 @@ const MetadataSection = memo(
             const tracksAndDuration = tracksAndDurationParts.join(SEPARATOR_STRING);
             if (tracksAndDuration) {
                 parts.push({ content: tracksAndDuration, key: 'tracks' });
-            }
-            const genres = item.genres?.filter((g) => g.name) ?? [];
-            if (genres.length > 0) {
-                parts.push({
-                    content: genres.map((genre, i) => (
-                        <Fragment key={genre.id}>
-                            {i > 0 && ', '}
-                            <Link
-                                className={styles.metadataLink}
-                                to={generatePath(AppRoute.LIBRARY_GENRES_DETAIL, {
-                                    genreId: genre.id,
-                                })}
-                            >
-                                {genre.name}
-                            </Link>
-                        </Fragment>
-                    )),
-                    key: 'genres',
-                });
             }
             return parts.length > 0 ? parts : null;
         }, [item, t]);

@@ -7,8 +7,9 @@ import { AlbumInfiniteCarousel } from '/@/renderer/features/albums/components/al
 import { YourMostPlayed } from '/@/renderer/features/hermes-plays/components/your-most-played';
 import { AlbumInfiniteFeatureCarousel } from '/@/renderer/features/home/components/album-infinite-feature-carousel';
 import { AlbumInfiniteSingleFeatureCarousel } from '/@/renderer/features/home/components/album-infinite-single-feature-carousel';
-import { FeaturedGenres } from '/@/renderer/features/home/components/featured-genres';
 import { PlaylistInfiniteCarousel } from '/@/renderer/features/home/components/playlist-infinite-carousel';
+import { SailHome } from '/@/renderer/features/home/sail/sail-home';
+import { useIsSail } from '/@/renderer/features/home/sail/use-sail';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { LibraryContainer } from '/@/renderer/features/shared/components/library-container';
 import { LibraryHeaderBar } from '/@/renderer/features/shared/components/library-header-bar';
@@ -87,24 +88,12 @@ const HomeRoute = () => {
             sortOrder: SortOrder.DESC,
             title: t('page.home.recentlyPlayed'),
         },
-        [HomeItem.RECENTLY_RELEASED]: {
-            enableRefresh: true,
-            itemType: LibraryItem.ALBUM,
-            sortBy: AlbumListSort.RELEASE_DATE,
-            sortOrder: SortOrder.DESC,
-            title: t('page.home.recentlyReleased'),
-        },
     };
 
     const sortedItems = homeItems.filter((item) => !item.disabled);
 
     const sortedCarousel = sortedItems
-        .filter(
-            (item) =>
-                item.id !== HomeItem.GENRES &&
-                item.id !== HomeItem.PLAYLISTS &&
-                !SOUR_HOME_ITEMS.has(item.id),
-        )
+        .filter((item) => item.id !== HomeItem.PLAYLISTS && !SOUR_HOME_ITEMS.has(item.id))
         .map((item) => ({
             ...(carousels[
                 item.id as keyof typeof carousels
@@ -157,10 +146,6 @@ const HomeRoute = () => {
                             // Hermes Music edition: your own most played songs (counted locally)
                             if (item.id === HomeItem.MOST_PLAYED) {
                                 return <YourMostPlayed key="your-most-played" />;
-                            }
-
-                            if (item.id === HomeItem.GENRES) {
-                                return <FeaturedGenres key="featured-genres" />;
                             }
 
                             if (item.id === HomeItem.PLAYLISTS) {
@@ -219,10 +204,12 @@ const HomeRoute = () => {
 };
 
 const HomeRouteWithBoundary = () => {
+    // 0.17: the Sail look has its own Home
+    const sail = useIsSail();
     return (
         <PageErrorBoundary>
             <Suspense fallback={<Spinner container />}>
-                <HomeRoute />
+                {sail ? <SailHome /> : <HomeRoute />}
             </Suspense>
         </PageErrorBoundary>
     );

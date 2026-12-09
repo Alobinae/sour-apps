@@ -41,12 +41,6 @@ export const quickMixes = {
         const from = Math.floor(year / 10) * 10;
         return playMix(`The ${String(from).slice(2)}s`, { maxYear: from + 9, minYear: from });
     },
-    // the current song's genre
-    genre: () => {
-        const genre = current()?.genres?.[0]?.name;
-        if (!genre) return toast.info({ message: 'Play something with a genre first' });
-        return playMix(`More ${genre}`, { genre });
-    },
     // songs you've never played
     neverHeard: () => playMix('Never heard', { played: Played.Never }),
     // songs you've played before

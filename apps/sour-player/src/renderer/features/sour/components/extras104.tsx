@@ -335,7 +335,6 @@ export const StageCredits = () => {
                     {song.album}
                     {song.releaseYear ? ` (${song.releaseYear})` : ''}
                 </span>
-                {!!song.genres?.length && <span>{song.genres.map((g) => g.name).join(', ')}</span>}
             </div>
         </div>
     );

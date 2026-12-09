@@ -269,31 +269,6 @@
     max-width: 280px;
 }
 
-.blobs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-}
-
-.blob {
-    padding: 6px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font: inherit;
-    font-size: 0.8rem;
-    font-weight: 800;
-    color: #fff;
-    cursor: pointer;
-    border: 0;
-    border-radius: 50%;
-    transition: transform 0.15s;
-}
-
-.blob:hover {
-    transform: scale(1.08);
-}
-
 .dial {
     display: flex;
     gap: 18px;
