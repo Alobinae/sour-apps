@@ -2,6 +2,7 @@
   "extends": "@electron-toolkit/tsconfig/tsconfig.node.json",
   "include": [
     "electron.vite.config.*",
+    "tauri.vite.config.ts",
     "vite.kuromoji-plugin.ts",
     "vite.react-plugin.ts",
     "src/main/**/*",

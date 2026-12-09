@@ -1,0 +1,47 @@
+{
+    "$schema": "../gen/schemas/desktop-schema.json",
+    "identifier": "default",
+    "description": "What the Sour Player page may ask of the desktop shell",
+    "windows": ["main"],
+    "permissions": [
+        "core:default",
+        "core:window:allow-start-dragging",
+        "core:window:allow-internal-toggle-maximize",
+        "core:window:allow-toggle-maximize",
+        "core:window:allow-minimize",
+        "core:window:allow-maximize",
+        "core:window:allow-unmaximize",
+        "core:window:allow-close",
+        "core:window:allow-hide",
+        "core:window:allow-show",
+        "core:window:allow-set-focus",
+        "core:window:allow-set-fullscreen",
+        "core:window:allow-set-always-on-top",
+        "core:window:allow-set-size",
+        "core:window:allow-set-position",
+        "core:window:allow-set-title",
+        "core:webview:allow-set-webview-zoom",
+        "opener:default",
+        "dialog:default",
+        {
+            "identifier": "http:default",
+            "allow": [
+                { "url": "http://*" },
+                { "url": "https://*" },
+                { "url": "http://*:*" },
+                { "url": "https://*:*" }
+            ]
+        },
+        "process:default",
+        "os:default",
+        "updater:default",
+        "global-shortcut:allow-register",
+        "global-shortcut:allow-register-all",
+        "global-shortcut:allow-unregister",
+        "global-shortcut:allow-unregister-all",
+        "global-shortcut:allow-is-registered",
+        "autostart:default",
+        "deep-link:default",
+        "log:default"
+    ]
+}
