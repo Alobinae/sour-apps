@@ -59,7 +59,7 @@ const containerProps = {
     },
 };
 
-const createPlayHandler =
+export const createPlayHandler =
     (
         controls: ItemControls | undefined,
         item: Album | AlbumArtist | Artist | Genre | Playlist | Song | undefined,
@@ -107,7 +107,7 @@ const createPlayHandler =
         });
     };
 
-const createFavoriteHandler =
+export const createFavoriteHandler =
     (
         controls: ItemControls | undefined,
         item: Album | AlbumArtist | Artist | Genre | Playlist | Song | undefined,
@@ -132,7 +132,7 @@ const createFavoriteHandler =
         });
     };
 
-const createRatingChangeHandler =
+export const createRatingChangeHandler =
     (
         controls: ItemControls | undefined,
         item: Album | AlbumArtist | Artist | Genre | Playlist | Song | undefined,
@@ -159,12 +159,12 @@ const createRatingChangeHandler =
         });
     };
 
-const moreDoubleClickHandler = (e: MouseEvent<HTMLButtonElement>) => {
+export const moreDoubleClickHandler = (e: MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     e.preventDefault();
 };
 
-const createMoreHandler =
+export const createMoreHandler =
     (
         controls: ItemControls | undefined,
         item: Album | AlbumArtist | Artist | Genre | Playlist | Song | undefined,
@@ -182,7 +182,7 @@ const createMoreHandler =
         });
     };
 
-const createExpandHandler =
+export const createExpandHandler =
     (
         controls: ItemControls | undefined,
         item: Album | AlbumArtist | Artist | Genre | Playlist | Song | undefined,
