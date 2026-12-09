@@ -44,3 +44,123 @@
 .to-page:hover {
     background: color-mix(in srgb, var(--theme-colors-foreground) 16%, transparent);
 }
+
+/* ---------- (0.17) Sail: the music video tools and "Add a music video" with pill buttons and inputs ---------- */
+.sail-pill,
+.sail-primary {
+    display: inline-flex;
+    flex: none;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--sail-fg);
+    white-space: nowrap;
+    cursor: pointer;
+    background: var(--sail-surface-2);
+    border: 0;
+    border-radius: var(--sail-r-pill);
+    transition:
+        background-color 160ms var(--sail-ease),
+        filter 160ms var(--sail-ease);
+}
+
+.sail-pill:hover {
+    background: color-mix(in srgb, var(--sail-fg) 16%, transparent);
+}
+
+.sail-primary {
+    height: 40px;
+    padding: 0 20px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--sail-on-accent);
+    background: var(--sail-accent);
+}
+
+.sail-primary:hover {
+    filter: brightness(1.08);
+}
+
+.sail-pill:focus-visible,
+.sail-primary:focus-visible {
+    outline: 2px solid var(--sail-accent);
+    outline-offset: 2px;
+}
+
+.sail-pill:disabled,
+.sail-primary:disabled {
+    cursor: default;
+    opacity: 0.45;
+    filter: none;
+}
+
+.sail-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    color: var(--sail-fg);
+}
+
+.sail-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.sail-label {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.sail-hint {
+    margin-top: -2px;
+    font-size: 12px;
+    color: var(--sail-muted);
+}
+
+.sail-input {
+    width: 100%;
+    height: 40px;
+    padding: 0 16px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--sail-fg);
+    outline: none;
+    background: var(--sail-surface);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-pill);
+    transition:
+        border-color 160ms var(--sail-ease),
+        box-shadow 160ms var(--sail-ease);
+}
+
+.sail-input::placeholder {
+    color: var(--sail-muted);
+}
+
+.sail-input:focus {
+    border-color: var(--sail-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sail-accent) 22%, transparent);
+}
+
+.sail-foot {
+    display: flex;
+    justify-content: flex-end;
+}
+
+/* phones: targets a finger can hit */
+:global(html.sour-phone) .sail-pill {
+    height: 40px;
+    padding: 0 16px;
+    font-size: 14px;
+}
+
+:global(html.sour-phone) .sail-input,
+:global(html.sour-phone) .sail-primary {
+    height: 44px;
+}

@@ -1,6 +1,6 @@
 import { closeModal, openModal } from '@mantine/modals';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import styles from './request-button.module.css';
@@ -14,6 +14,7 @@ import {
 } from '/@/renderer/features/hermes-request/components/smart-request-box';
 import { postJson } from '/@/renderer/features/hermes-request/components/use-requests';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
+import { useIsSail } from '/@/renderer/features/home/sail/use-sail';
 import { AppRoute } from '/@/renderer/router/routes';
 import { usePlayerSong } from '/@/renderer/store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
@@ -36,6 +37,7 @@ export const MusicVideoTools = () => {
     const song = usePlayerSong();
     const queryClient = useQueryClient();
     const [busy, setBusy] = useState(false);
+    const sail = useIsSail();
 
     if (!song) return null;
 
@@ -71,6 +73,35 @@ export const MusicVideoTools = () => {
             return 'Trying the next video';
         });
 
+    const addLink = () => openVideoLink(url, `${song.artistName} - ${song.name}`);
+
+    // (0.17) Sail: pill buttons
+    if (sail)
+        return (
+            <div className={styles.tools}>
+                <div className={styles.text}>
+                    <Text fw={700} size="sm">
+                        Music video
+                    </Text>
+                    <Text isMuted size="xs" truncate>
+                        {`${song.name} - ${song.artistName}`}
+                    </Text>
+                </div>
+                <button className={styles.sailPill} disabled={busy} onClick={find} type="button">
+                    <Icon icon="search" size={14} />
+                    Find video
+                </button>
+                <button className={styles.sailPill} disabled={busy} onClick={wrong} type="button">
+                    <Icon icon="refresh" size={14} />
+                    Wrong video
+                </button>
+                <button className={styles.sailPill} disabled={busy} onClick={addLink} type="button">
+                    <Icon icon="plus" size={14} />
+                    Add link
+                </button>
+            </div>
+        );
+
     return (
         <div className={styles.tools}>
             <div className={styles.text}>
@@ -87,13 +118,7 @@ export const MusicVideoTools = () => {
             <Button disabled={busy} onClick={wrong} radius="xl" size="xs" variant="subtle">
                 Wrong video
             </Button>
-            <Button
-                disabled={busy}
-                onClick={() => openVideoLink(url, `${song.artistName} - ${song.name}`)}
-                radius="xl"
-                size="xs"
-                variant="subtle"
-            >
+            <Button disabled={busy} onClick={addLink} radius="xl" size="xs" variant="subtle">
                 Add link
             </Button>
         </div>
@@ -115,6 +140,8 @@ const VideoLinkForm = ({
     const [link, setLink] = useState('');
     const [busy, setBusy] = useState(false);
     const queryClient = useQueryClient();
+    const sail = useIsSail();
+    const id = useId();
     const save = async () => {
         if (!song.trim() || !link.trim()) return;
         setBusy(true);
@@ -136,6 +163,51 @@ const VideoLinkForm = ({
             setBusy(false);
         }
     };
+    // (0.17) Sail: pill inputs and an accent pill button
+    if (sail)
+        return (
+            <div className={styles.sailForm}>
+                <div className={styles.sailField}>
+                    <label className={styles.sailLabel} htmlFor={`${id}-song`}>
+                        Song (artist - title)
+                    </label>
+                    <span className={styles.sailHint} id={`${id}-hint`}>
+                        As it is in your library, e.g. Sanco the Fox - The Lion&apos;s Mouth
+                    </span>
+                    <input
+                        aria-describedby={`${id}-hint`}
+                        className={styles.sailInput}
+                        id={`${id}-song`}
+                        onChange={(e) => setSong(e.currentTarget.value)}
+                        value={song}
+                    />
+                </div>
+                <div className={styles.sailField}>
+                    <label className={styles.sailLabel} htmlFor={`${id}-link`}>
+                        YouTube link
+                    </label>
+                    <input
+                        className={styles.sailInput}
+                        id={`${id}-link`}
+                        onChange={(e) => setLink(e.currentTarget.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && save()}
+                        placeholder="https://www.youtube.com/watch?v=..."
+                        value={link}
+                    />
+                </div>
+                <div className={styles.sailFoot}>
+                    <button
+                        className={styles.sailPrimary}
+                        disabled={busy || !song.trim() || !link.trim()}
+                        onClick={save}
+                        type="button"
+                    >
+                        {busy && <Icon animate="spin" icon="spinner" size={14} />}
+                        Add video
+                    </button>
+                </div>
+            </div>
+        );
     return (
         <Stack gap="sm">
             <TextInput
