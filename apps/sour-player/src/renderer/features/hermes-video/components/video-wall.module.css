@@ -1,0 +1,87 @@
+/* the video picker ("Wrong video?") */
+.pick-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+}
+
+.pick,
+.pick-on {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 8px;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+    border: 2px solid transparent;
+    border-radius: 12px;
+}
+
+.pick:hover {
+    background: var(--theme-colors-surface, rgb(255 255 255 / 6%));
+}
+
+.pick-on {
+    border-color: var(--theme-colors-primary, #f4d03f);
+}
+
+.pick img,
+.pick-on img {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+/* Watch and the Home shelf */
+.row-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+}
+
+.row {
+    display: grid;
+    grid-auto-columns: minmax(200px, 240px);
+    grid-auto-flow: column;
+    gap: 12px;
+    padding-bottom: 6px;
+    overflow-x: auto;
+}
+
+.wall {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+}
+
+.wall-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 6px;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    border-radius: 10px;
+    transition:
+        background 0.15s,
+        transform 0.15s;
+}
+
+.wall-item:hover {
+    background: var(--theme-colors-surface, rgb(255 255 255 / 6%));
+    transform: translateY(-2px);
+}
+
+.wall-item img {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 8px;
+}

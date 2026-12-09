@@ -4,7 +4,7 @@ import {
     playAsVideos,
     type VideoEntry,
     withVideos,
-} from '/@/renderer/features/hermes-video/components/music-video-button';
+} from '/@/renderer/features/hermes-video/components/video-wall';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import { getAlbumSongsById, getPlaylistSongsById } from '/@/renderer/features/player/utils';
 import { useMyProfile } from '/@/renderer/features/sour/store/sour.store';
