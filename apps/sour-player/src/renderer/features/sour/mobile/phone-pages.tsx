@@ -368,6 +368,12 @@ export const PhoneMe = () => {
             <div className={styles.list}>
                 <Row badge={unread} icon="bell" label="Inbox" onClick={openInbox} />
                 <Row
+                    icon="partyPopper"
+                    label="Sour Hub"
+                    note="Friends, duels and gifts"
+                    onClick={() => navigate(AppRoute.SOUR_HUB)}
+                />
+                <Row
                     icon="gift"
                     label="Shop"
                     note="Game Styles for your points"

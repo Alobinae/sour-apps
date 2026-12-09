@@ -48,8 +48,17 @@
     gap: 20px;
 }
 
-/* below 1200px the leaderboard and playlists move under Newly added, which then gets the whole width */
+/* mid-size windows (a 1280px window at App size Auto on a big screen is ~950px): the leaderboard stays top-right,
+   a little narrower */
 @media (width < 1200px) {
+    .top {
+        grid-template-columns: minmax(0, 1fr) 260px;
+        gap: 24px;
+    }
+}
+
+/* below 860px the leaderboard and playlists move under Newly added, which then gets the whole width */
+@media (width < 860px) {
     .top {
         grid-template-columns: minmax(0, 1fr);
     }

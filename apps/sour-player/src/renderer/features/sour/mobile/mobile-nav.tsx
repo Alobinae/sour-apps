@@ -53,13 +53,18 @@ export const PHONE_TABS: {
     {
         icon: 'group',
         label: 'Friends',
-        match: (p) => p.startsWith(AppRoute.SOUR_PEOPLE) || p.startsWith(AppRoute.SOUR_HUB),
+        match: (p) => p.startsWith(AppRoute.SOUR_PEOPLE),
         to: AppRoute.SOUR_PEOPLE,
     },
     {
         icon: 'citrus',
         label: 'Sour',
-        match: (p) => p.startsWith(AppRoute.PHONE_ME) || p.startsWith(AppRoute.SETTINGS),
+        // Sour Hub and the Shop are in the Sour tab (like the Sour menu on computers)
+        match: (p) =>
+            p.startsWith(AppRoute.PHONE_ME) ||
+            p.startsWith(AppRoute.SETTINGS) ||
+            p.startsWith(AppRoute.SOUR_HUB) ||
+            p.startsWith(AppRoute.SOUR_SHOP),
         to: AppRoute.PHONE_ME,
     },
 ];
