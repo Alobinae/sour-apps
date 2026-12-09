@@ -10,7 +10,7 @@ use std::{
     thread,
     time::Duration,
 };
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 static DONE: AtomicBool = AtomicBool::new(false);
 
