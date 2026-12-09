@@ -157,15 +157,17 @@ const jellyfinProbe: Probe = async (base, signal) => {
 // entry instead of making a second one with its own login.
 export const sameServerAs = <T extends ServerListItem>(
     list: Record<string, T>,
-    login: { type: ServerType; url: string; username: string },
+    login: { type: ServerType; url: string; username?: string },
 ): T | undefined => {
-    const user = login.username.trim().toLowerCase();
+    // (a sign-in answer without a user name - some servers, the test stand-in - matches no entry)
+    const user = (login.username ?? '').trim().toLowerCase();
+    if (!user) return undefined;
     const url = clean(login.url);
     const host = hostOf(url);
     const hermes = useHermesVideoStore.getState();
     const hermesHosts = uniqueAddresses([hermes.url, ...hermes.urls]).map(hostOf);
     return Object.values(list).find((s) => {
-        if (s.type !== login.type || s.username.trim().toLowerCase() !== user) return false;
+        if (s.type !== login.type || (s.username ?? '').trim().toLowerCase() !== user) return false;
         if (uniqueAddresses([s.url, ...(s.addresses ?? []), s.remoteUrl]).includes(url))
             return true;
         return (
