@@ -1,20 +1,25 @@
-import { closeAllModals, openModal } from '@mantine/modals';
+import { openModal } from '@mantine/modals';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import isElectron from 'is-electron';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { controller } from '/@/renderer/api/controller';
+import { askForPassword, reloginServer } from '/@/renderer/auth/relogin';
+import { signOut } from '/@/renderer/auth/sign-out';
 import { isServerLock } from '/@/renderer/features/action-required/utils/window-properties';
 import JellyfinLogo from '/@/renderer/features/servers/assets/jellyfin.png';
 import NavidromeLogo from '/@/renderer/features/servers/assets/navidrome.png';
 import OpenSubsonicLogo from '/@/renderer/features/servers/assets/opensubsonic.png';
-import { EditServerForm } from '/@/renderer/features/servers/components/edit-server-form';
 import { ServerList } from '/@/renderer/features/servers/components/server-list';
 import { sharedQueries } from '/@/renderer/features/shared/api/shared-api';
 import { startScanWatch, useScanStatus } from '/@/renderer/features/shared/hooks/use-scan-status';
 import { AppRoute } from '/@/renderer/router/routes';
-import { useAuthStoreActions, useCurrentServer, useServerList } from '/@/renderer/store';
+import {
+    getServerById,
+    useAuthStoreActions,
+    useCurrentServer,
+    useServerList,
+} from '/@/renderer/store';
 import { hasFeature } from '/@/shared/api/utils';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -26,14 +31,12 @@ import {
 } from '/@/shared/types/domain-types';
 import { ServerFeature } from '/@/shared/types/features-types';
 
-const localSettings = isElectron() ? window.api.localSettings : null;
-
 export const ServerSelectorItems = () => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const currentServer = useCurrentServer();
     const serverList = useServerList();
-    const { logout, setCurrentServer, setMusicFolderId } = useAuthStoreActions();
+    const { setCurrentServer, setMusicFolderId } = useAuthStoreActions();
     const { isScanning, isWatching } = useScanStatus();
 
     const { data: musicFolders } = useQuery(
@@ -48,29 +51,14 @@ export const ServerSelectorItems = () => {
         setMusicFolderId(undefined);
     };
 
+    // (0.17) a server whose login ran out: sign in quietly with the saved password; without one, the
+    // re-login sheet asks (username kept, "Keep me signed in" ticked)
     const handleCredentialsModal = async (server: ServerListItem) => {
-        let password: null | string = null;
-
-        try {
-            if (localSettings && server.savePassword) {
-                password = await localSettings.passwordGet(server.id);
-            }
-        } catch (error) {
-            console.error(error);
-        }
-
-        openModal({
-            children: (
-                <EditServerForm
-                    isUpdate
-                    onCancel={closeAllModals}
-                    password={password}
-                    server={server}
-                />
-            ),
-            size: 'sm',
-            title: t('form.updateServer.title'),
-        });
+        const result = await reloginServer(server.id, { ask: false });
+        const fresh = getServerById(server.id);
+        if (result === 'ok' && fresh) return handleSetCurrentServer(fresh);
+        if (result === 'unreachable' && fresh?.credential) return handleSetCurrentServer(fresh);
+        return askForPassword(server.id, 'expired', { force: true, makeCurrent: true });
     };
 
     const supportsMultiSelect = hasFeature(currentServer, ServerFeature.MUSIC_FOLDER_MULTISELECT);
@@ -132,8 +120,8 @@ export const ServerSelectorItems = () => {
         // Cancel in-flight requests before clearing credentials so they don't
         // retry/refetch with an empty token and surface auth error toasts.
         await queryClient.cancelQueries();
-        localSettings?.passwordRemove(serverId);
-        logout();
+        // (0.17) signing out on purpose is the one thing that forgets the login and the saved password
+        await signOut(serverId);
 
         // Defer cache clear until after authenticated routes unmount.
         setTimeout(() => {

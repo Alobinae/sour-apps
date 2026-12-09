@@ -6,7 +6,9 @@ import { z } from 'zod';
 import i18n from '/@/i18n/i18n';
 import { validateResponse } from '/@/renderer/api/response-validation';
 import { authenticationFailure } from '/@/renderer/api/utils';
-import { useAuthStore } from '/@/renderer/store';
+import { repickServer } from '/@/renderer/auth/address-picker';
+import { reloginInFlight } from '/@/renderer/auth/relogin';
+import { getServerById, useAuthStore } from '/@/renderer/store/auth.store';
 import { getServerUrl } from '/@/renderer/utils/normalize-server-url';
 import { ssType } from '/@/shared/api/subsonic/subsonic-types';
 import { hasFeature } from '/@/shared/api/utils';
@@ -393,6 +395,15 @@ axiosClient.defaults.paramsSerializer = (params) => {
 axiosClient.interceptors.response.use(
     (response) => {
         const data = response.data;
+        if (!data || typeof data !== 'object' || !data['subsonic-response']) {
+            // (0.17) not an answer from the music server (an Umbrel proxy page while Navidrome restarts, a Wi-Fi
+            // login page): a network problem, never a reason to sign out
+            const error = new Error(i18n.t('error.networkError') as string) as Error & {
+                sourTransient?: boolean;
+            };
+            error.sourTransient = true;
+            throw error;
+        }
         if (data['subsonic-response'].status !== 'ok') {
             // Suppress code related to non-linked lastfm or spotify from Navidrome
             if (data['subsonic-response'].error.code !== 0) {
@@ -405,6 +416,8 @@ axiosClient.interceptors.response.use(
                 const isAuthError = numericCode === SUBSONIC_AUTH_ERROR_CODE;
 
                 if (isAuthenticated && isAuthError) {
+                    // (0.17) the login was refused (the password was changed): sign in again quietly with the
+                    // saved password, or ask over the page. Never signs out.
                     authenticationFailure(currentServer, errorMessage);
                 } else if (isAuthenticated) {
                     toast.error({
@@ -487,7 +500,12 @@ export const ssApiClient = (args: {
 
     return initClient(contract, {
         api: async ({ body, headers, method, path, rawQuery, route }) => {
-            if (server && !server.credential) {
+            // (0.17) a sign-in running for this server: wait for it, then use the login and address in use now
+            const signingIn = server ? reloginInFlight(server.id) : undefined;
+            if (signingIn) await signingIn.catch(() => undefined);
+            const live = server ? (getServerById(server.id) ?? server) : null;
+
+            if (live && !live.credential) {
                 throw new Error('Not authenticated');
             }
 
@@ -496,13 +514,13 @@ export const ssApiClient = (args: {
 
             const { params, path: api } = parsePath(path);
 
-            if (server) {
-                const serverUrl = getServerUrl(server, forceRemoteUrl);
+            if (live) {
+                const serverUrl = getServerUrl(live, forceRemoteUrl);
                 baseUrl = serverUrl ? `${serverUrl}/rest` : undefined;
-                const token = server.credential;
+                const token = live.credential;
                 const params = token.split(/&?\w=/gm);
 
-                authParams.u = decodeURIComponent(server.username);
+                authParams.u = decodeURIComponent(live.username);
                 if (params?.length === 4) {
                     authParams.s = params[2];
                     authParams.t = params[3];
@@ -563,11 +581,32 @@ export const ssApiClient = (args: {
                 request.params = data;
             }
 
+            const send = () =>
+                axiosClient.request<z.infer<typeof ssType._response.baseResponse>>(request);
+
             try {
-                const result =
-                    await axiosClient.request<z.infer<typeof ssType._response.baseResponse>>(
-                        request,
-                    );
+                let result: Awaited<ReturnType<typeof send>>;
+                try {
+                    result = await send();
+                } catch (first) {
+                    // (0.17) this address doesn't answer (away from home, Tailscale off...): ask the server's
+                    // other addresses, switch to one that works and send it there once
+                    const before = baseUrl;
+                    if (
+                        !live ||
+                        forceRemoteUrl ||
+                        !before ||
+                        !isAxiosError(first) ||
+                        first.code !== 'ERR_NETWORK'
+                    ) {
+                        throw first;
+                    }
+                    const other = await repickServer(live.id);
+                    if (!other || `${other}/rest` === before) throw first;
+                    baseUrl = `${other}/rest`;
+                    request.url = `${baseUrl}/${api}`;
+                    result = await send();
+                }
                 validateResponse({
                     controller: 'Subsonic',
                     method,

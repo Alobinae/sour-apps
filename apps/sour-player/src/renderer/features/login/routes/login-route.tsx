@@ -1,10 +1,10 @@
-import isElectron from 'is-electron';
 import { nanoid } from 'nanoid/non-secure';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router';
 
 import { api } from '/@/renderer/api';
+import { canKeepPassword, savePassword } from '/@/renderer/auth/vault';
 import { PageHeader } from '/@/renderer/components/page-header/page-header';
 import {
     findExistingServerLockServer,
@@ -47,8 +47,6 @@ import { toast } from '/@/shared/components/toast/toast';
 import { useForm } from '/@/shared/hooks/use-form';
 import { AuthenticationResponse, ServerListItemWithCredential } from '/@/shared/types/domain-types';
 import { ServerType, toServerType } from '/@/shared/types/types';
-
-const localSettings = isElectron() ? window.api.localSettings : null;
 
 const SERVER_ICONS: Record<ServerType, string> = {
     [ServerType.JELLYFIN]: JellyfinIcon,
@@ -275,8 +273,11 @@ const LoginRoute = () => {
                 message: t('form.addServer.success'),
             });
 
-            if (localSettings && values.password) {
-                const saved = await localSettings.passwordSet(values.password, serverId);
+            // (0.17) kept in the vault (src/renderer/auth/vault.ts): the app signs in again by itself when the
+            // music server's token runs out. savePassword is what every quiet sign-in checks.
+            if (values.password && canKeepPassword()) {
+                updateServer(serverId, { savePassword: true });
+                const saved = await savePassword(serverId, values.password);
                 if (!saved) {
                     toast.error({
                         message: t('form.addServer.error', {

@@ -1,10 +1,8 @@
-import isElectron from 'is-electron';
-import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { removeServer } from '/@/renderer/auth/sign-out';
 import { EditServerForm } from '/@/renderer/features/servers/components/edit-server-form';
 import { ServerSection } from '/@/renderer/features/servers/components/server-section';
-import { useAuthStoreActions } from '/@/renderer/store';
 import { Button, TimeoutButton } from '/@/shared/components/button/button';
 import { Divider } from '/@/shared/components/divider/divider';
 import { Group } from '/@/shared/components/group/group';
@@ -14,8 +12,6 @@ import { Table } from '/@/shared/components/table/table';
 import { useDisclosure } from '/@/shared/hooks/use-disclosure';
 import { ServerListItem as ServerItem } from '/@/shared/types/domain-types';
 
-const localSettings = isElectron() ? window.api.localSettings : null;
-
 interface ServerListItemProps {
     server: ServerItem;
 }
@@ -23,37 +19,14 @@ interface ServerListItemProps {
 export const ServerListItem = ({ server }: ServerListItemProps) => {
     const { t } = useTranslation();
     const [edit, editHandlers] = useDisclosure(false);
-    const [savedPassword, setSavedPassword] = useState('');
-    const { deleteServer } = useAuthStoreActions();
 
+    // (0.17) removing a server forgets its login and saved password too (the vault, auth/sign-out.ts)
     const handleDeleteServer = () => {
-        deleteServer(server.id);
-        localSettings?.passwordRemove(server.name);
+        removeServer(server.id).catch(() => undefined);
     };
 
-    const handleEdit = useCallback(() => {
-        if (!edit && localSettings && server.savePassword) {
-            localSettings
-                .passwordGet(server.id)
-                .then((password: null | string) => {
-                    if (password) {
-                        setSavedPassword(password);
-                    } else {
-                        setSavedPassword('');
-                    }
-                    editHandlers.open();
-                    return null;
-                })
-                .catch((error: any) => {
-                    console.error(error);
-                    setSavedPassword('');
-                    editHandlers.open();
-                });
-        } else {
-            setSavedPassword('');
-            editHandlers.open();
-        }
-    }, [edit, editHandlers, server.id, server.savePassword]);
+    // the saved password stays in the vault: an empty password box keeps it
+    const handleEdit = () => editHandlers.open();
 
     return (
         <Stack>
@@ -61,7 +34,7 @@ export const ServerListItem = ({ server }: ServerListItemProps) => {
                 {edit ? (
                     <EditServerForm
                         onCancel={() => editHandlers.toggle()}
-                        password={savedPassword}
+                        password={null}
                         server={server}
                     />
                 ) : (

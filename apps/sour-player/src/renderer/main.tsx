@@ -8,6 +8,7 @@ import isElectron from 'is-electron';
 import { createRoot } from 'react-dom/client';
 
 import { App } from '/@/renderer/app';
+import { RestoreGate } from '/@/renderer/auth/restore-gate';
 import { queryClient } from '/@/renderer/lib/react-query';
 
 function createIDBPersister(idbValidKey: IDBValidKey = 'reactQuery') {
@@ -75,6 +76,9 @@ createRoot(document.getElementById('root')!).render(
             persister: indexedDbPersister,
         }}
     >
-        <App />
+        {/* (0.17) the login comes back from the vault before the app shows (auth/restore.ts) */}
+        <RestoreGate>
+            <App />
+        </RestoreGate>
     </PersistQueryClientProvider>,
 );
