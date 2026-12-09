@@ -4,22 +4,18 @@ import { forwardRef, useLayoutEffect, useState } from 'react';
 import styles from './sail-artist.module.css';
 
 import tokens from '/@/renderer/features/home/sail/sail-tokens.module.css';
-import { useIsSail } from '/@/renderer/features/home/sail/use-sail';
 import {
     LONG_PRESS_PLAY_BEHAVIOR,
     PlayTooltip,
 } from '/@/renderer/features/shared/components/play-button-group';
 import { usePlayButtonClick } from '/@/renderer/features/shared/hooks/use-play-button-click';
-import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
+import { useIsSailDesktop } from '/@/renderer/features/shared/sail/use-sail-desktop';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Play } from '/@/shared/types/types';
 
 // (0.17) the artist pages have a Sail version on computers; phones keep their own pages
-export const useSailArtist = () => {
-    const sail = useIsSail();
-    const phone = useIsMobile();
-    return sail && !phone;
-};
+// (right on the first render, so a phone never paints the computer page first)
+export const useSailArtist = useIsSailDesktop;
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 

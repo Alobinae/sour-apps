@@ -1,5 +1,4 @@
-import { useIsSail } from '/@/renderer/features/home/sail/use-sail';
-import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
+import { useIsSailDesktop } from '/@/renderer/features/shared/sail/use-sail-desktop';
 
 // (0.17) Sail tables (docs/sail.md, "Song row"): on a computer every song list (album, playlist, Library >
 // Songs, artist songs, search, folders, the queue drawer) draws Sail rows instead of Feishin's grid. The look
@@ -27,14 +26,6 @@ export const SAIL_HIDDEN_TABLE_OPTIONS = new Set([
     'enableVerticalBorders',
 ]);
 
-// the iPhone look (html.sour-ios) is switched on once, when the app starts
-const isIosLook = () =>
-    typeof document !== 'undefined' && document.documentElement.classList.contains('sour-ios');
-
 // Sail on a computer. Phones and the iPhone app keep their own tables, exactly like the CSS
-// (html.sour-sail:not(.sour-phone, .sour-ios)).
-export const useIsSailTable = () => {
-    const sail = useIsSail();
-    const phone = useIsMobile();
-    return sail && !phone && !isIosLook();
-};
+// (html.sour-sail:not(.sour-phone, .sour-ios)); right on the first render.
+export const useIsSailTable = useIsSailDesktop;
