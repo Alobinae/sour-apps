@@ -15,9 +15,9 @@ import XCTest
 //     music server cuts off every request (as if it were gone) and Song 3 of it plays from its saved copy
 //     (the page's CacheStorage, which only keeps http(s) addresses: the app's page is capacitor://localhost).
 //   testStartWithoutMusicServer: the app starts with the music server cut off (someone away from home
-//     without Tailscale): the can't-reach screen's "Play your downloads" opens Downloads, which stays open,
-//     and the saved album plays from its copies (the music server isn't asked for a song); leaving Downloads
-//     goes back to the can't-reach screen, and once the server is back the app goes back in by itself.
+//     without Tailscale): the can't-reach screen's "Play your downloads" opens Downloads, which stays open;
+//     Home goes back to the can't-reach screen; the saved album plays from its copies (the music server isn't
+//     asked for a song); with the server back a new start goes straight in, signed in.
 //   testOffline (run.sh stopped Hermes Music): the app starts anyway (no welcome screen in the way),
 //     still signed in, the music server still works, and Change address > Keep goes back.
 // VARIANT=upgrade, from the app friends have now (0.16.2, its pages come from Hermes Music's /app/):
@@ -715,8 +715,8 @@ final class SourPhoneTests: XCTestCase {
     // The app started with the music server cut off (every request to it dropped, as if it were gone; it still
     // notes each song asked for): what someone away from home without Tailscale gets. The can't-reach screen's
     // "Play your downloads" opens Downloads without the server, Downloads stays open once the app gives up on
-    // the server, and the saved album plays from its copies; leaving Downloads goes back to the can't-reach
-    // screen, and once the server is back the app goes back in by itself.
+    // the server, Home goes back to the can't-reach screen, and the saved album plays from its copies. With the
+    // server back, a new start goes straight in, signed in.
     func testStartWithoutMusicServer() throws {
         prefix = "e"
         musicServer(down: true)
@@ -731,17 +731,22 @@ final class SourPhoneTests: XCTestCase {
         shot("start-without-music-server")
         check(reached, "started with the music server gone: the can't-reach screen shows (after \(Int(gaveUpAfter)) s)")
         note("on the can't-reach screen: tabs \(tabs.exists ? "shown" : "not shown")")
-        let downloads = any("Play your downloads")
-        check(downloads.exists, "the can't-reach screen offers Play your downloads (an album is saved)")
-        guard downloads.exists else {
-            tree("no-play-your-downloads")
-            musicServer(down: false)
-            return
+
+        // the way to the saved songs: true once Downloads shows the saved album's 5 songs
+        func playYourDownloads(_ label: String) -> Bool {
+            let button = any("Play your downloads")
+            guard button.waitForExistence(timeout: 10) else {
+                tree("no-play-your-downloads-\(label)")
+                return false
+            }
+            reveal(button)
+            tap(button)
+            let opened = appears("5 songs", 20)
+            shot(label)
+            return opened
         }
-        reveal(downloads)
-        tap(downloads)
-        check(appears("5 songs", 20), "the can't-reach screen's Play your downloads opens Downloads without the music server (5 songs)")
-        shot("downloads-without-music-server")
+        check(playYourDownloads("downloads-without-music-server"),
+              "the can't-reach screen's Play your downloads opens Downloads without the music server (5 songs)")
         // the login check meanwhile gives up on the server again (it asks every address a few times, as long as
         // it took before the can't-reach screen showed): Downloads has to stay
         sleep(UInt32(min(60, max(15, gaveUpAfter + 5))))
@@ -749,7 +754,21 @@ final class SourPhoneTests: XCTestCase {
         shot("downloads-stay")
         check(any("5 songs").exists && !reach.exists, "Downloads stays open once the app gives up on the music server")
 
-        // the saved album plays from its copies
+        // leaving Downloads while the server is still gone: the can't-reach screen again (not a page that can't
+        // load); and from there Downloads again
+        let home = named("Home")
+        check(home.exists, "Downloads has the Home tab (without the music server)")
+        if home.exists {
+            tap(home)
+            check(reach.waitForExistence(timeout: 30), "Home while the music server is still gone: the can't-reach screen")
+            sleep(2)
+            shot("home-without-music-server")
+            check(playYourDownloads("downloads-again-without-music-server"),
+                  "back on the can't-reach screen, Play your downloads opens Downloads again")
+        }
+
+        // the saved album plays from its copies (last: after the "Discard the current queue?" question XCUITest
+        // may not see the page any more)
         let playAll = named("Play all")
         check(playAll.exists, "Downloads has Play all (without the music server)")
         if playAll.exists {
@@ -762,28 +781,16 @@ final class SourPhoneTests: XCTestCase {
             check(tried == 0, "after a start without the music server the saved album played from its copies (the music server wasn't asked for a song: \(tried) time(s))")
         }
 
-        // leaving Downloads while the server is still gone: the can't-reach screen again (not a page that can't load)
-        let home = named("Home")
-        if home.exists {
-            tap(home)
-            check(reach.waitForExistence(timeout: 30), "Home while the music server is still gone: the can't-reach screen")
-            sleep(2)
-            shot("home-without-music-server")
-        } else {
-            note("NOTE no Home tab on Downloads to leave it by")
-        }
-
-        // the server is back: the can't-reach screen goes back into the app (signed in, as before)
+        // the server is back: a new start goes straight in, signed in, as always
         musicServer(down: false)
-        if reach.exists {
-            let again = named("Try again")
-            if again.exists { tap(again) }
-            check(gone(reach, 75), "the music server back: the can't-reach screen goes back into the app by itself")
-            sleep(4)
-            prompts()
-        }
+        app.terminate()
+        app.launch()
+        let back = tabs.waitForExistence(timeout: 90)
+        sleep(6)
+        prompts()
         shot("music-server-back")
-        check(openFirstAlbum(), "the music server back: still signed in, an album opens")
+        check(back && !reach.exists && !field("URL").exists, "the music server back: a new start goes straight in, signed in")
+        check(openFirstAlbum(), "the music server back: an album opens")
     }
 
     func testOffline() throws {

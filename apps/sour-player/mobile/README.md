@@ -112,9 +112,9 @@ Tailscale-style IP and name) and a mock music server (`ios-check/mock-subsonic.c
   Change address to the IP; an album downloaded for offline (More > Download), still saved after a new
   start (not downloaded again), then with the music server cutting off every request Downloads' Play all
   plays the saved songs from their copies (CacheStorage under `capacitor://`); a start with the music server
-  cut off: the "can't reach" screen's Play your downloads opens Downloads, which stays open, the saved album
-  plays from its copies (no song asked of the server), Home goes back to the "can't reach" screen, and with
-  the server back the app goes back in by itself; then with Hermes Music stopped: the app still starts
+  cut off: the "can't reach" screen's Play your downloads opens Downloads, which stays open, Home goes back
+  to the "can't reach" screen, the saved album plays from its copies (no song asked of the server), and with
+  the server back a new start goes straight in; then with Hermes Music stopped: the app still starts
   signed in, the music server still works, Change address > Keep. The mock music server cuts requests off
   while `$SHOTS/music-server-down` exists and logs every song asked for in `$SHOTS/streams.log`. A test that
   stops with an error (not only a failed check) also fails the run, with a FAIL line in `notes.txt`.
