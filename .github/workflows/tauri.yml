@@ -9,6 +9,7 @@ on:
         branches:
             - sail
             - main
+            - w3/fix2
     workflow_dispatch:
 
 concurrency:
