@@ -280,6 +280,37 @@
     color: var(--s-fg);
 }
 
+/* ---- the bubble behind the cards: a faint tint of the same covers ---- */
+.bed {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    min-height: clamp(320px, 40vh, 560px);
+    padding: clamp(20px, 1.8vw, 36px);
+    overflow: hidden;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: calc(var(--s-r-l) + 8px);
+    isolation: isolate;
+}
+
+.bed .backdrop {
+    opacity: 0.35;
+    filter: blur(90px) saturate(1.4);
+}
+
+.bed-veil {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--s-bg) 35%, transparent),
+        color-mix(in srgb, var(--s-bg) 70%, transparent)
+    );
+}
+
 /* ---- narrow windows and phones: the covers above the words ---- */
 @media (width <= 760px) {
     .hero {

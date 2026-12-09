@@ -61,6 +61,17 @@ import { ListenAlong } from '/@/renderer/features/sour/components/social';
 import { SourStudioButton } from '/@/renderer/features/sour/components/sour-studio';
 import { isPodcast } from '/@/renderer/features/sour/podcasts/podcast-id';
 import {
+    type BubbleId,
+    cleanOrder,
+    DEFAULT_ORDER,
+    MAX_PINS,
+    resetDeckOrder,
+    setTrayOpen,
+    togglePin,
+    useBubbleDrag,
+    useDeckLayout,
+} from '/@/renderer/features/sour/sail/deck-layout';
+import {
     SourStageButton,
     toggleStage,
     useStageOpen,
@@ -127,6 +138,37 @@ export const SailDeck = () => {
         ],
     ]);
 
+    const order = cleanOrder(useDeckLayout((s) => s.order));
+    const { bind, shown } = useBubbleDrag(order);
+
+    const bubbles: Record<BubbleId, ReactNode> = {
+        dock: (
+            <div className={styles.dock} key="dock" {...bind('dock')}>
+                <div className={styles.helpers}>
+                    <HermesUpdateButton />
+                    <ListenAlong />
+                    <AlongHost />
+                </div>
+                {!radio && <ModeChips />}
+                {simple && show('request') && <RequestButton />}
+                {showFavorites && !podcast && !radio && <FavoriteButton />}
+                <LyricsButton />
+                <QueueButton />
+                {playbackType === PlayerType.DLNA ? <DlnaVolumeButton /> : <VolumeButton />}
+                {!simple && <More show={show} />}
+            </div>
+        ),
+        // your own bubble: up to 5 buttons pinned from "more" (not in simple mode)
+        pins: simple ? null : <PinsBubble bind={bind('pins')} key="pins" show={show} />,
+        record: (
+            <div className={styles.record} data-sail-now key="record" {...bind('record')}>
+                <Disc />
+                <Details />
+                {!radio && <Skips />}
+            </div>
+        ),
+    };
+
     return (
         <>
             {/* outside the glass: its blur would pin the floating video and drawers to the deck */}
@@ -136,25 +178,7 @@ export const SailDeck = () => {
                 className={clsx(styles.deck, PlaybackSelectors.mediaPlayer)}
                 id="sail-deck"
             >
-                <div className={styles.record} data-sail-now>
-                    <Disc />
-                    <Details />
-                    {!radio && <Skips />}
-                </div>
-                <div className={styles.dock}>
-                    <div className={styles.helpers}>
-                        <HermesUpdateButton />
-                        <ListenAlong />
-                        <AlongHost />
-                    </div>
-                    {!radio && <ModeChips />}
-                    {simple && show('request') && <RequestButton />}
-                    {showFavorites && !podcast && !radio && <FavoriteButton />}
-                    <LyricsButton />
-                    <QueueButton />
-                    {playbackType === PlayerType.DLNA ? <DlnaVolumeButton /> : <VolumeButton />}
-                    {!simple && <More show={show} />}
-                </div>
+                {shown.map((id) => bubbles[id])}
             </section>
         </>
     );
@@ -425,8 +449,10 @@ const RepeatSwitch = () => {
 };
 
 const ModeChips = () => {
-    const shuffleOn = usePlayerShuffle() !== PlayerShuffle.NONE;
-    const repeatOn = usePlayerRepeat() !== PlayerRepeat.NONE;
+    // (pinned to your bubble: it's already there)
+    const pins = useDeckLayout((s) => s.pins);
+    const shuffleOn = usePlayerShuffle() !== PlayerShuffle.NONE && !pins.includes('shuffle');
+    const repeatOn = usePlayerRepeat() !== PlayerRepeat.NONE && !pins.includes('repeat');
     if (!shuffleOn && !repeatOn) return null;
     return (
         <div className={styles.chips}>
@@ -607,8 +633,10 @@ const OutputPicker = () => {
 
 // ---------- more: everything that isn't an everyday button ----------
 const More = ({ show }: { show: (id: string) => boolean }) => {
-    const [open, setOpen] = useState(false);
+    const open = useDeckLayout((s) => s.trayOpen);
+    const setOpen = setTrayOpen;
     const ref = useRef<HTMLDivElement>(null);
+    const [left, setLeft] = useState(false);
     const showRatings = useShowRatings();
     const podcast = isPodcast(usePlayerSong());
     const rating = showRatings && !podcast;
@@ -616,10 +644,13 @@ const More = ({ show }: { show: (id: string) => boolean }) => {
     // a click outside closes it (not in its own pop-ups: sleep timer, tools, Auto DJ...)
     useEffect(() => {
         if (!open) return undefined;
+        // the tray hangs to the left of the button; with the dock moved to the left there's no room for that
+        const box = ref.current?.getBoundingClientRect();
+        setLeft(!!box && box.right < 430);
         const onClick = (e: MouseEvent) => {
             const target = e.target as HTMLElement | null;
             if (!target?.isConnected || ref.current?.contains(target)) return;
-            if (target.closest('[data-portal], [role="dialog"]')) return;
+            if (target.closest('[data-portal], [role="dialog"], [data-pins-add]')) return;
             setOpen(false);
         };
         const onKey = (e: KeyboardEvent) => {
@@ -631,7 +662,7 @@ const More = ({ show }: { show: (id: string) => boolean }) => {
             document.removeEventListener('click', onClick, true);
             window.removeEventListener('keydown', onKey);
         };
-    }, [open]);
+    }, [open, setOpen]);
 
     return (
         <div className={styles.more} ref={ref}>
@@ -643,7 +674,7 @@ const More = ({ show }: { show: (id: string) => boolean }) => {
                 <Icon icon="ellipsisHorizontal" size={18} />
             </DeckButton>
             {open ? (
-                <Tray onClose={() => setOpen(false)} rating={rating} show={show} />
+                <Tray left={left} onClose={() => setOpen(false)} rating={rating} show={show} />
             ) : (
                 rating && (
                     // the rating shortcuts (Ctrl 1-5...) live in the rating stars, so they stay mounted
@@ -656,62 +687,240 @@ const More = ({ show }: { show: (id: string) => boolean }) => {
     );
 };
 
+// everything "more" offers; any of them can be pinned to your bubble
+interface DeckTool {
+    group: 'playback' | 'together';
+    id: string;
+    label: string;
+    node: () => ReactNode;
+    // it opens a panel, window or page of its own (the tray gets out of the way)
+    opens?: boolean;
+    // its switch in Sour Studio > hidden buttons (and simple mode)
+    showId?: string;
+}
+
+const DECK_TOOLS: DeckTool[] = [
+    {
+        group: 'together',
+        id: 'group',
+        label: 'Group Play',
+        node: () => <GroupPlayButton />,
+        opens: true,
+        showId: 'group',
+    },
+    {
+        group: 'together',
+        id: 'request',
+        label: 'Request',
+        node: () => <RequestButton />,
+        opens: true,
+        showId: 'request',
+    },
+    {
+        group: 'together',
+        id: 'stage',
+        label: 'Sour Stage',
+        node: () => <SourStageButton />,
+        opens: true,
+        showId: 'stage',
+    },
+    {
+        group: 'together',
+        id: 'video',
+        label: 'Video',
+        node: () => <MusicVideoButton />,
+        opens: true,
+        showId: 'video',
+    },
+    {
+        group: 'together',
+        id: 'people',
+        label: 'People',
+        node: () => <PeopleButton />,
+        opens: true,
+        showId: 'people',
+    },
+    {
+        group: 'together',
+        id: 'mini',
+        label: 'Mini player',
+        node: () => <MiniPlayerButton />,
+        opens: true,
+        showId: 'mini',
+    },
+    { group: 'playback', id: 'shuffle', label: 'Shuffle', node: () => <ShuffleSwitch /> },
+    { group: 'playback', id: 'repeat', label: 'Repeat', node: () => <RepeatSwitch /> },
+    { group: 'playback', id: 'sleep', label: 'Sleep timer', node: () => <SleepTimerButton /> },
+    { group: 'playback', id: 'speed', label: 'Speed and sound', node: () => <PlayerConfig /> },
+    { group: 'playback', id: 'tools', label: 'Tools', node: () => <PlaybackTools /> },
+    { group: 'playback', id: 'autodj', label: 'Auto DJ', node: () => <AutoDJButton /> },
+    { group: 'playback', id: 'cast', label: 'Cast', node: () => <DlnaCastButton /> },
+    {
+        group: 'playback',
+        id: 'studio',
+        label: 'Sour Studio',
+        node: () => <SourStudioButton />,
+        opens: true,
+        showId: 'studio',
+    },
+    {
+        group: 'playback',
+        id: 'feedback',
+        label: 'Feedback',
+        node: () => <FeedbackButton />,
+        opens: true,
+    },
+];
+
+const toolShown = (tool: DeckTool, show: (id: string) => boolean) =>
+    !tool.showId || show(tool.showId);
+
+// ---------- your bubble: the buttons you pinned, growing smoothly up to 5 ----------
+const PinsBubble = ({
+    bind,
+    show,
+}: {
+    bind: ReturnType<ReturnType<typeof useBubbleDrag>['bind']>;
+    show: (id: string) => boolean;
+}) => {
+    const pins = useDeckLayout((s) => s.pins);
+    const tools = pins
+        .map((id) => DECK_TOOLS.find((t) => t.id === id))
+        .filter((t): t is DeckTool => !!t && toolShown(t, show));
+    const inner = useRef<HTMLDivElement>(null);
+    const [width, setWidth] = useState<number | undefined>(undefined);
+
+    // the bubble's width follows what's inside it, so it can grow and shrink smoothly
+    useEffect(() => {
+        const el = inner.current;
+        if (!el) return undefined;
+        // (+2: the bubble's border)
+        const measure = () => setWidth(Math.ceil(el.scrollWidth) + 2);
+        measure();
+        const watcher = new ResizeObserver(measure);
+        watcher.observe(el);
+        return () => watcher.disconnect();
+    }, []);
+
+    const full = pins.length >= MAX_PINS;
+    return (
+        <div
+            className={clsx(styles.dock, styles.pins, !tools.length && styles.pinsEmpty)}
+            style={{ width }}
+            {...bind}
+        >
+            <div className={styles.pinsInner} ref={inner}>
+                {tools.map((tool) => (
+                    <span className={styles.pinSlot} key={tool.id}>
+                        {tool.node()}
+                    </span>
+                ))}
+                {!full && (
+                    <span className={styles.pinSlot} data-pins-add>
+                        <DeckButton
+                            className={styles.pinsAdd}
+                            label={
+                                tools.length
+                                    ? `Pin more buttons here (${pins.length} of ${MAX_PINS}): open More and click a pin`
+                                    : `Your bubble: pin up to ${MAX_PINS} buttons from More here`
+                            }
+                            onClick={() => setTrayOpen(true)}
+                        >
+                            <Icon icon="plus" size={16} />
+                        </DeckButton>
+                    </span>
+                )}
+            </div>
+        </div>
+    );
+};
+
 const Tray = ({
+    left,
     onClose,
     rating,
     show,
 }: {
+    left: boolean;
     onClose: () => void;
     rating: boolean;
     show: (id: string) => boolean;
 }) => {
     const visualizer = useSourStore((s) => s.look.barVisualizer);
-    // opens: the tile opens a panel, window or page of its own, so the tray gets out of its way (tiles with
-    // their own small pop-up, like the sleep timer, keep the tray open: the pop-up hangs off it)
-    const tile = (label: string, node: ReactNode, opens = false) => (
-        <div
-            className={styles.tile}
-            key={label}
-            onClick={(e) => {
-                // the whole tile works, not only its button
-                if ((e.target as HTMLElement).closest('button, a, input, [role="slider"]')) return;
-                e.currentTarget.querySelector<HTMLButtonElement>('button')?.click();
-            }}
-            // capture: some of these buttons stop the click from bubbling; later: a click on the tile's label
-            // clicks its button, which must still be there
-            onClickCapture={opens ? () => window.setTimeout(onClose, 0) : undefined}
-        >
-            <span className={styles.slot}>{node}</span>
-            <span className={styles.tileLabel}>{label}</span>
-        </div>
-    );
+    const pins = useDeckLayout((s) => s.pins);
+    const moved = cleanOrder(useDeckLayout((s) => s.order)).join() !== DEFAULT_ORDER.join();
+    const full = pins.length >= MAX_PINS;
+
+    const tile = (tool: DeckTool) => {
+        const pinned = pins.includes(tool.id);
+        return (
+            <div
+                className={clsx(styles.tile, pinned && styles.tilePinned)}
+                key={tool.id}
+                onClick={(e) => {
+                    // the whole tile works, not only its button
+                    if ((e.target as HTMLElement).closest('button, a, input, [role="slider"]'))
+                        return;
+                    e.currentTarget.querySelector<HTMLButtonElement>('button')?.click();
+                }}
+                // capture: some of these buttons stop the click from bubbling; later: a click on the tile's label
+                // clicks its button, which must still be there
+                onClickCapture={(e) => {
+                    if (!tool.opens || (e.target as HTMLElement).closest('[data-pin]')) return;
+                    window.setTimeout(onClose, 0);
+                }}
+            >
+                <span className={styles.slot}>{tool.node()}</span>
+                <span className={styles.tileLabel}>{tool.label}</span>
+                <button
+                    aria-label={pinned ? `Unpin ${tool.label}` : `Pin ${tool.label} to your bubble`}
+                    aria-pressed={pinned}
+                    className={clsx(styles.pin, pinned && styles.pinOn)}
+                    data-pin
+                    disabled={!pinned && full}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        togglePin(tool.id);
+                    }}
+                    title={
+                        pinned
+                            ? 'Unpin it from your bubble'
+                            : full
+                              ? `Your bubble is full (${MAX_PINS}): unpin one first`
+                              : 'Pin it to your bubble'
+                    }
+                    type="button"
+                >
+                    <Icon icon={pinned ? 'unpin' : 'pin'} size={11} />
+                </button>
+            </div>
+        );
+    };
+    const group = (name: DeckTool['group']) =>
+        DECK_TOOLS.filter((tool) => tool.group === name && toolShown(tool, show)).map(tile);
+
     return (
-        <div className={styles.tray} role="group">
+        <div className={clsx(styles.tray, left && styles.trayLeft)} role="group">
             {visualizer && (
                 <div className={styles.trayViz}>
                     <PlayerBarVisualizer />
                 </div>
             )}
             <span className={styles.trayHeading}>Together</span>
-            <div className={styles.tiles}>
-                {show('group') && tile('Group Play', <GroupPlayButton />, true)}
-                {show('request') && tile('Request', <RequestButton />, true)}
-                {show('stage') && tile('Sour Stage', <SourStageButton />, true)}
-                {show('video') && tile('Video', <MusicVideoButton />, true)}
-                {show('people') && tile('People', <PeopleButton />, true)}
-                {show('mini') && tile('Mini player', <MiniPlayerButton />, true)}
-            </div>
+            <div className={styles.tiles}>{group('together')}</div>
             <span className={styles.trayHeading}>Playback</span>
-            <div className={styles.tiles}>
-                {tile('Shuffle', <ShuffleSwitch />)}
-                {tile('Repeat', <RepeatSwitch />)}
-                {tile('Sleep timer', <SleepTimerButton />)}
-                {tile('Speed and sound', <PlayerConfig />)}
-                {tile('Tools', <PlaybackTools />)}
-                {tile('Auto DJ', <AutoDJButton />)}
-                {tile('Cast', <DlnaCastButton />)}
-                {show('studio') && tile('Sour Studio', <SourStudioButton />, true)}
-                {tile('Feedback', <FeedbackButton />, true)}
+            <div className={styles.tiles}>{group('playback')}</div>
+            <div className={styles.trayPins}>
+                <Icon icon="pin" size={12} />
+                <span>
+                    Your bubble: {pins.length} of {MAX_PINS} pinned. Drag the bubbles to move them
+                    around.
+                </span>
+                {moved && (
+                    <button className={styles.trayLink} onClick={resetDeckOrder} type="button">
+                        Put them back
+                    </button>
+                )}
             </div>
             {rating && (
                 <div className={styles.trayRating}>

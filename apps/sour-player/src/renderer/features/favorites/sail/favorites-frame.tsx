@@ -231,7 +231,12 @@ export const FavoritesFrame = ({
                     )}
                 </div>
             </div>
-            {children}
+            {/* the songs sit in a soft bubble of their own, tinted with the same covers as the top */}
+            <div className={styles.bed}>
+                <Backdrop covers={covers} itemType={itemType} serverId={serverId} />
+                <div aria-hidden className={styles.bedVeil} />
+                {children}
+            </div>
         </>
     );
 };
