@@ -31,9 +31,11 @@
 }
 
 .button {
+    flex: none;
     padding: 2px 10px;
     font: inherit;
     color: var(--theme-colors-foreground);
+    white-space: nowrap;
     cursor: pointer;
     background: alpha(var(--theme-colors-foreground), 0.08);
     border: 0;
@@ -68,4 +70,9 @@
         width: calc(100vw - 32px);
         border-radius: 16px;
     }
+}
+
+/* Sail on phones: just above the floating mini player (the phone shell measures that space) */
+:global(html.sour-sail.sour-phone) .greeting {
+    bottom: var(--phone-bottom-space, 160px);
 }

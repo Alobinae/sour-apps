@@ -5,7 +5,6 @@ import styles from './phone-shell.module.css';
 
 import { useGroupPlayStore } from '/@/renderer/features/group-play/store/group-play.store';
 import { useIsSail } from '/@/renderer/features/home/sail/use-sail';
-import { openProfile } from '/@/renderer/features/sour/components/people';
 import { ProfileAvatar } from '/@/renderer/features/sour/components/profile-bits';
 import { isIphone } from '/@/renderer/features/sour/mobile/ios-look';
 import { isTabRoot, PHONE_TABS } from '/@/renderer/features/sour/mobile/mobile-nav';
@@ -287,17 +286,21 @@ export const PhoneRootTitle = () => {
     return (
         <header className={styles.rootTitle} data-phone-root-title="">
             <h1>{tab.label}</h1>
-            <button
-                aria-label={onSour ? 'Your profile' : 'You'}
-                className={styles.me}
-                onClick={() => {
-                    if (onSour && mine) openProfile(mine);
-                    else navigate(AppRoute.PHONE_ME);
-                }}
-                type="button"
-            >
-                {mine ? <ProfileAvatar profile={mine} size={40} /> : <Icon icon="user" size={20} />}
-            </button>
+            {/* the Sour tab has your profile card right below */}
+            {!onSour && (
+                <button
+                    aria-label="You"
+                    className={styles.me}
+                    onClick={() => navigate(AppRoute.PHONE_ME)}
+                    type="button"
+                >
+                    {mine ? (
+                        <ProfileAvatar profile={mine} size={40} />
+                    ) : (
+                        <Icon icon="user" size={20} />
+                    )}
+                </button>
+            )}
         </header>
     );
 };
