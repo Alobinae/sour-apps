@@ -14,6 +14,8 @@ import {
     isLegacyAuth,
     isServerLock,
 } from '/@/renderer/features/action-required/utils/window-properties';
+import styles from '/@/renderer/features/auth/auth-sail.module.css';
+import { SailSignInCard } from '/@/renderer/features/auth/sail-sign-in-card';
 import JellyfinIcon from '/@/renderer/features/servers/assets/jellyfin.png';
 import NavidromeIcon from '/@/renderer/features/servers/assets/navidrome.png';
 import SubsonicIcon from '/@/renderer/features/servers/assets/opensubsonic.png';
@@ -26,6 +28,7 @@ import {
 import { useJellyfinQuickConnect } from '/@/renderer/features/servers/hooks/use-jellyfin-quick-connect';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { PageErrorBoundary } from '/@/renderer/features/shared/components/page-error-boundary';
+import { useUi } from '/@/renderer/features/sour/store/sour.store';
 import { AppRoute } from '/@/renderer/router/routes';
 import {
     getServerById,
@@ -66,6 +69,8 @@ const LoginRoute = () => {
     const { addServer, deleteServer, setCurrentServer, updateServer } = useAuthStoreActions();
     const currentServer = useCurrentServer();
     const serverList = useServerList();
+    // (0.17) Sail: the Sail card (sail-sign-in-card.tsx) instead of Feishin's; the form and its steps are the same
+    const sail = useUi() === 'sail';
 
     // Check if server lock is configured
     const serverLock = isServerLock();
@@ -177,6 +182,19 @@ const LoginRoute = () => {
 
     // If any of the config values are invalid, show error
     if (config.some((c) => !c.isValid)) {
+        if (sail) {
+            return (
+                <AnimatedPage>
+                    <SailSignInCard
+                        text={t('error.serverNotSelectedError')}
+                        title={t('error.genericError')}
+                    >
+                        <Code block>{JSON.stringify(config, null, 2)}</Code>
+                    </SailSignInCard>
+                </AnimatedPage>
+            );
+        }
+
         return (
             <AnimatedPage>
                 <PageHeader />
@@ -308,88 +326,108 @@ const LoginRoute = () => {
     const serverIcon = SERVER_ICONS[serverType as ServerType];
     const serverDisplayName = SERVER_NAMES[serverType as ServerType];
 
+    const signInForm = (
+        <form onSubmit={handleSubmit}>
+            <Stack gap="xl">
+                {sail ? (
+                    // the server it signs in to, as in the Sign in again sheet
+                    <div className={styles.who}>
+                        <img alt="" className={styles.whoLogo} src={serverIcon} />
+                        <div style={{ minWidth: 0 }}>
+                            <div className={styles.whoName}>{serverName || serverDisplayName}</div>
+                            {serverName && (
+                                <div className={styles.whoWhere}>{serverDisplayName}</div>
+                            )}
+                        </div>
+                    </div>
+                ) : (
+                    <Stack align="center" gap="md">
+                        <img alt={serverDisplayName} height="80" src={serverIcon} width="80" />
+                        <Text fw={600} size="xl">
+                            {serverName}
+                        </Text>
+                        {serverName && (
+                            <Text c="dimmed" size="sm">
+                                {serverDisplayName}
+                            </Text>
+                        )}
+                    </Stack>
+                )}
+
+                <Stack gap="md">
+                    <IgnoreCorsSslSwitches />
+                    {serverType === ServerType.JELLYFIN && (
+                        <JellyfinSignInMethodPicker
+                            onChange={(method) => {
+                                setSignInMethod(method);
+                                if (method !== 'quickConnect') stopQuickConnect();
+                            }}
+                            value={signInMethod}
+                        />
+                    )}
+                    {!showQuickConnect && (
+                        <>
+                            <TextInput
+                                data-autofocus
+                                label={t('form.addServer.input', {
+                                    context: 'username',
+                                })}
+                                required
+                                variant="filled"
+                                {...form.getInputProps('username')}
+                            />
+                            <PasswordInput
+                                label={t('form.addServer.input', {
+                                    context: 'password',
+                                })}
+                                required
+                                variant="filled"
+                                {...form.getInputProps('password')}
+                            />
+                        </>
+                    )}
+                </Stack>
+
+                {!showQuickConnect && (
+                    <Button
+                        disabled={isSubmitDisabled}
+                        fullWidth
+                        loading={isLoading}
+                        type="submit"
+                        variant="filled"
+                    >
+                        {t('common.login', {
+                            defaultValue: 'Login',
+                        })}
+                    </Button>
+                )}
+                {showQuickConnect && (
+                    <JellyfinQuickConnectButton
+                        code={quickConnectCode}
+                        isLoading={isQuickConnectLoading}
+                        onStart={() => startQuickConnect(serverUrl)}
+                        onStop={stopQuickConnect}
+                        url={serverUrl}
+                    />
+                )}
+            </Stack>
+        </form>
+    );
+
+    if (sail) {
+        return (
+            <AnimatedPage>
+                <SailSignInCard title="Sign in to your music server">{signInForm}</SailSignInCard>
+            </AnimatedPage>
+        );
+    }
+
     return (
         <AnimatedPage>
             <PageHeader />
             <Center style={{ height: '100%', width: '100vw' }}>
                 <Paper p="xl" style={{ maxWidth: '400px', width: '100%' }}>
-                    <form onSubmit={handleSubmit}>
-                        <Stack gap="xl">
-                            <Stack align="center" gap="md">
-                                <img
-                                    alt={serverDisplayName}
-                                    height="80"
-                                    src={serverIcon}
-                                    width="80"
-                                />
-                                <Text fw={600} size="xl">
-                                    {serverName}
-                                </Text>
-                                {serverName && (
-                                    <Text c="dimmed" size="sm">
-                                        {serverDisplayName}
-                                    </Text>
-                                )}
-                            </Stack>
-
-                            <Stack gap="md">
-                                <IgnoreCorsSslSwitches />
-                                {serverType === ServerType.JELLYFIN && (
-                                    <JellyfinSignInMethodPicker
-                                        onChange={(method) => {
-                                            setSignInMethod(method);
-                                            if (method !== 'quickConnect') stopQuickConnect();
-                                        }}
-                                        value={signInMethod}
-                                    />
-                                )}
-                                {!showQuickConnect && (
-                                    <>
-                                        <TextInput
-                                            data-autofocus
-                                            label={t('form.addServer.input', {
-                                                context: 'username',
-                                            })}
-                                            required
-                                            variant="filled"
-                                            {...form.getInputProps('username')}
-                                        />
-                                        <PasswordInput
-                                            label={t('form.addServer.input', {
-                                                context: 'password',
-                                            })}
-                                            required
-                                            variant="filled"
-                                            {...form.getInputProps('password')}
-                                        />
-                                    </>
-                                )}
-                            </Stack>
-
-                            {!showQuickConnect && (
-                                <Button
-                                    disabled={isSubmitDisabled}
-                                    fullWidth
-                                    loading={isLoading}
-                                    type="submit"
-                                    variant="filled"
-                                >
-                                    {t('common.login', {
-                                        defaultValue: 'Login',
-                                    })}
-                                </Button>
-                            )}
-                            {showQuickConnect && (
-                                <JellyfinQuickConnectButton
-                                    code={quickConnectCode}
-                                    isLoading={isQuickConnectLoading}
-                                    onStart={() => startQuickConnect(serverUrl)}
-                                    onStop={stopQuickConnect}
-                                    url={serverUrl}
-                                />
-                            )}
-                        </Stack>
-                    </form>
+                    {signInForm}
                 </Paper>
             </Center>
         </AnimatedPage>
