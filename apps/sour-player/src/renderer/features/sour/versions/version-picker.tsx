@@ -9,7 +9,7 @@ import { type GroupSong } from '/@/renderer/features/group-play/store/group-play
 import { getSongById } from '/@/renderer/features/player/utils';
 import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
 import { SongPicker } from '/@/renderer/features/sour/components/song-picker';
-import { useMyProfile, useSourStore } from '/@/renderer/features/sour/store/sour.store';
+import { useMyProfile } from '/@/renderer/features/sour/store/sour.store';
 import {
     splitEars,
     swapEars,
@@ -21,16 +21,20 @@ import {
     heartVersion,
     inStep,
     isOldHermes,
+    KIND_NAMES,
     loadVersions,
     ORIGINAL,
     type SongVersion,
     startWithVersion,
+    useAskedByMe,
     useHeartedIds,
     useLoaded,
     useMyPlays,
     useSongVersions,
     useVersions,
+    VERSION_KINDS,
     type VersionedSong,
+    type VersionKind,
     versionLabel,
     versionsApi,
     versionsOf,
@@ -122,10 +126,52 @@ const refresh = () => void loadVersions().catch(() => undefined);
 const heartFailed = (e: Error) =>
     isOldHermes(e) ? toast.warn({ message: e.message }) : toast.error({ message: e.message });
 
+// (0.17) what kind of version it is: picked from a short list (null: nothing in particular)
+const askKind = (v: SongVersion) => {
+    const id = `sour-kind-${Date.now()}`;
+    const Form = () => {
+        const [busy, setBusy] = useState<null | string>(null);
+        const pick = async (kind: null | VersionKind) => {
+            setBusy(kind ?? 'none');
+            try {
+                await versionsApi.kind(v, kind);
+                closeModal(id);
+                refresh();
+            } catch (e) {
+                heartFailed(e as Error);
+            } finally {
+                setBusy(null);
+            }
+        };
+        return (
+            <Group gap="xs">
+                {VERSION_KINDS.map((k) => (
+                    <Button
+                        key={k}
+                        loading={busy === k}
+                        onClick={() => void pick(k)}
+                        variant={v.kind === k ? 'filled' : 'default'}
+                    >
+                        {KIND_NAMES[k]}
+                    </Button>
+                ))}
+                <Button
+                    loading={busy === 'none'}
+                    onClick={() => void pick(null)}
+                    variant={v.kind ? 'default' : 'filled'}
+                >
+                    Nothing in particular
+                </Button>
+            </Group>
+        );
+    };
+    openModal({ children: <Form />, modalId: id, title: `What kind of version is ${v.label}?` });
+};
+
 const VersionTools = ({ entry, v }: { entry: VersionedSong; v: SongVersion }) => {
-    const me = useSourStore((s) => s.me);
     const admin = !!useMyProfile().data?.admin;
-    const mine = !!me && v.profile === me.id;
+    // (0.17) asked for by my profile, or by my Navidrome account on another computer
+    const mine = useAskedByMe(v);
     const run = (work: () => Promise<unknown>, done: string) =>
         work()
             .then(() => {
@@ -180,6 +226,14 @@ const VersionTools = ({ entry, v }: { entry: VersionedSong; v: SongVersion }) =>
                         }
                     >
                         Rename
+                    </DropdownMenu.Item>
+                )}
+                {(admin || mine) && (
+                    <DropdownMenu.Item
+                        leftSection={<Icon icon="disc" />}
+                        onClick={() => askKind(v)}
+                    >
+                        What kind it is
                     </DropdownMenu.Item>
                 )}
                 {admin && (
@@ -288,7 +342,10 @@ export const VersionList = ({
                     inStep(entry, r.id) &&
                     inStep(entry, heard.hear) &&
                     inStep(entry, heard.loaded);
+                // (0.17) what kind it is, unless its name says so already
+                const kind = r.v?.kind && r.v.kind !== 'other' ? KIND_NAMES[r.v.kind] : '';
                 const sub = [
+                    kind && !r.label.toLowerCase().includes(kind.toLowerCase()) ? kind : '',
                     time(r.seconds),
                     // (it, or what's playing, doesn't line up: no switching in step)
                     current && !on && !(inStep(entry, r.id) && inStep(entry, heard.loaded))
