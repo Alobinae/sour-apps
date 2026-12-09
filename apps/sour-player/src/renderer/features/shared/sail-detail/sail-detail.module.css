@@ -297,7 +297,7 @@
     display: flex;
     flex-wrap: wrap;
     grid-area: actions;
-    gap: 10px;
+    gap: 8px;
     align-items: center;
     min-width: 0;
 }
@@ -309,7 +309,7 @@
     align-items: center;
     justify-content: center;
     height: 40px;
-    padding: 0 18px;
+    padding: 0 16px;
     font: inherit;
     font-size: 14px;
     font-weight: 600;
