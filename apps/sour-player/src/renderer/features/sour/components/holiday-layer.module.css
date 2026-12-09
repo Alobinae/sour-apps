@@ -76,3 +76,14 @@
 :global(html.sour-sail.sour-phone) .greeting {
     bottom: var(--phone-bottom-space, 160px);
 }
+
+/* the iPhone's "newer build" line (about 42px tall) sits where the greeting would: the greeting goes up above it */
+@media (width <= 768px) {
+    :global(html.sour-ios-notice) .greeting {
+        bottom: calc(150px + env(safe-area-inset-bottom, 0px) + 60px);
+    }
+}
+
+:global(html.sour-ios-notice.sour-sail.sour-phone) .greeting {
+    bottom: calc(var(--phone-bottom-space, 160px) + 60px);
+}

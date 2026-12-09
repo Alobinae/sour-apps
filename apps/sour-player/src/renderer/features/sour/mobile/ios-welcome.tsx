@@ -320,7 +320,15 @@ export const IosUpdateNotice = () => {
         };
     }, [url]);
 
-    if (!newest || newest === seen) return null;
+    // while the line shows, the holiday greeting (same height on phones) moves up above it
+    const showing = !!newest && newest !== seen;
+    useEffect(() => {
+        if (!showing) return undefined;
+        document.documentElement.classList.add('sour-ios-notice');
+        return () => document.documentElement.classList.remove('sour-ios-notice');
+    }, [showing]);
+
+    if (!showing) return null;
 
     const close = () => {
         try {

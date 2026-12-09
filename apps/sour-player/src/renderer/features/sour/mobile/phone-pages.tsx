@@ -215,6 +215,7 @@ export const PhoneLibrary = () => {
                             >
                                 <ItemImage
                                     className={styles.rowImage}
+                                    containerClassName={styles.rowImage}
                                     id={p.imageId}
                                     itemType={LibraryItem.PLAYLIST}
                                     type="table"

@@ -301,6 +301,7 @@ export const PhoneOffline = () => {
                                 >
                                     <ItemImage
                                         className={styles.albumImage}
+                                        containerClassName={styles.albumImage}
                                         id={a.imageId}
                                         itemType={LibraryItem.SONG}
                                         type="itemCard"
@@ -368,6 +369,7 @@ export const PhoneOffline = () => {
                                     >
                                         <ItemImage
                                             className={styles.rowImage}
+                                            containerClassName={styles.rowImage}
                                             id={song.imageId}
                                             itemType={LibraryItem.SONG}
                                             type="table"
@@ -773,6 +775,7 @@ export const PhoneLibraryTab = () => {
                                             : styles.cardImage
                                         : styles.rowImage
                                 }
+                                containerClassName={grid ? undefined : styles.rowImage}
                                 id={it.imageId}
                                 itemType={itemType}
                                 type={grid ? 'itemCard' : 'table'}
