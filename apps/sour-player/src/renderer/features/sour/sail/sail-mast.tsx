@@ -11,7 +11,7 @@ import { openPeople, openProfile } from '/@/renderer/features/sour/components/pe
 import { ProfileAvatar } from '/@/renderer/features/sour/components/profile-bits';
 import { InboxButton } from '/@/renderer/features/sour/components/social10';
 import { openSourStudio } from '/@/renderer/features/sour/components/sour-studio';
-import { useBotAccess } from '/@/renderer/features/sour/discord-bot/bot-api';
+import { useBoxAccess } from '/@/renderer/features/sour/sour-box/box-api';
 import { toggleStage, useStageOpen } from '/@/renderer/features/sour/stage/sour-stage';
 import { useMyProfile, useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { AppMenu } from '/@/renderer/features/titlebar/components/app-menu';
@@ -108,7 +108,7 @@ const SailTabs = () => {
     const { pathname } = useLocation();
     const simple = useSourStore((s) => !!s.look.simple);
     const calm = useSourStore((s) => !!s.look.reducedMotion || !!s.look.simple);
-    const bot = useBotAccess();
+    const bot = useBoxAccess();
     const stageOpen = useStageOpen();
 
     const library: MenuEntry[] = [
