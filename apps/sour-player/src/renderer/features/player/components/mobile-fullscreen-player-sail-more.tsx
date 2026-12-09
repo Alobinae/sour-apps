@@ -54,12 +54,15 @@ const Tile = ({
     note,
     on,
     onClick,
+    pixel,
 }: {
     icon: keyof typeof AppIcon;
     label: string;
     note?: string;
     on?: boolean;
     onClick: () => void;
+    // a drawing from the pixel set by its own name (while the pixel set is on)
+    pixel?: string;
 }) => (
     <button
         aria-pressed={on === undefined ? undefined : on}
@@ -68,7 +71,7 @@ const Tile = ({
         type="button"
     >
         <span className={styles.tileIcon}>
-            <Icon fill={on ? 'inherit' : undefined} icon={icon} size={20} />
+            <Icon fill={on ? 'inherit' : undefined} icon={icon} pixel={pixel} size={20} />
         </span>
         <span className={styles.tileLabel}>{label}</span>
         {note && <span className={styles.tileNote}>{note}</span>}
@@ -222,7 +225,12 @@ export const MoreSheet = ({
                             />
                         )}
                         {!hidden.includes('stage') && (
-                            <Tile icon="sparkles" label="Sour Stage" onClick={() => stage()} />
+                            <Tile
+                                icon="sparkles"
+                                label="Sour Stage"
+                                onClick={() => stage()}
+                                pixel="stage"
+                            />
                         )}
                         {!hidden.includes('video') && video && (
                             <Tile

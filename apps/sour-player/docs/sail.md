@@ -106,7 +106,12 @@ Everything derives from the theme variables, so skins and Customize colors keep 
 - **Buttons**: pill-shaped; primary = accent fill; secondary = `--sail-surface-2`; icon buttons 36px round.
 - **Panels / sheets / drawers**: `--sail-surface` on `--sail-bg`, radius `--sail-r-l`, 1px `--sail-line` border.
 - **Icons**: Sail turns on the pixel icon set (`setIconStyle('pixel')` from
-  `src/shared/components/icon/icon-style.ts`); use `<Icon icon=...>` everywhere, never react-icons directly.
+  `src/shared/components/icon/icon-style.ts`) on computers and phones alike (`iconStyleFor` in
+  `skins/look-kind.ts`; Pixel or Line picked by hand in Sour Studio > Layout > Icon drawings still wins); use
+  `<Icon icon=...>` everywhere, never react-icons directly. `pixel-icons.ts` maps icon names to the owner's
+  drawings (`src/shared/components/icon/pixel`); for one spot only use `<Icon icon=... pixel="drawing">`.
+  A pixel drawing is a masked `<span>` painted in its text colour, so CSS that colours an icon targets a class
+  on the `<Icon>` (or its wrapper), never `svg` alone.
 - **Motion**: 160-220ms with `--sail-ease`. Under `html.sour-calm` (reduced motion or simple mode) use fades
   only, no movement.
 

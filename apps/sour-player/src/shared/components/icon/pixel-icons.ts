@@ -1,3 +1,5 @@
+import { CITRUS } from '/@/shared/citrus';
+
 // Sour's pixel icon set: one white PNG per drawing (alpha = the drawing), painted in the
 // current text color through a CSS mask, so themes and accent colors still apply.
 // Names are the file names in ./pixel; *_fill files are solid versions for "filled" states.
@@ -12,9 +14,11 @@ const url = (name: string): string | undefined => files[`./pixel/${name}.png`];
 // AppIcon name -> pixel drawing. Icons missing here keep their line drawing.
 const PIXEL_FOR: Record<string, string> = {
     add: 'add',
+    album: 'music',
     bell: 'notifications',
     cache: 'cloud',
-    citrus: 'orange',
+    // the Sour mark, as in the Sail mast: Sour Player's lemon, Citrus Player's orange
+    citrus: CITRUS ? 'orange' : 'lemon',
     clipboardCopy: 'copy',
     collection: 'library',
     delete: 'delete',
@@ -22,6 +26,7 @@ const PIXEL_FOR: Record<string, string> = {
     duration: 'recent',
     edit: 'edit',
     ellipsisHorizontal: 'more',
+    emptyAlbumImage: 'music',
     emptySongImage: 'music',
     error: 'error',
     expand: 'fullscreen',
@@ -30,10 +35,12 @@ const PIXEL_FOR: Record<string, string> = {
     fileJson: 'file',
     folder: 'open',
     folderClosed: 'folder',
+    goToItem: 'diagonal_arrow',
     history: 'recent',
     home: 'home',
     house: 'home',
     info: 'info',
+    itemAlbum: 'music',
     itemSong: 'note',
     keyboard: 'keybinds',
     languages: 'language',
@@ -60,6 +67,7 @@ const PIXEL_FOR: Record<string, string> = {
     playlistAdd: 'playlist_alt',
     plus: 'add',
     queue: 'queue',
+    radio: 'online',
     refresh: 'sync',
     remove: 'remove',
     save: 'save',
@@ -76,6 +84,7 @@ const PIXEL_FOR: Record<string, string> = {
     volumeMute: 'mute',
     volumeNormal: 'volume_down',
     warn: 'warning',
+    waves: 'equalizer',
     wifiOff: 'offline',
     wifiOn: 'online',
     x: 'close',

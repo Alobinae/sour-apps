@@ -32,13 +32,14 @@
     color: var(--theme-colors-foreground);
 }
 
-.active svg {
-    color: var(--theme-colors-primary);
-}
-
 .icon-wrap {
     position: relative;
     display: inline-flex;
+}
+
+/* the icon (a line drawing or a pixel one, which paints in its text colour) */
+.active .icon-wrap {
+    color: var(--theme-colors-primary);
 }
 
 .badge {
@@ -126,7 +127,7 @@
     box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--sail-accent) 80%, transparent);
 }
 
-.sail .active svg {
+.sail .active .icon-wrap {
     color: inherit;
 }
 

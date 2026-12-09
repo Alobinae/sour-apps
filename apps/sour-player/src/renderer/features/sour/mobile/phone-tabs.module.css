@@ -488,7 +488,8 @@
     white-space: nowrap;
 }
 
-.tile svg {
+/* (a class, not svg: the pixel drawings are masked spans that paint in their text colour) */
+.tile .icon {
     color: var(--theme-colors-primary);
 }
 
@@ -575,7 +576,7 @@
     border-radius: 999px;
 }
 
-.sail .search-bar svg {
+.sail .search-bar .icon {
     color: var(--s-fg);
 }
 
@@ -598,7 +599,7 @@
     background: var(--s-surface-2);
 }
 
-.sail .chip svg {
+.sail .chip .icon {
     color: var(--s-accent);
 }
 
@@ -804,7 +805,7 @@
     border-radius: var(--s-r-m);
 }
 
-.sail .tile svg {
+.sail .tile .icon {
     color: var(--s-accent);
 }
 
