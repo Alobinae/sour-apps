@@ -51,8 +51,14 @@ welcome screen. **Phone settings > Change address** opens the welcome screen ove
 
 Updates: web fixes no longer arrive through Hermes Music; they need a new app build. When Hermes Music 3.17.3+
 says a newer iPhone build is out (`/api/iphone.ipa?info=1`, the newest `ios-v...` release; asked by the native
-`newestApp`, because Hermes Music doesn't send CORS headers for it), one line at the top says so and tells
-people to update in SideStore. Closing it hides it for that version. Nothing shows when Hermes Music doesn't say.
+`newestApp`, because Hermes Music doesn't send CORS headers for it), one line says so and tells people to
+update in SideStore. It sits at the bottom, just above the mini player and tab bar (`--phone-bottom-space`), so
+page headers stay free. Closing it hides it for that version. Nothing shows when Hermes Music doesn't say.
+
+Offline songs are kept in the page's CacheStorage (`src/renderer/features/sour/mobile/offline.ts`). WebKit only
+keeps http(s) addresses there, so from `capacitor://localhost` the copies are filed under
+`https://sour-offline.invalid/app/__offline/<id>` (never asked for over the network). At every start a song
+listed as saved whose copy is gone (iOS cleared the storage) comes off the list and downloads again.
 
 ### Moving up from an app before 0.17
 
@@ -60,10 +66,15 @@ Apps before 0.17 ran Sour Player from Hermes Music's `/app/` page, so their sett
 address's page storage, and their saved address is `sourHermesApp` (`http://host:3340/app/`). On the first
 start of the new app, `savedServer` reports `legacy: true`; the welcome screen then calls `legacyData`, which
 opens a hidden web view "at" each address the old app used (`loadHTMLString` with that base URL, nothing is
-loaded from the network) and reads its `localStorage`. When the new page has no login of its own, it takes
-over every key of the page that was signed in (or the first one) and reloads: the person stays signed in with
-their settings, look and profile. IndexedDB (offline song list, cached lyrics) doesn't move. It runs once
-(`sourMovedIn`). The old address becomes the Hermes Music address.
+loaded from the network) and reads its `localStorage` and the two IndexedDB stores the app uses
+(`keyval-store/keyval`: the queue, the Home background, cached lyrics; `sour-player/kv`: the Sour Stage
+background), pictures as base64 in the `{ __sourBlob, type, name }` form of 0.16.3's desktop handoff. When the
+new page has no login of its own, it takes over every key and record of the page that was signed in (or the
+first one; `src/renderer/features/sour/mobile/ios-move-in.ts`) and reloads: the person stays signed in with
+their settings, look, profile, queue and background pictures. The saved offline songs don't move (their copies
+sit in the old address's browser cache): the list of them is emptied, and the playlists, albums, songs and
+favourites picked for offline download again on Wi-Fi. It runs once (`sourMovedIn`). The old address becomes
+the Hermes Music address.
 
 Old apps that keep loading Hermes Music's `/app/` page get the 0.17 web build there once Hermes Music 3.18 is
 out. That page still works in them (Change address uses their `setServer`, which goes back to their own
@@ -94,8 +105,10 @@ Tailscale-style IP and name) and a mock music server (`ios-check/mock-subsonic.c
 
 - `new`: a fresh install; the welcome screen (a page that isn't Hermes Music is turned down, then the
   Tailscale-style name), the sign-in, tabs, an album, a song playing, Now Playing upright and sideways, the
-  newer-build line, a second start (straight in, signed in), Change address to the IP; then with Hermes
-  Music stopped: the app still starts signed in, the music server still works, Change address > Keep.
+  newer-build line, a second start (straight in, signed in), Change address to the IP; an album downloaded
+  for offline, then with the music server stopped the app starts again and a saved song plays (CacheStorage
+  under `capacitor://`); then with Hermes Music stopped: the app still starts signed in, the music server
+  still works, Change address > Keep.
 - `upgrade`: the app friends have now (built from Alobinae/feishin's `v0.16.2` tag with that release's web
   build) signs in; Hermes Music then serves this web build at `/app/` (still signed in, the newer-build line
   shows); then this app is installed over it (no welcome screen, still signed in, the address kept).

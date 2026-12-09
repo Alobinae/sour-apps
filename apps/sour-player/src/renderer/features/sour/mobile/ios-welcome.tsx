@@ -5,13 +5,12 @@ import { create } from 'zustand';
 import styles from './ios-welcome.module.css';
 
 import { repickHermes } from '/@/renderer/auth/address-picker';
-import { DEVICE_KEY, vault } from '/@/renderer/auth/vault';
 import {
     useHermesUrl,
     useHermesVideoStore,
 } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import { isIosApp, sourMedia } from '/@/renderer/features/sour/mobile/android';
-import { useAuthStore } from '/@/renderer/store/auth.store';
+import { moveIn } from '/@/renderer/features/sour/mobile/ios-move-in';
 import { CITRUS_BUILD } from '/@/shared/citrus';
 import { Button } from '/@/shared/components/button/button';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -40,25 +39,34 @@ interface Saved {
     url?: string;
 }
 
-// `done`: the welcome screen was passed in this start (a Hermes Music address emptied in Settings later on
-// doesn't bring it back over the page); `changing`: Change address asked for it
+// `done`: this start has had a Hermes Music address (kept from before, put back from the vault by RestoreGate,
+// or the welcome screen passed). From then on an address emptied in Settings (Music videos has a box for it)
+// never brings the welcome screen back: that would take the whole app away mid-song. `changing`: Change
+// address asked for the screen.
 const useGate = create<{ changing: boolean; done: boolean }>(() => ({
     changing: false,
-    done: false,
+    done: BUNDLED && !!useHermesVideoStore.getState().url,
 }));
+
+if (BUNDLED) {
+    useHermesVideoStore.subscribe((state) => {
+        if (state.url && !useGate.getState().done) useGate.setState({ done: true });
+    });
+}
 
 export const openIosWelcome = () => {
     closeAllModals();
     useGate.setState({ changing: true });
 };
 
-// 'first': the app has no Hermes Music address yet (only the welcome screen shows); 'change': over the app
+// 'first': the app has no Hermes Music address yet (only the welcome screen shows); 'change': over the app.
+// Only yes/no answers are read from the stores, so typing an address elsewhere doesn't redraw the app around
+// it (and nothing at all outside the iPhone app).
 export const useIosWelcome = (): 'change' | 'first' | null => {
-    const url = useHermesUrl();
-    const changing = useGate((s) => s.changing);
-    const done = useGate((s) => s.done);
-    if (!BUNDLED) return null;
-    if (!url && !done) return 'first';
+    const first = useHermesVideoStore((s) => BUNDLED && !s.url);
+    const blocked = useGate((s) => !s.done);
+    const changing = useGate((s) => BUNDLED && s.changing);
+    if (first && blocked) return 'first';
     return changing ? 'change' : null;
 };
 
@@ -76,54 +84,7 @@ const takeAddress = (url: string, id?: string) => {
     repickHermes(true).catch(() => undefined);
 };
 
-// ---- moving in from an app before 0.17 (once): its pages ran from Hermes Music's /app/, so its settings and
-// login sit in that address's page storage. SourMedia.swift reads them out; this page takes them over when it
-// has no login of its own, then starts again with them.
-
-interface LegacyPage {
-    items: Record<string, unknown>;
-    origin: string;
-}
-
-const signedIn = (items: Record<string, unknown>) => {
-    try {
-        const auth = JSON.parse(String(items.store_authentication ?? ''));
-        return !!auth?.state?.currentServer?.credential;
-    } catch {
-        return false;
-    }
-};
-
-const moveIn = async (): Promise<boolean> => {
-    const res = await sourMedia('legacyData').catch(() => null);
-    const pages: LegacyPage[] = [];
-    for (const page of Array.isArray(res?.pages) ? res.pages : []) {
-        try {
-            const items = JSON.parse(page.items);
-            if (items && typeof items === 'object') pages.push({ items, origin: page.origin });
-        } catch {
-            // that page's storage couldn't be read
-        }
-    }
-    if (!pages.length || useAuthStore.getState().currentServer) return false;
-    const page = pages.find((p) => signedIn(p.items)) ?? pages[0];
-    let count = 0;
-    for (const [key, value] of Object.entries(page.items)) {
-        if (typeof value !== 'string') continue;
-        try {
-            localStorage.setItem(key, value);
-            count += 1;
-        } catch {
-            // storage full: the rest stays behind
-        }
-    }
-    // this phone's name for Hermes Music stays the same (the vault's copy wins at the next start)
-    const device = page.items['sour-device'];
-    if (typeof device === 'string' && /^[\w-]{4,40}$/.test(device)) {
-        await vault.set(DEVICE_KEY, device);
-    }
-    return count > 0;
-};
+// ---- moving in from an app before 0.17 (once): ios-move-in.ts
 
 // ---- the welcome screen
 
@@ -293,7 +254,7 @@ export const IosAddressSetting = () => {
 };
 
 // ---- a newer iPhone build: Hermes Music 3.17.3+ knows the newest one (/api/iphone.ipa?info=1, the newest
-// ios-v... release). One line at the top until it's closed, once per version. Nothing when Hermes Music
+// ios-v... release). One line above the mini player and tab bar until it's closed, once per version. Nothing when Hermes Music
 // doesn't say (older Hermes Music, can't reach it).
 
 const SEEN = 'sour-ios-update-seen';
