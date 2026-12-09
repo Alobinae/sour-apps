@@ -52,7 +52,7 @@ interface PlaylistDetailSongListHeaderFiltersProps {
     isSmartPlaylist?: boolean;
 }
 
-const PlaylistSongListFiltersModal = () => {
+export const PlaylistSongListFiltersModal = () => {
     const { t } = useTranslation();
     const { isSidebarOpen, setIsSidebarOpen } = useListContext();
     const { clear, query } = usePlaylistSongListFilters();
@@ -265,7 +265,13 @@ export const openSaveAndReplaceModal = (
     });
 };
 
-const SaveAndReplaceButton = ({ mode, songIds }: { mode?: 'edit' | 'view'; songIds: string[] }) => {
+export const SaveAndReplaceButton = ({
+    mode,
+    songIds,
+}: {
+    mode?: 'edit' | 'view';
+    songIds: string[];
+}) => {
     const { t } = useTranslation();
     const { playlistId } = useParams() as { playlistId: string };
     const { setMode } = useListContext();

@@ -19,7 +19,7 @@ import { Switch } from '/@/shared/components/switch/switch';
 import { Text } from '/@/shared/components/text/text';
 import { toast } from '/@/shared/components/toast/toast';
 
-const usePlaylistTheme = (playlistId: string) => {
+export const usePlaylistTheme = (playlistId: string) => {
     const url = useHermesUrl();
     return useQuery({
         enabled: !!url && !!playlistId,

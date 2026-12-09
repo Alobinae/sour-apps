@@ -1,0 +1,166 @@
+/*
+ * Sail playlist page (0.17). The song list scrolls inside the page (it is a long, virtual list), so the page
+ * is a column: the top and the bar stay put and the list fills what is left down to the floating player.
+ * Colours, radii and motion: the --s-* names from home/sail/sail-tokens.module.css.
+ */
+
+.stage {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+/* the top and the bar, in the page's reading width */
+.head {
+    position: relative;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+    max-width: var(--sail-page-narrow, 1100px);
+    padding: 28px 40px 0;
+    margin: 0 auto;
+}
+
+/* the songs: everything left under the bar */
+.list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    max-width: var(--sail-page-narrow, 1100px);
+    min-height: 0;
+    padding: 12px 40px 14px;
+    margin: 0 auto;
+}
+
+.list > div {
+    flex: 1;
+    min-height: 0;
+}
+
+.list-inner {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+/* the smart playlist's rules, while they're being edited: a panel under the songs */
+.rules {
+    flex: none;
+    width: 100%;
+    max-width: var(--sail-page-narrow, 1100px);
+    padding: 0 40px 14px;
+    margin: 0 auto;
+}
+
+.rules > * {
+    overflow: hidden;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+@media (width < 900px) {
+    .head {
+        gap: 14px;
+        padding: 16px 24px 0;
+    }
+
+    .list {
+        padding: 10px 24px 12px;
+    }
+
+    .rules {
+        padding: 0 24px 12px;
+    }
+}
+
+/* ---- the bar: search, songs or albums, sort and the list's own buttons ---- */
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    padding: 6px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: 26px;
+}
+
+.tabs {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+    padding: 3px;
+    background: var(--s-surface);
+    border-radius: 999px;
+}
+
+.tab {
+    height: 30px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--s-muted);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    transition:
+        background-color 180ms var(--s-ease),
+        color 180ms var(--s-ease);
+}
+
+.tab:hover:not(:disabled) {
+    color: var(--s-fg);
+}
+
+.tab:focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: 2px;
+}
+
+.tab:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.tab-on,
+.tab-on:hover:not(:disabled) {
+    color: var(--s-on-accent);
+    background: var(--s-accent);
+}
+
+.tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    align-items: center;
+    margin-left: auto;
+}
+
+/* while the order or the rules are being edited: a second line with save and cancel */
+.editing {
+    display: flex;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 6px 4px 0 12px;
+    border-top: 1px solid var(--s-line);
+}
+
+.editing-note {
+    margin-right: auto;
+    font-size: 13px;
+    color: var(--s-muted);
+}
