@@ -504,6 +504,7 @@
     color: inherit;
     text-align: left;
     cursor: pointer;
+    user-select: none;
     background: transparent;
     border: 0;
     border-radius: var(--s-r-m);
@@ -512,6 +513,15 @@
 
 .folder:hover {
     background: var(--s-surface);
+}
+
+/* picked with Ctrl or Shift click (the same shade as a picked song row) */
+.folder-picked {
+    background: color-mix(in srgb, var(--s-fg) 13%, transparent);
+}
+
+.folder-picked:hover {
+    background: color-mix(in srgb, var(--s-fg) 16%, transparent);
 }
 
 .folder:focus-visible {

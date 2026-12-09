@@ -136,7 +136,8 @@ export const SailCount = ({
     return <>{plural(count, word, many)}</>;
 };
 
-// Play / Shuffle for the whole list (as filtered and sorted), and Play next / Add to queue under "more"
+// Play / Shuffle for the whole list (as filtered and sorted), and Play next / Add to queue (also shuffled)
+// under "more"
 export const SailPlayPills = ({
     itemType,
     listQuery,
@@ -199,6 +200,18 @@ export const SailPlayButtons = ({ onPlay }: { onPlay: (type: Play) => void }) =>
                         onClick={() => onPlay(Play.LAST)}
                     >
                         Add to the queue
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item
+                        leftSection={<Icon icon="mediaShuffle" />}
+                        onClick={() => onPlay(Play.NEXT_SHUFFLE)}
+                    >
+                        Play next, shuffled
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item
+                        leftSection={<Icon icon="mediaShuffle" />}
+                        onClick={() => onPlay(Play.LAST_SHUFFLE)}
+                    >
+                        Add to the queue, shuffled
                     </DropdownMenu.Item>
                 </DropdownMenu.Dropdown>
             </DropdownMenu>
@@ -462,10 +475,10 @@ export const SailMenuPill = ({
                 </button>
             </DropdownMenu.Target>
             <DropdownMenu.Dropdown mah={360} style={{ overflowY: 'auto' }}>
-                {options.map((option) => (
+                {options.map((option, index) => (
                     <DropdownMenu.Item
                         isSelected={option.value === value}
-                        key={option.value || 'all'}
+                        key={`${index}-${option.value}`}
                         onClick={() => onPick(option.value)}
                     >
                         {option.label}
