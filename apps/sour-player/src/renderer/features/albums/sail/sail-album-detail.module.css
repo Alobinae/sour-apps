@@ -19,6 +19,36 @@
     }
 }
 
+/* phones: the page's edges closer in, room at the bottom for the floating player and the tab bar */
+:global(html.sour-phone) .page {
+    gap: 28px;
+    padding: 12px 14px var(--phone-bottom-space, 140px);
+}
+
+:global(html.sour-phone) .about {
+    gap: 20px;
+    padding: 18px;
+}
+
+:global(html.sour-phone) .labels {
+    margin-top: -16px;
+}
+
+:global(html.sour-phone) .shelf {
+    grid-auto-columns: min(40vw, 180px);
+    gap: 14px;
+}
+
+/* no hover on a phone: the play button stays on the cover, the cover doesn't lift */
+:global(html.sour-phone) .card:hover {
+    transform: none;
+}
+
+:global(html.sour-phone) .card-play {
+    opacity: 1;
+    transform: none;
+}
+
 .songs {
     display: flex;
     flex-direction: column;

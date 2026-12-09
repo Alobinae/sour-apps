@@ -9,6 +9,7 @@ import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
+import { useIsSailPhone } from '/@/renderer/features/shared/sail/use-sail-desktop';
 import { useDragDrop } from '/@/renderer/hooks/use-drag-drop';
 import { AppRoute } from '/@/renderer/router/routes';
 import { usePlayerSong } from '/@/renderer/store';
@@ -208,16 +209,18 @@ export const ArtistCard = ({ artist }: { artist: AlbumArtist }) => {
 
 // ---- song rows: cover, title over artists, album, heart, time ----
 // Double-click a row (or its play button) to play the list from that song; right-click for the song menu;
-// drag a row onto the queue or a playlist.
+// drag a row onto the queue or a playlist. (0.17) On a phone a tap plays and a long-press opens the menu.
 const SongRow = ({
     index,
     onPlay,
+    phone,
     playing,
     showFavorites,
     song,
 }: {
     index: number;
     onPlay: (song: Song) => void;
+    phone: boolean;
     playing: boolean;
     showFavorites: boolean;
     song: Song;
@@ -233,7 +236,7 @@ const SongRow = ({
         }),
         [song],
     );
-    const { isDragging, ref } = useDragDrop<HTMLLIElement>({ drag, isEnabled: true });
+    const { isDragging, ref } = useDragDrop<HTMLLIElement>({ drag, isEnabled: !phone });
     const openMenu = (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
@@ -247,9 +250,13 @@ const SongRow = ({
                 playing && styles.rowPlaying,
                 isDragging && styles.dragging,
             )}
+            onClick={(e) => {
+                if (!phone || (e.target as HTMLElement).closest('a, button')) return;
+                onPlay(song);
+            }}
             onContextMenu={openMenu}
             onDoubleClick={(e) => {
-                if ((e.target as HTMLElement).closest('a, button')) return;
+                if (phone || (e.target as HTMLElement).closest('a, button')) return;
                 onPlay(song);
             }}
             ref={ref}
@@ -360,6 +367,7 @@ export const SongRows = ({
     songs: Song[];
 }) => {
     const currentId = usePlayerSong()?.id;
+    const phone = useIsSailPhone();
     return (
         <ol className={styles.rows}>
             {songs.map((song, i) => (
@@ -367,6 +375,7 @@ export const SongRows = ({
                     index={i}
                     key={`${song.id}-${i}`}
                     onPlay={onPlay}
+                    phone={phone}
                     playing={song.id === currentId}
                     showFavorites={showFavorites}
                     song={song}

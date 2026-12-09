@@ -1049,3 +1049,201 @@
 :global(html.sour-calm) .photo-tools {
     transform: none;
 }
+
+/* ---------- phones (html.sour-phone: the Android app, a narrow window, the iPhone app) ----------
+   The picture in the middle over the name, Play all and Shuffle sharing the first row of buttons, 44px targets,
+   two covers to a row, song rows a thumb can use (a tap plays them), and the sub-pages' edges closer in with
+   room at the bottom for the floating player and the tab bar. */
+:global(html.sour-phone) .hero {
+    gap: 18px;
+    justify-items: center;
+    padding-top: 0;
+    text-align: center;
+}
+
+:global(html.sour-phone) .photo-wrap {
+    width: min(52vw, 220px);
+}
+
+:global(html.sour-phone) .info {
+    align-items: center;
+    width: 100%;
+}
+
+:global(html.sour-phone) .name {
+    font-size: clamp(32px, 10vw, 46px);
+}
+
+:global(html.sour-phone) .meta,
+:global(html.sour-phone) .actions,
+:global(html.sour-phone) .links {
+    justify-content: center;
+}
+
+:global(html.sour-phone) .bio {
+    align-items: center;
+    max-width: 100%;
+    text-align: left;
+}
+
+:global(html.sour-phone) .actions {
+    gap: 8px;
+    width: 100%;
+}
+
+:global(html.sour-phone) .actions > button:nth-child(-n + 2) {
+    flex: 1 1 calc(50% - 4px);
+    height: 48px;
+}
+
+:global(html.sour-phone) .actions button {
+    height: 44px;
+}
+
+:global(html.sour-phone) .round-button {
+    width: 44px;
+}
+
+:global(html.sour-phone) .rating {
+    flex-basis: 100%;
+    justify-content: center;
+    margin-left: 0;
+}
+
+:global(html.sour-phone) .link-pill {
+    height: 38px;
+    padding: 0 14px;
+}
+
+:global(html.sour-phone) .site {
+    width: 40px;
+    height: 40px;
+}
+
+:global(html.sour-phone) .head {
+    margin-bottom: 12px;
+}
+
+:global(html.sour-phone) .head-tools {
+    margin-left: 0;
+}
+
+:global(html.sour-phone) .songs-grid {
+    gap: 28px;
+}
+
+:global(html.sour-phone) .row {
+    grid-template-columns: 28px 44px minmax(0, 1fr) 40px 40px;
+    gap: 10px;
+    height: 62px;
+    padding: 0 2px 0 6px;
+    cursor: pointer;
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+:global(html.sour-phone) .row:hover {
+    background: transparent;
+}
+
+:global(html.sour-phone) .row:active {
+    background: var(--s-surface);
+}
+
+:global(html.sour-phone) .row-playing,
+:global(html.sour-phone) .row-playing:hover {
+    background: color-mix(in srgb, var(--s-accent) 14%, transparent);
+}
+
+:global(html.sour-phone) .row-cover {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+}
+
+:global(html.sour-phone) .row-title {
+    font-size: 15.5px;
+}
+
+:global(html.sour-phone) .row-album,
+:global(html.sour-phone) .row-time,
+:global(html.sour-phone) .row-play {
+    display: none;
+}
+
+:global(html.sour-phone) .row:hover .row-number {
+    opacity: 1;
+}
+
+:global(html.sour-phone) .row-heart,
+:global(html.sour-phone) .row-more {
+    width: 40px;
+    height: 44px;
+    opacity: 1;
+}
+
+:global(html.sour-phone) .grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(40vw, 170px), 1fr));
+    gap: 22px 14px;
+}
+
+:global(html.sour-phone) .card:hover {
+    transform: none;
+}
+
+:global(html.sour-phone) .play,
+:global(html.sour-phone) .card-more {
+    opacity: 1;
+    transform: none;
+}
+
+:global(html.sour-phone) .play {
+    right: 8px;
+    bottom: 8px;
+}
+
+:global(html.sour-phone) .card-more {
+    width: 36px;
+    height: 36px;
+}
+
+:global(html.sour-phone) .release-bar {
+    padding: 8px 8px 8px 16px;
+}
+
+:global(html.sour-phone) .search {
+    width: 100%;
+    height: 44px;
+}
+
+:global(html.sour-phone) .sub-head {
+    gap: 12px;
+    padding: 12px 16px 10px;
+}
+
+:global(html.sour-phone) .sub-back {
+    padding: 10px 16px 0;
+}
+
+:global(html.sour-phone) .sub-title {
+    font-size: 28px;
+}
+
+:global(html.sour-phone) .sub-actions {
+    flex-wrap: nowrap;
+    gap: 8px;
+    width: 100%;
+}
+
+:global(html.sour-phone) .sub-actions > button {
+    flex: 1 1 0;
+    height: 44px;
+}
+
+:global(html.sour-phone) .sub-table {
+    padding: 0 6px var(--phone-bottom-space, 140px);
+}
+
+:global(html.sour-phone) .back {
+    height: 40px;
+}

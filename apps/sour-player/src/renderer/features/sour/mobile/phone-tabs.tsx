@@ -1,15 +1,19 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import clsx from 'clsx';
+import { MouseEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { generatePath, useNavigate, useSearchParams } from 'react-router';
 
 import styles from './phone-tabs.module.css';
 
 import { api } from '/@/renderer/api';
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
+import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { useGroupPlayStore } from '/@/renderer/features/group-play/store/group-play.store';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
+import tokens from '/@/renderer/features/home/sail/sail-tokens.module.css';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { playlistsQueries } from '/@/renderer/features/playlists/api/playlists-api';
+import { useIsSailPhone } from '/@/renderer/features/shared/sail/use-sail-desktop';
 import { PeoplePanel } from '/@/renderer/features/sour/components/people';
 import { isNativeApp, onSourMedia, sourMedia } from '/@/renderer/features/sour/mobile/android';
 import { isIphone } from '/@/renderer/features/sour/mobile/ios-look';
@@ -43,6 +47,7 @@ import {
 import { Play, PlayerStatus } from '/@/shared/types/types';
 
 // The phone app's tabs in the 0.11 look (after Substreamer's layout): Home, Library, Offline, Friends, You.
+// (0.17) In the Sail look (Sail on a phone) the same pages wear Sail: its title, pills, surfaces and cover cards.
 
 const mb = (bytes: number) =>
     bytes >= 1024 ** 3
@@ -57,15 +62,18 @@ const TabPage = ({
     children: ReactNode;
     right?: ReactNode;
     title: string;
-}) => (
-    <div className={styles.page}>
-        <header className={styles.header}>
-            <h1>{title}</h1>
-            {right}
-        </header>
-        {children}
-    </div>
-);
+}) => {
+    const sail = useIsSailPhone();
+    return (
+        <div className={clsx(styles.page, sail && [tokens.tokens, styles.sail])}>
+            <header className={styles.header}>
+                <h1>{title}</h1>
+                {right}
+            </header>
+            {children}
+        </div>
+    );
+};
 
 // ---------- the search bar at the top of Home and Library (opens Search) ----------
 export const PhoneSearchBar = ({
@@ -485,7 +493,15 @@ const keep = (k: string, v: string) => {
     }
 };
 
-type Item = { id: string; imageId?: null | string; name: string; sub: string; to: string };
+// (data: the item itself, for its menu)
+type Item = {
+    data?: unknown;
+    id: string;
+    imageId?: null | string;
+    name: string;
+    sub: string;
+    to: string;
+};
 
 const useLibraryItems = (kind: Kind, serverId?: string) =>
     useInfiniteQuery({
@@ -503,6 +519,7 @@ const useLibraryItems = (kind: Kind, serverId?: string) =>
                     query: { ...query, sortBy: AlbumListSort.NAME },
                 } as any);
                 items = (r?.items ?? []).map((a: any) => ({
+                    data: a,
                     id: a.id,
                     imageId: a.imageId,
                     name: a.name,
@@ -515,6 +532,7 @@ const useLibraryItems = (kind: Kind, serverId?: string) =>
                     query: { ...query, sortBy: AlbumArtistListSort.NAME },
                 } as any);
                 items = (r?.items ?? []).map((a: any) => ({
+                    data: a,
                     id: a.id,
                     imageId: a.imageId,
                     name: a.name,
@@ -532,6 +550,7 @@ const useLibraryItems = (kind: Kind, serverId?: string) =>
                     query: { ...query, sortBy: PlaylistListSort.NAME },
                 } as any);
                 items = (r?.items ?? []).map((p: any) => ({
+                    data: p,
                     id: p.id,
                     imageId: p.imageId,
                     name: p.name,
@@ -545,6 +564,115 @@ const useLibraryItems = (kind: Kind, serverId?: string) =>
         staleTime: 5 * 60 * 1000,
     });
 
+// (0.17) Sail: cover cards (round for artists) with their play button always there, or rows with a "…"; a
+// long-press opens the same menu a right-click does
+const SailLibraryItems = ({
+    grid,
+    items,
+    itemType,
+}: {
+    grid: boolean;
+    items: Item[];
+    itemType: LibraryItem.ALBUM | LibraryItem.ALBUM_ARTIST | LibraryItem.PLAYLIST;
+}) => {
+    const navigate = useNavigate();
+    const player = usePlayer();
+    const server = useCurrentServer();
+    const round = itemType === LibraryItem.ALBUM_ARTIST;
+    const menu = (e: MouseEvent<HTMLElement>, it: Item) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!it.data) return;
+        ContextMenuController.call({ cmd: { items: [it.data as any], type: itemType }, event: e });
+    };
+    const play = (it: Item) => {
+        if (server?.id) player.addToQueueByFetch(server.id, [it.id], itemType, Play.NOW);
+    };
+    if (grid) {
+        return (
+            <div className={styles.sailGrid}>
+                {items.map((it) => (
+                    <div className={styles.sailCard} key={it.id} onContextMenu={(e) => menu(e, it)}>
+                        <div className={clsx(styles.sailArt, round && styles.sailArtRound)}>
+                            <button
+                                aria-label={it.name}
+                                className={styles.sailCover}
+                                onClick={() => navigate(it.to)}
+                                type="button"
+                            >
+                                <ItemImage
+                                    className={styles.sailImage}
+                                    containerClassName={styles.sailImage}
+                                    id={it.imageId}
+                                    itemType={itemType}
+                                    type="itemCard"
+                                />
+                            </button>
+                            <button
+                                aria-label={`Play ${it.name}`}
+                                className={styles.sailPlay}
+                                onClick={() => play(it)}
+                                onContextMenu={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                }}
+                                type="button"
+                            >
+                                <Icon icon="mediaPlay" size="md" />
+                            </button>
+                        </div>
+                        <button
+                            className={clsx(styles.sailCardText, round && styles.sailCenter)}
+                            onClick={() => navigate(it.to)}
+                            tabIndex={-1}
+                            type="button"
+                        >
+                            <span className={styles.sailCardTitle}>{it.name}</span>
+                            {it.sub && <span className={styles.sailCardSub}>{it.sub}</span>}
+                        </button>
+                    </div>
+                ))}
+            </div>
+        );
+    }
+    return (
+        <div className={styles.sailRows}>
+            {items.map((it) => (
+                <div className={styles.sailRow} key={it.id} onContextMenu={(e) => menu(e, it)}>
+                    <button
+                        className={styles.sailRowMain}
+                        onClick={() => navigate(it.to)}
+                        type="button"
+                    >
+                        <ItemImage
+                            className={clsx(styles.sailRowImage, round && styles.sailArtRound)}
+                            containerClassName={clsx(
+                                styles.sailRowImage,
+                                round && styles.sailArtRound,
+                            )}
+                            id={it.imageId}
+                            itemType={itemType}
+                            type="table"
+                        />
+                        <span className={styles.sailRowText}>
+                            <span className={styles.sailCardTitle}>{it.name}</span>
+                            {it.sub && <span className={styles.sailCardSub}>{it.sub}</span>}
+                        </span>
+                    </button>
+                    <button
+                        aria-label={`More for ${it.name}`}
+                        className={styles.sailRowMore}
+                        onClick={(e) => menu(e, it)}
+                        type="button"
+                    >
+                        <Icon icon="ellipsisHorizontal" size="md" />
+                    </button>
+                </div>
+            ))}
+        </div>
+    );
+};
+
 export const PhoneLibraryTab = () => {
     const navigate = useNavigate();
     const server = useCurrentServer();
@@ -557,6 +685,7 @@ export const PhoneLibraryTab = () => {
             : (saved(KIND_KEY, 'albums') as Kind),
     );
     const [grid, setGrid] = useState(() => saved(GRID_KEY, 'grid') === 'grid');
+    const sail = useIsSailPhone();
     const list = useLibraryItems(kind, server?.id);
     const items = list.data?.pages.flatMap((p) => p.items) ?? [];
     const [more, setMore] = useState<HTMLDivElement | null>(null);
@@ -625,33 +754,37 @@ export const PhoneLibraryTab = () => {
                     </button>
                 ))}
             </div>
-            <div className={grid ? styles.grid : styles.list}>
-                {items.map((it) => (
-                    <button
-                        className={grid ? styles.card : styles.songRow}
-                        key={it.id}
-                        onClick={() => navigate(it.to)}
-                        type="button"
-                    >
-                        <ItemImage
-                            className={
-                                grid
-                                    ? kind === 'artists'
-                                        ? styles.cardRound
-                                        : styles.cardImage
-                                    : styles.rowImage
-                            }
-                            id={it.imageId}
-                            itemType={itemType}
-                            type={grid ? 'itemCard' : 'table'}
-                        />
-                        <span className={grid ? styles.cardText : styles.rowText}>
-                            {it.name}
-                            {it.sub && <small>{it.sub}</small>}
-                        </span>
-                    </button>
-                ))}
-            </div>
+            {sail ? (
+                <SailLibraryItems grid={grid} items={items} itemType={itemType} />
+            ) : (
+                <div className={grid ? styles.grid : styles.list}>
+                    {items.map((it) => (
+                        <button
+                            className={grid ? styles.card : styles.songRow}
+                            key={it.id}
+                            onClick={() => navigate(it.to)}
+                            type="button"
+                        >
+                            <ItemImage
+                                className={
+                                    grid
+                                        ? kind === 'artists'
+                                            ? styles.cardRound
+                                            : styles.cardImage
+                                        : styles.rowImage
+                                }
+                                id={it.imageId}
+                                itemType={itemType}
+                                type={grid ? 'itemCard' : 'table'}
+                            />
+                            <span className={grid ? styles.cardText : styles.rowText}>
+                                {it.name}
+                                {it.sub && <small>{it.sub}</small>}
+                            </span>
+                        </button>
+                    ))}
+                </div>
+            )}
             <div className={styles.more} ref={setMore}>
                 {list.isFetching ? 'Loading...' : !items.length ? 'Nothing here yet' : ''}
             </div>
@@ -674,8 +807,10 @@ const LIBRARY_TILES: { icon: Parameters<typeof Icon>[0]['icon']; label: string; 
 
 export const PhoneHomeTop = () => {
     const navigate = useNavigate();
+    // (0.17) on the Sail Home (the page brings the Sail tokens)
+    const sail = useIsSailPhone();
     return (
-        <div className={styles.homeTop}>
+        <div className={clsx(styles.homeTop, sail && styles.sail)}>
             <PhoneSearchBar />
             <section aria-label="Library" className={styles.librarySection}>
                 <h2>Library</h2>

@@ -33,6 +33,8 @@ import {
     SailGlow,
 } from '/@/renderer/features/shared/sail-detail/sail-detail';
 import detail from '/@/renderer/features/shared/sail-detail/sail-detail.module.css';
+import { SailPhoneSongs } from '/@/renderer/features/shared/sail-detail/sail-phone-songs';
+import { useIsSailPhone } from '/@/renderer/features/shared/sail/use-sail-desktop';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
 import { AppRoute } from '/@/renderer/router/routes';
 import {
@@ -104,6 +106,8 @@ const SailAlbumTop = ({ album }: { album: Album }) => {
     const mutatingFavorite = addingFavorite || removingFavorite;
     const mutatingRating = useIsMutatingRating();
     const facts = useAlbumFacts(album);
+    // phones: Play and Shuffle with their words, the rest as round buttons
+    const phone = useIsSailPhone();
 
     const showRating =
         showRatings &&
@@ -187,6 +191,7 @@ const SailAlbumTop = ({ album }: { album: Album }) => {
                         </div>
                     )}
                     <SailAddMenu
+                        compact={phone}
                         extra={
                             <DropdownMenu.Item
                                 disabled={isPlayerFetching}
@@ -303,11 +308,14 @@ const AlbumAbout = ({ album }: { album: Album }) => {
 };
 
 // (0.17) An album in the Sail look: a big cover beside the title over a soft glow of the cover, the songs
-// (the shared song table), what else there is to know about it, and more albums by the same artist.
+// (the shared song table; on phones rows for a thumb), what else there is to know about it, and more albums by
+// the same artist.
 // The older looks keep album-detail-route.tsx's page.
 export const SailAlbumDetail = () => {
     const { albumId } = useParams() as { albumId: string };
     const serverId = useCurrentServerId();
+    // (phones: the songs as rows for a thumb instead of the table)
+    const phone = useIsSailPhone();
     const { data: album } = useSuspenseQuery(
         albumQueries.detail({ query: { id: albumId }, serverId }),
     );
@@ -321,7 +329,11 @@ export const SailAlbumDetail = () => {
                         <SailAlbumTop album={album} />
                         {album.songs && album.songs.length > 0 ? (
                             <section aria-label="Songs" className={styles.songs}>
-                                <AlbumDetailSongsTable sail songs={album.songs} />
+                                {phone ? (
+                                    <SailPhoneSongs discs numbered songs={album.songs} />
+                                ) : (
+                                    <AlbumDetailSongsTable sail songs={album.songs} />
+                                )}
                             </section>
                         ) : (
                             <p className={styles.empty}>This album has no songs on the server.</p>
