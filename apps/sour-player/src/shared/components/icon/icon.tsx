@@ -6,6 +6,7 @@ import {
     forwardRef,
     ImgHTMLAttributes,
     memo,
+    type Ref,
     useMemo,
 } from 'react';
 import { IconBaseProps } from 'react-icons';
@@ -181,6 +182,8 @@ import { PiMouseLeftClickFill, PiMouseRightClickFill } from 'react-icons/pi';
 import { RiPlayListAddLine, RiRepeat2Line, RiRepeatOneLine } from 'react-icons/ri';
 
 import styles from './icon.module.css';
+import { useIconStyle } from './icon-style';
+import { pixelIconUrl } from './pixel-icons';
 import lastfmLogoIcon from './lastfm_logo_icon.png';
 import listenbrainzLogoIcon from './listenbrainz_logo_icon.svg';
 import musicbrainzLogoIcon from './musicbrainz_logo_icon.svg';
@@ -483,6 +486,9 @@ const _Icon = forwardRef<HTMLDivElement, IconProps>((props, ref) => {
     const { animate, className, color, fill, icon, size = 'md' } = props;
 
     const IconComponent: ComponentType<any> = AppIcon[icon];
+    const iconStyle = useIconStyle();
+    const pixelUrl =
+        iconStyle === 'pixel' ? pixelIconUrl(icon, !!fill && fill !== 'transparent') : undefined;
 
     const colorClassToken = color ?? (fill && fill !== 'transparent' ? fill : undefined);
 
@@ -498,6 +504,27 @@ const _Icon = forwardRef<HTMLDivElement, IconProps>((props, ref) => {
             }),
         [animate, className, colorClassToken, fill, size],
     );
+
+    if (pixelUrl) {
+        const dim = isPredefinedSize(size)
+            ? undefined
+            : typeof size === 'number'
+              ? `${size}px`
+              : size;
+        return (
+            <span
+                aria-hidden
+                className={clsx(classNames, styles.pixel)}
+                ref={ref as unknown as Ref<HTMLSpanElement>}
+                style={
+                    {
+                        '--pixel-icon': `url("${pixelUrl}")`,
+                        ...(dim ? { height: dim, width: dim } : {}),
+                    } as CSSProperties
+                }
+            />
+        );
+    }
 
     return (
         <IconComponent

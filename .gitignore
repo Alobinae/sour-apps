@@ -7,4 +7,5 @@ out
 release
 .idea
 .scratch
-tsconfig.*.tsbuildinfo
+tsconfig.*.tsbuildinfotarget
+src-tauri/gen
