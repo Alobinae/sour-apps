@@ -107,7 +107,10 @@
 .sour-blind [class*='mini-player-module-backdrop'],
 .sour-blind [class*='sour-stage-module-card'],
 .sour-blind [class*='sour-stage-module-titles'],
-.sour-blind [class*='sour-stage-module-blur'] {
+.sour-blind [class*='sour-stage-module-glow'],
+.sour-blind [class*='sour-stage-module-picture'],
+.sour-blind [class*='video-module-backdrop'],
+.sour-blind [class*='video-module-stage-player'] {
     pointer-events: none;
     filter: blur(14px);
 }

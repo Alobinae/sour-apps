@@ -1,0 +1,326 @@
+/* ---------- the picture (both players) ---------- */
+.frame {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: #000;
+}
+
+.frame iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+/* Hermes Music's own copy of the video (a plain <video>) */
+.frame video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+}
+
+/* clicks stay with Sour Player (YouTube's own controls would fight the sync) */
+.shield {
+    position: absolute;
+    inset: 0;
+}
+
+.note {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #fff;
+    white-space: nowrap;
+    background: rgb(0 0 0 / 55%);
+    border-radius: 999px;
+}
+
+.frame .note {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 2;
+}
+
+/* ---------- the Stage's Video mode: the video as big as the Stage, its own colours around it ---------- */
+.stage-player {
+    --video-accent: var(--sail-accent, var(--theme-colors-primary, #f4d03f));
+    --video-ease: var(--sail-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    container-type: size;
+    overflow: hidden;
+    color: #fff;
+    background: #050506;
+}
+
+.glow {
+    position: absolute;
+    inset: -12%;
+    z-index: 0;
+    pointer-events: none;
+    background-position: center;
+    background-size: cover;
+    opacity: 0.55;
+    filter: blur(64px) saturate(1.5) brightness(0.75);
+}
+
+.stage-player .frame {
+    width: min(100cqw, 100cqh * 16 / 9);
+    animation: video-in 0.7s var(--video-ease);
+}
+
+/* the line being sung, as subtitles */
+.subtitle {
+    position: absolute;
+    right: 8%;
+    bottom: clamp(96px, 16cqh, 150px);
+    left: 8%;
+    z-index: 2;
+    font-size: clamp(1.2rem, 3.2cqw, 2.8rem);
+    font-weight: 800;
+    line-height: 1.2;
+    color: #fff;
+    text-align: center;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+    text-shadow:
+        0 2px 14px rgb(0 0 0 / 85%),
+        0 0 2px rgb(0 0 0 / 90%);
+    pointer-events: none;
+}
+
+/* the song (bottom left) and the "..." menu (bottom right), over a soft shade */
+.caption-bar {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 3;
+    display: flex;
+    gap: 20px;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 96px clamp(20px, 3vw, 44px) clamp(18px, 3vh, 32px);
+    pointer-events: none;
+    background: linear-gradient(transparent, rgb(0 0 0 / 62%));
+    transition: opacity 0.4s var(--video-ease);
+}
+
+.caption {
+    min-width: 0;
+    pointer-events: auto;
+}
+
+.corner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: flex-end;
+    pointer-events: auto;
+}
+
+.more {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: #fff;
+    cursor: pointer;
+    background: rgb(255 255 255 / 12%);
+    border: 1px solid rgb(255 255 255 / 14%);
+    border-radius: 999px;
+    backdrop-filter: blur(14px);
+    transition: background 0.18s var(--video-ease);
+}
+
+.more:hover,
+.more[aria-expanded='true'] {
+    background: rgb(255 255 255 / 22%);
+}
+
+.more:focus-visible,
+.timing button:focus-visible {
+    outline: 2px solid var(--video-accent);
+    outline-offset: 2px;
+}
+
+/* the timing nudge (from the menu) */
+.timing {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    padding: 4px;
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    background: rgb(0 0 0 / 45%);
+    border: 1px solid rgb(255 255 255 / 12%);
+    border-radius: 999px;
+    backdrop-filter: blur(14px);
+    animation: video-in 0.22s var(--video-ease);
+}
+
+.timing > span {
+    min-width: 4.4em;
+    text-align: center;
+}
+
+.timing button {
+    display: inline-grid;
+    place-items: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 10px;
+    font: inherit;
+    font-size: 13px;
+    color: #fff;
+    cursor: pointer;
+    background: rgb(255 255 255 / 10%);
+    border: 0;
+    border-radius: 999px;
+}
+
+.timing button:hover {
+    background: rgb(255 255 255 / 20%);
+}
+
+.timing .save {
+    color: var(--sail-on-accent, #141414);
+    background: var(--video-accent);
+}
+
+.timing .save:hover {
+    background: var(--video-accent);
+    filter: brightness(1.08);
+}
+
+/* phones: the video sits across the screen with a little air, the song under it */
+@container (max-width: 560px) {
+    .stage-player .frame {
+        width: calc(100cqw - 24px);
+        border-radius: 14px;
+    }
+
+    .subtitle {
+        bottom: 92px;
+        font-size: 1.15rem;
+    }
+
+    .caption-bar {
+        padding: 40px 14px 12px;
+    }
+}
+
+/* ---------- the small window in the corner ---------- */
+.floating-player {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+}
+
+.floating-player .frame {
+    border-radius: 10px;
+}
+
+.floating {
+    position: fixed;
+    right: 16px;
+    bottom: 110px;
+    z-index: 900;
+    width: 360px;
+    padding: 6px;
+    background: var(--theme-colors-surface, #222);
+    border-radius: 14px;
+    box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
+}
+
+.floating-tools {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 3;
+    display: flex;
+    gap: 4px;
+    padding: 2px;
+    background: rgb(0 0 0 / 50%);
+    border-radius: 8px;
+}
+
+/* ---------- the video behind the Sour Stage ---------- */
+
+/* fills it like a cover picture (an iframe can't be told to "cover", so it's made bigger than the Stage in both
+   directions and centred), dimmed so the words stay readable */
+.backdrop,
+.backdrop-blur {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    animation: video-in 1.2s ease;
+}
+
+.backdrop iframe,
+.backdrop-blur iframe {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 177.78vh);
+    height: max(100%, 56.25vw);
+    border: 0;
+    transform: translate(-50%, -50%);
+}
+
+.backdrop iframe {
+    filter: brightness(0.55);
+}
+
+.backdrop-blur iframe {
+    filter: blur(26px) brightness(0.6) saturate(1.2);
+    transform: translate(-50%, -50%) scale(1.15);
+}
+
+.backdrop video,
+.backdrop-blur video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.backdrop video {
+    filter: brightness(0.55);
+}
+
+.backdrop-blur video {
+    filter: blur(26px) brightness(0.6) saturate(1.2);
+    transform: scale(1.15);
+}
+
+@keyframes video-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}

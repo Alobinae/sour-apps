@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { useVideoList } from '/@/renderer/features/hermes-video/components/music-video-button';
+import { useVideoList } from '/@/renderer/features/hermes-video/components/video-wall';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import { Card } from '/@/renderer/features/sour/components/hub-panels';
 import { Button } from '/@/shared/components/button/button';

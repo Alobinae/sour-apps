@@ -1,46 +1,124 @@
+/* Sour Player 0.17: the Sour Stage. A dark room lit by the song's own colours, big type, calm motion.
+   (Some class names here are hooks for app-wide styles - keep them: stage, line, current, card, titles.) */
+
+@property --stage-color {
+    syntax: '<color>';
+    inherits: true;
+    initial-value: rgb(60 50 20);
+}
+
 .stage {
+    --stage-accent: var(--sail-accent, var(--theme-colors-primary, #f4d03f));
+    --stage-on-accent: var(--sail-on-accent, #141414);
+    --stage-ease: var(--sail-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+    --stage-pad: clamp(20px, 4vw, 72px);
+    --stage-muted: rgb(255 255 255 / 64%);
+    --stage-faint: rgb(255 255 255 / 40%);
+
     position: fixed;
-    inset: 0 0 90px;
+    top: var(--titlebar-h, 0);
+    right: 0;
+    bottom: var(--stage-bottom, 90px);
+    left: 0;
     z-index: 190;
 
-    /* the window's title bar is draggable underneath: without this its drag area swallowed clicks on
-       the top of the Stage's menus */
+    /* the window's title bar is draggable underneath: without this its drag area swallowed clicks on the top of
+       the Stage (the Stage's own top bar is a drag area, its buttons aren't) */
     -webkit-app-region: no-drag;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     overflow: hidden;
     line-height: 1.35;
     color: #fff;
     background:
-        radial-gradient(circle at 25% 30%, var(--stage-color) 0%, transparent 65%),
-        linear-gradient(160deg, var(--stage-color) -40%, #0b0b0d 75%);
-    animation: stage-in 0.35s ease-out;
+        radial-gradient(
+            110% 80% at 8% 0%,
+            color-mix(in srgb, var(--stage-color) 78%, transparent) 0%,
+            transparent 62%
+        ),
+        radial-gradient(
+            80% 70% at 100% 100%,
+            color-mix(in srgb, var(--stage-color) 42%, transparent) 0%,
+            transparent 72%
+        ),
+        linear-gradient(160deg, color-mix(in srgb, var(--stage-color) 28%, #0a0a0c) 0%, #070709 72%);
+    transition: --stage-color 1.6s ease;
+    animation: stage-in 0.38s var(--stage-ease) both;
 }
 
-.glow {
-    position: absolute;
-    inset: -6%;
-    z-index: 0;
-    width: 112%;
-    height: 112%;
-    pointer-events: none;
-    opacity: 0.3;
+.stage[data-calm] {
+    animation-name: stage-fade;
 }
 
-/* a themed playlist's own picture, shown sharp with a soft dark veil so the lyrics stay readable */
+.stage > header {
+    grid-row: 1;
+}
+
+.stage > main {
+    grid-row: 3;
+}
+
+.stage > footer {
+    grid-row: 4;
+}
+
+/* the mouse rested: the buttons fade away (they come back with it) */
+.stage[data-idle] [data-stage-chrome] {
+    opacity: 0;
+}
+
+.stage[data-idle][data-mode='video'] {
+    cursor: none;
+}
+
+/* ---------- backdrop ---------- */
 .backdrop {
     position: absolute;
     inset: 0;
     z-index: 0;
-    background-position: center;
-    background-size: cover;
+    overflow: hidden;
+    pointer-events: none;
 }
 
-.backdrop::after {
+/* the cover's colours, slowly drifting */
+.glow {
+    position: absolute;
+    inset: -12%;
+    display: block;
+    width: 124%;
+    height: 124%;
+    opacity: 0.5;
+    filter: saturate(1.35);
+    animation: drift 70s ease-in-out infinite alternate;
+}
+
+.stage[data-calm] .glow {
+    animation: none;
+}
+
+/* a themed playlist's picture (or yours), sharp, under a soft veil so the words stay readable */
+.picture {
+    position: absolute;
+    inset: 0;
+    background-position: center;
+    background-size: cover;
+    animation: fade-in 1s ease both;
+}
+
+.picture::after {
     position: absolute;
     inset: 0;
     content: '';
     background: rgb(0 0 0 / 45%);
+}
+
+.vignette {
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(120% 100% at 50% 38%, transparent 42%, rgb(0 0 0 / 55%) 100%),
+        linear-gradient(180deg, rgb(0 0 0 / 22%), transparent 22%, transparent 68%, rgb(0 0 0 / 42%));
 }
 
 .scene {
@@ -52,90 +130,413 @@
     pointer-events: none;
 }
 
-.toolbar {
+/* Stormy night: a faint flash of far-away lightning */
+.lightning {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+        radial-gradient(
+            circle at var(--x, 70%) 4%,
+            rgb(225 235 255 / calc(var(--power, 0.6) * 90%)),
+            transparent 62%
+        ),
+        rgb(205 220 255 / calc(var(--power, 0.6) * 24%));
+    opacity: 0;
+    animation: lightning 1.3s linear;
+}
+
+/* the system asks for less motion: the same as calm (Sour Studio) */
+@media (prefers-reduced-motion: reduce) {
+    .lightning {
+        display: none;
+    }
+
+    .glow,
+    .spinning {
+        animation: none;
+    }
+
+    .card-mini,
+    .card-wrap {
+        transform: none;
+    }
+}
+
+/* ---------- the body (one mode at a time) ---------- */
+.body {
     position: relative;
     z-index: 2;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-    justify-content: flex-end;
-    min-height: 54px;
-    padding: 12px 16px;
-    -webkit-app-region: no-drag;
-}
-
-.tool {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 30px;
-    height: 30px;
-    padding: 0 8px;
-    font: inherit;
-    font-weight: 700;
-    color: #fff;
-    cursor: pointer;
-    background: rgb(255 255 255 / 10%);
-    border: 0;
-    border-radius: 999px;
-}
-
-.tool:hover {
-    background: rgb(255 255 255 / 20%);
-}
-
-.on {
-    color: #151515;
-    background: var(--theme-colors-primary);
-}
-
-.main {
-    position: relative;
-    z-index: 1;
-    display: grid;
-    grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.1fr);
-    gap: 4vw;
-    align-items: center;
     min-height: 0;
-    padding: 0 5vw;
 }
 
-/* Video view: the music video big in the middle, the song under it */
-.video-main {
-    position: relative;
+/* computers: the video runs under the top bar, as big as the Stage */
+.stage:not(.phone)[data-mode='video'] > .body {
+    position: absolute;
+    inset: 0;
     z-index: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    align-items: center;
-    justify-content: center;
-    min-height: 0;
-    padding: 0 4vw;
-    overflow: hidden;
 }
 
-.video-box {
-    /* as big as fits between the toolbar and the visualizer, with room for the controls and the title
-       (the Stage leaves 90px for the player bar, 60px for its toolbar and about 160px for the visualizer) */
-    width: min(100%, calc((100dvh - 440px) * 16 / 9), 1600px);
+.lyrics-mode,
+.cover-mode,
+.video-wait {
+    animation: mode-in 0.45s var(--stage-ease) both;
 }
 
-.left {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    align-items: center;
+.stage[data-calm] :is(.lyrics-mode, .cover-mode, .video-wait) {
+    animation-name: fade-in;
+}
+
+/* ---------- the song: name big, artist and album under it ---------- */
+.titles {
     min-width: 0;
 }
 
-.cover-wrap {
+.pill {
+    margin-bottom: 14px;
+    color: #fff;
+    background: rgb(0 0 0 / 30%);
+    backdrop-filter: blur(8px);
+}
+
+.pill:hover {
+    background: rgb(0 0 0 / 42%);
+}
+
+.title {
+    font-size: clamp(1.8rem, 3vw, 3.4rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}
+
+.artist {
+    margin-top: 10px;
+    font-size: clamp(1rem, 1.35vw, 1.4rem);
+    font-weight: 600;
+    color: var(--stage-muted);
+}
+
+.album {
+    margin-top: 2px;
+    font-size: clamp(0.9rem, 1vw, 1.05rem);
+    color: var(--stage-faint);
+}
+
+.why {
+    display: inline-block;
+    padding: 5px 12px;
+    margin-top: 16px;
+    font-size: 12px;
+    font-weight: 600;
+    color: rgb(255 255 255 / 85%);
+    background: rgb(255 255 255 / 10%);
+    border-radius: 999px;
+}
+
+/* ---------- Lyrics mode ---------- */
+.lyrics-mode {
+    display: grid;
+    grid-template-columns: minmax(220px, 0.78fr) minmax(0, 2fr);
+    gap: clamp(28px, 5vw, 112px);
+    height: 100%;
+    padding: 0 var(--stage-pad);
+}
+
+.spine {
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+    justify-content: center;
+    min-width: 0;
+    padding-bottom: 6vh;
+}
+
+.card-mini {
     --beat: 0;
 
-    width: min(42vh, 30vw);
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: min(100%, 32vh, 320px);
     aspect-ratio: 1;
-    transform: scale(calc(1 + var(--beat) * 0.025));
-    perspective: 900px;
+    padding: 0;
+    overflow: hidden;
+    color: #fff;
+    cursor: pointer;
+    background: rgb(255 255 255 / 6%);
+    border: 0;
+    border-radius: var(--sail-r-l, 24px);
+    box-shadow:
+        0 30px 80px rgb(0 0 0 / 50%),
+        0 0 0 1px rgb(255 255 255 / 6%);
+    transform: scale(calc(1 + var(--beat) * 0.02));
+    transition: transform 0.12s linear;
+}
+
+.card-mini img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.stage[data-calm] .card-mini,
+.stage[data-calm] .card-wrap {
+    transform: none;
+}
+
+/* the words: one line lit, the rest waiting */
+.lyrics-area {
+    --lyric-size: clamp(1.6rem, 3.3vw, 3.7rem);
+
+    position: relative;
+    min-height: 0;
+    max-height: 100%;
+    padding: 34vh 0 46vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    mask-image: linear-gradient(transparent 0%, #000 16%, #000 74%, transparent 100%);
+}
+
+.lyrics-area::-webkit-scrollbar {
+    display: none;
+}
+
+.line {
+    max-width: 20em;
+    padding: 0.2em 0;
+    font-size: calc(var(--lyric-size) * var(--lyric-scale, 1));
+    font-weight: 800;
+    line-height: 1.12;
+    color: rgb(255 255 255 / 34%);
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    transition: color 0.5s var(--stage-ease);
+}
+
+.line[data-seek] {
+    cursor: pointer;
+}
+
+.line[data-seek]:hover {
+    color: rgb(255 255 255 / 60%);
+}
+
+.past {
+    color: rgb(255 255 255 / 18%);
+}
+
+.current,
+.line[data-seek].current {
+    color: #fff;
+    text-shadow: 0 0 42px color-mix(in srgb, var(--stage-color) 70%, transparent);
+}
+
+.centered .line {
+    margin-inline: auto;
+    text-align: center;
+}
+
+.karaoke .current,
+.karaoke .line[data-seek].current {
+    color: rgb(255 255 255 / 50%);
+    text-shadow: none;
+}
+
+/* karaoke: each word fills in as it's sung (with the accent colour in karaoke style) */
+.word {
+    color: transparent;
+    text-shadow: none;
+    background: linear-gradient(
+        90deg,
+        #fff var(--fill, 0%),
+        rgb(255 255 255 / 46%) var(--fill, 0%)
+    );
+    background-clip: text;
+}
+
+.karaoke .word {
+    background: linear-gradient(
+        90deg,
+        var(--stage-accent) var(--fill, 0%),
+        rgb(255 255 255 / 58%) var(--fill, 0%)
+    );
+    background-clip: text;
+}
+
+/* "One big line": only the line being sung, huge */
+.huge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    mask-image: none;
+}
+
+.huge-line {
+    width: 100%;
+    font-size: calc(clamp(2.4rem, 6vw, 6.6rem) * var(--lyric-scale, 1));
+    font-weight: 900;
+    line-height: 1.04;
+    text-align: center;
+    letter-spacing: -0.035em;
+    filter: drop-shadow(0 4px 24px rgb(0 0 0 / 45%));
+}
+
+.huge-line .line {
+    max-width: none;
+    font-size: inherit;
+    line-height: inherit;
+    animation: fade-in 0.4s var(--stage-ease);
+}
+
+.empty {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    font-size: clamp(1.3rem, 2.4vw, 2.2rem);
+    font-weight: 800;
+    color: var(--stage-faint);
+    letter-spacing: -0.02em;
+}
+
+.lyrics-area:has(.empty) {
+    padding: 0;
+    mask-image: none;
+}
+
+/* a translated line under the original (Translate in the lyrics tools) */
+.translation {
+    margin-top: 0.15em;
+    font-size: 0.5em;
+    font-weight: 600;
+    letter-spacing: 0;
+    opacity: 0.7;
+}
+
+/* ---------- the lyrics tools (Lyrics mode) ---------- */
+.tools-row {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    grid-row: 2;
+    justify-content: flex-end;
+    min-height: 40px;
+    padding: 0 var(--stage-pad);
+    opacity: 0.4;
+    transition: opacity 0.4s var(--stage-ease);
+}
+
+.tools-row:hover,
+.tools-row:focus-within {
+    opacity: 1;
+}
+
+/* in the other modes the tools stay out of sight (but karaoke keeps going) */
+.tools-away {
+    display: none;
+}
+
+.lyric-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.lyric-tools :is(button, select) {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    height: 30px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+    cursor: pointer;
+    background: rgb(255 255 255 / 9%);
+    border: 1px solid rgb(255 255 255 / 8%);
+    border-radius: 999px;
+    transition: background 0.18s var(--stage-ease);
+}
+
+.lyric-tools :is(button, select):hover {
+    background: rgb(255 255 255 / 18%);
+}
+
+.lyric-tools button:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.lyric-tools option {
+    color: #111;
+}
+
+.text-tool {
+    white-space: nowrap;
+}
+
+.offset {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    min-width: 3.4em;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    color: rgb(255 255 255 / 70%);
+    white-space: nowrap;
+}
+
+/* ---------- Cover mode ---------- */
+.cover-mode {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 100%;
+    padding: 0 var(--stage-pad) 2vh;
+}
+
+/* the visualizer, big, behind the card */
+.cover-viz {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 0;
+    height: 58%;
+    pointer-events: none;
+    mask-image: linear-gradient(transparent, #000 42%);
+}
+
+.cover-stack {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(18px, 3.4vh, 36px);
+    align-items: center;
+    max-width: min(100%, 980px);
+    text-align: center;
+}
+
+.titles-big .title {
+    font-size: clamp(2rem, 4.4vw, 4.8rem);
+}
+
+.card-wrap {
+    --beat: 0;
+
+    width: min(44vh, 34vw, 560px);
+    aspect-ratio: 1;
+    transform: scale(calc(1 + var(--beat) * 0.02));
+    perspective: 1100px;
 }
 
 .card {
@@ -149,42 +550,7 @@
     background: transparent;
     border: 0;
     transform-style: preserve-3d;
-    transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-/* the cover before, peeling off (peel-off.tsx) */
-.peel {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    pointer-events: none;
-    transform: translateZ(2px);
-}
-
-.peel-stuck {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    border-radius: 14px;
-}
-
-.peel-stuck img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    animation: none !important;
-}
-
-.peel-shadow {
-    position: absolute;
-    inset: -100%;
-    filter: drop-shadow(5px 7px 9px rgb(0 0 0 / 45%));
-}
-
-.peel-flap {
-    position: absolute;
-    inset: 0;
-    clip-path: polygon(0 0, 0 0, 0 0);
+    transition: transform 0.6s var(--stage-ease);
 }
 
 .flipped {
@@ -196,8 +562,10 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
-    border-radius: 14px;
-    box-shadow: 0 24px 60px rgb(0 0 0 / 55%);
+    border-radius: 28px;
+    box-shadow:
+        0 40px 100px rgb(0 0 0 / 55%),
+        0 0 0 1px rgb(255 255 255 / 6%);
     backface-visibility: hidden;
 }
 
@@ -241,33 +609,34 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    padding: 20px;
+    padding: 26px;
     overflow: auto;
     text-align: left;
-    background: rgb(20 20 24 / 92%);
+    background: rgb(16 16 20 / 94%);
     transform: rotateY(180deg);
 }
 
 .back-title {
-    font-size: 1.3rem;
+    font-size: 1.4rem;
     font-weight: 800;
+    letter-spacing: -0.02em;
 }
 
 .muted {
     font-size: 0.85rem;
-    color: rgb(255 255 255 / 60%);
+    color: var(--stage-muted);
 }
 
 .facts {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 4px 14px;
-    margin: 10px 0;
-    font-size: 0.9rem;
+    gap: 5px 16px;
+    margin: 12px 0;
+    font-size: 0.92rem;
 }
 
 .facts dt {
-    color: rgb(255 255 255 / 60%);
+    color: var(--stage-muted);
 }
 
 .facts dd {
@@ -279,255 +648,291 @@
     font-size: 0.85rem;
 }
 
-.titles {
-    max-width: 100%;
-    text-align: center;
+/* the cover before, peeling off (peel-off.tsx) */
+.peel {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    transform: translateZ(2px);
 }
 
-/* (0.15) the song's version, over any album colour */
-.titles .stage-pill {
-    margin-bottom: 4px;
+.peel-stuck {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 28px;
+}
+
+.peel-stuck img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation: none !important;
+}
+
+.peel-shadow {
+    position: absolute;
+    inset: -100%;
+    filter: drop-shadow(5px 7px 9px rgb(0 0 0 / 45%));
+}
+
+.peel-flap {
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(0 0, 0 0, 0 0);
+}
+
+/* ---------- Video mode ---------- */
+.video-caption {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: min(60vw, 720px);
+}
+
+.video-caption .title {
+    font-size: clamp(1.5rem, 2.6vw, 2.8rem);
+    text-shadow: 0 2px 18px rgb(0 0 0 / 45%);
+}
+
+.video-caption .artist {
+    margin-top: 6px;
+}
+
+.video-caption .video-info {
+    justify-content: flex-start;
+    min-height: 0;
+}
+
+.subtitle-line {
+    filter: drop-shadow(0 2px 10px rgb(0 0 0 / 85%));
+}
+
+.subtitle-line .current {
     color: #fff;
-    background: rgb(0 0 0 / 30%);
-    backdrop-filter: blur(6px);
+    text-shadow: none;
 }
 
-.titles .stage-pill:hover {
-    background: rgb(0 0 0 / 42%);
+/* the song changed and its video is on its way: the cover, softly */
+.video-wait {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 100%;
+    overflow: hidden;
 }
 
-/* (0.16.2) phones: a tab a finger can hit (it was 20 px tall) */
-.phone .titles .stage-pill {
+.video-wait img {
+    position: absolute;
+    inset: -10%;
+    width: 120%;
+    height: 120%;
+    object-fit: cover;
+    opacity: 0.7;
+    filter: blur(48px) brightness(0.55);
+}
+
+.video-wait span {
+    position: relative;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--stage-muted);
+}
+
+/* ---------- phones: the full screen player ---------- */
+.stage.phone {
+    inset: 0;
+    z-index: 250;
+    padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0)
+        env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+}
+
+.phone .tools-row {
+    min-height: 0;
+    padding: 0 12px 4px;
+    opacity: 0.9;
+}
+
+/* one row you can swipe sideways */
+.phone .lyric-tools {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    mask-image: linear-gradient(90deg, #000 86%, transparent);
+}
+
+.phone .lyric-tools::-webkit-scrollbar {
+    display: none;
+}
+
+.phone .lyric-tools > * {
+    flex-shrink: 0;
+}
+
+.phone .lyrics-mode {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 6px 20px 0;
+}
+
+.phone .spine {
+    flex-direction: row;
+    gap: 14px;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 0;
+}
+
+.phone .card-mini {
+    width: 64px;
+    border-radius: 14px;
+}
+
+.phone .spine .title {
+    font-size: 1.3rem;
+}
+
+.phone .spine .artist {
+    margin-top: 2px;
+    font-size: 0.95rem;
+}
+
+.phone .spine :is(.album, .why) {
+    display: none;
+}
+
+/* (0.16.2) phones: a version tab a finger can hit */
+.phone .pill {
     min-height: 34px;
     padding: 6px 14px;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
     font-size: 13px;
 }
 
-.title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: clamp(1.4rem, 2.6vw, 2.4rem);
-    font-weight: 800;
-    white-space: nowrap;
-    text-shadow: 0 2px 14px rgb(0 0 0 / 50%);
+.phone .lyrics-area {
+    --lyric-size: 1.65rem;
+
+    padding: 12vh 0 34vh;
 }
 
-.artist {
-    font-size: 1.1rem;
-    color: rgb(255 255 255 / 75%);
+.phone .huge-line {
+    font-size: calc(2.2rem * var(--lyric-scale, 1));
 }
 
-.why {
-    display: inline-block;
-    padding: 2px 12px;
-    margin-top: 8px;
-    font-size: 0.8rem;
-    background: rgb(255 255 255 / 12%);
-    border-radius: 999px;
+.phone .cover-mode {
+    padding: 0 20px;
 }
 
-.loop-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-    justify-content: center;
+.phone .card-wrap {
+    width: min(78vw, 40vh);
 }
 
-/* lyrics with their tools on top (the old separate lyrics view lives here now) */
-.lyrics-column {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-height: 0;
-    max-height: 100%;
+.phone .titles-big .title {
+    font-size: 1.7rem;
 }
 
-.lyric-tools {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-    justify-content: flex-end;
-    opacity: 0.55;
-    transition: opacity 0.2s;
+.phone .cover-viz {
+    height: 36%;
 }
 
-.lyric-tools:hover {
-    opacity: 1;
-}
-
-.text-tool {
-    display: inline-flex;
-    gap: 4px;
-    align-items: center;
-    height: 26px;
-    padding: 0 10px;
-    font: inherit;
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: #fff;
-    cursor: pointer;
-    background: rgb(255 255 255 / 10%);
-    border: 0;
-    border-radius: 999px;
-}
-
-.text-tool:hover {
-    background: rgb(255 255 255 / 22%);
-}
-
-.offset {
-    min-width: 3.4em;
-    font-size: 0.78rem;
-    font-variant-numeric: tabular-nums;
-    color: rgb(255 255 255 / 70%);
-    text-align: center;
-}
-
-/* karaoke: each word fills with colour as it's sung */
-.word {
-    color: transparent;
-    text-shadow: none;
-    background: linear-gradient(
-        90deg,
-        var(--theme-colors-primary) var(--fill, 0%),
-        rgb(255 255 255 / 55%) var(--fill, 0%)
-    );
-    background-clip: text;
-}
-
-.lyrics {
-    flex: 1;
-    min-height: 0;
-    max-height: 100%;
-    padding: 30vh 0;
-    overflow-y: auto;
-    scrollbar-width: none;
-    mask-image: linear-gradient(transparent 0%, #000 22%, #000 78%, transparent 100%);
-}
-
-.line {
-    padding: 8px 0;
-    font-size: clamp(1.1rem, 1.8vw, 1.7rem);
-    font-weight: 700;
-    color: rgb(255 255 255 / 45%);
-    transform-origin: left center;
-    transition:
-        color 0.3s,
-        transform 0.3s;
-}
-
-.centered .line {
-    text-align: center;
-    transform-origin: center;
-}
-
-.past {
-    color: rgb(255 255 255 / 25%);
-}
-
-.current {
-    color: #fff;
-    text-shadow: 0 0 22px rgb(255 255 255 / 25%);
-    transform: scale(1.06);
-}
-
-.karaoke .current {
-    color: rgb(255 255 255 / 45%);
-    text-shadow: none;
-}
-
-.huge {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    mask-image: none;
-}
-
-.huge-line {
-    font-size: clamp(2rem, 5vw, 4.6rem);
-    font-weight: 900;
-    line-height: 1.15;
-    text-align: center;
-    filter: drop-shadow(0 4px 18px rgb(0 0 0 / 50%));
-}
-
-.no-lyrics {
-    font-size: 1.2rem;
-    color: rgb(255 255 255 / 50%);
-    text-align: center;
-}
-
-.bottom {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 0 5vw 12px;
-}
-
-.viz {
-    height: 110px;
-}
-
-/* the Soul's battle box needs more room than a strip */
-.viz-tall {
-    height: min(190px, 24vh);
-}
-
-.info {
-    display: flex;
-    gap: 16px;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 30px;
-}
-
-.friends {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-}
-
-.friend {
-    padding: 0;
-    cursor: pointer;
-    background: none;
-    border: 0;
-}
-
-.countdown {
-    padding: 4px 14px;
-    font-size: 0.85rem;
-    background: rgb(255 255 255 / 12%);
-    border-radius: 999px;
-    animation: stage-in 0.4s ease-out;
-}
-
-@media (width < 900px) {
-    .main {
-        grid-template-rows: auto minmax(0, 1fr);
-        grid-template-columns: 1fr;
+/* a phone turned sideways: the player on the left, the mode on the right */
+@media (orientation: landscape) and (height <= 540px) {
+    .stage.phone {
+        grid-template-rows: auto auto minmax(0, 1fr);
+        grid-template-columns: minmax(250px, 40%) minmax(0, 1fr);
     }
 
-    .cover-wrap {
-        width: min(28vh, 60vw);
+    .stage.phone > header {
+        grid-row: 1;
+        grid-column: 1 / -1;
+    }
+
+    .phone .tools-row {
+        grid-row: 2;
+        grid-column: 2;
+    }
+
+    .stage.phone > main {
+        grid-row: 3;
+        grid-column: 2;
+    }
+
+    .stage.phone > footer {
+        grid-row: 2 / 4;
+        grid-column: 1;
+        justify-content: center;
+        overflow-y: auto;
+    }
+
+    .phone .lyrics-area {
+        padding: 6vh 0 24vh;
+    }
+
+    .phone .card-wrap {
+        width: min(30vw, 52vh);
+    }
+
+    .phone .cover-viz {
+        display: none;
     }
 }
 
+/* ---------- motion ---------- */
 @keyframes stage-in {
     from {
         opacity: 0;
-        transform: translateY(12px);
+        transform: translateY(14px);
     }
 
     to {
         opacity: 1;
-        transform: translateY(0);
+        transform: none;
+    }
+}
+
+@keyframes stage-fade {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes mode-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes drift {
+    from {
+        transform: scale(1) translate(0, 0);
+    }
+
+    to {
+        transform: scale(1.12) translate(-2.5%, 2%);
     }
 }
 
@@ -535,153 +940,6 @@
     to {
         transform: rotate(360deg);
     }
-}
-
-.toolbar * {
-    -webkit-app-region: no-drag;
-}
-
-/* Phones: the Stage is the full screen player - one column (cover, song, controls, lyrics) over the
-   whole screen, with the player's buttons at the bottom */
-.phone {
-    inset: 0;
-    z-index: 250;
-    padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
-}
-
-.phone .toolbar {
-    /* one row you can swipe sideways (it used to wrap into three rows and cover the album art) */
-    flex-wrap: nowrap;
-    gap: 6px;
-    justify-content: flex-start;
-    min-height: 0;
-    padding: 8px 12px 6px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    mask-image: linear-gradient(90deg, #000 85%, transparent);
-}
-
-.phone .toolbar::-webkit-scrollbar {
-    display: none;
-}
-
-.phone .toolbar > * {
-    flex-shrink: 0;
-}
-
-.phone .toolbar > button:first-child {
-    position: sticky;
-    left: 0;
-    z-index: 1;
-}
-
-.phone .main {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    align-items: stretch;
-    padding: 10px 18px 0;
-    overflow: hidden;
-}
-
-.phone .left {
-    flex: none;
-    gap: 8px;
-}
-
-.phone .cover-wrap {
-    width: min(56vw, 28vh);
-}
-
-.phone-no-lyrics .cover-wrap {
-    width: min(82vw, 46vh);
-}
-
-.phone .title {
-    font-size: 1.35rem;
-}
-
-.phone .artist {
-    font-size: 1rem;
-}
-
-.phone .loop-row {
-    gap: 6px;
-    margin-top: 2px;
-}
-
-/* phones: speed and rain, no A-B loop (it needs a steady hand on a tiny progress bar) */
-.phone .loop-row > button,
-.phone .loop-row > span {
-    display: none;
-}
-
-.phone-controls {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    width: 100%;
-}
-
-.phone .lyrics-column {
-    flex: 1;
-    width: 100%;
-}
-
-.phone-no-lyrics .lyrics-column {
-    display: none;
-}
-
-.phone .lyrics {
-    padding: 10vh 0;
-}
-
-.phone .line {
-    padding: 6px 0;
-    font-size: 1.1rem;
-}
-
-.phone .huge-line {
-    font-size: 1.9rem;
-}
-
-.phone .bottom {
-    gap: 2px;
-    padding: 0 8px 6px;
-}
-
-.phone .viz {
-    height: 52px;
-}
-
-.phone .viz-tall {
-    height: min(130px, 16vh);
-}
-
-/* a translated line under the original (Translate in the lyrics tools) */
-.translation {
-    margin-top: 2px;
-    font-size: 0.55em;
-    font-weight: 500;
-    opacity: 0.7;
-}
-
-/* Stormy night: a faint flash of far-away lightning */
-.lightning {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    background:
-        radial-gradient(
-            circle at var(--x, 70%) 4%,
-            rgb(225 235 255 / calc(var(--power, 0.6) * 90%)),
-            transparent 62%
-        ),
-        rgb(205 220 255 / calc(var(--power, 0.6) * 24%));
-    opacity: 0;
-    animation: lightning 1.3s linear;
 }
 
 @keyframes lightning {
@@ -715,70 +973,5 @@
 
     100% {
         opacity: 0;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .lightning {
-        display: none;
-    }
-}
-
-/* a phone turned sideways: the cover and the buttons on the left, the lyrics on the right */
-@media (orientation: landscape) and (height <= 540px) {
-    .phone .main {
-        flex-direction: row;
-        gap: 16px;
-        padding: 6px 16px 0;
-    }
-
-    /* a small cover next to the song's name, then the progress and the buttons, then speed and rain */
-    .phone .left {
-        display: grid;
-        flex: 0 0 46%;
-        grid-template-areas:
-            'cover titles'
-            'controls controls'
-            'loop loop';
-        grid-template-columns: auto minmax(0, 1fr);
-        gap: 4px 14px;
-        place-content: start stretch;
-        align-items: center;
-        min-width: 0;
-        overflow-y: auto;
-    }
-
-    .phone .left > .cover-wrap,
-    .phone-no-lyrics .left > .cover-wrap {
-        grid-area: cover;
-        width: min(22vh, 18vw);
-    }
-
-    .phone .left > .titles {
-        grid-area: titles;
-        min-width: 0;
-        text-align: left;
-    }
-
-    .phone .left > .phone-controls {
-        grid-area: controls;
-    }
-
-    .phone .left > .loop-row {
-        grid-area: loop;
-    }
-
-    .phone .lyrics-column {
-        flex: 1;
-        min-width: 0;
-    }
-
-    .phone .lyrics {
-        padding: 4vh 0;
-    }
-
-    .phone .viz,
-    .phone .viz-tall {
-        display: none;
     }
 }

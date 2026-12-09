@@ -5,7 +5,8 @@ import styles from './sour-stage.module.css';
 
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
-import { type LyricsQueryResult } from '/@/renderer/features/lyrics/api/lyrics-api';
+import { lyricsQueries, type LyricsQueryResult } from '/@/renderer/features/lyrics/api/lyrics-api';
+import { useWordLyrics, wordCuesFor } from '/@/renderer/features/lyrics/api/word-lyrics';
 import { openLyricSearchModal } from '/@/renderer/features/lyrics/components/lyrics-search-form';
 import {
     DuetButton,
@@ -18,14 +19,20 @@ import { setKaraokeOff } from '/@/renderer/features/sour/stage/karaoke-off';
 import {
     myLanguage,
     useCanTranslate,
+    useLineTranslations,
     useTranslateLyrics,
 } from '/@/renderer/features/sour/stage/translate';
 import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
+import { useOriginalShift } from '/@/renderer/features/sour/versions/versions';
 import { usePlayerStoreBase } from '/@/renderer/store/player.store';
 import { useTimestampStoreBase } from '/@/renderer/store/timestamp.store';
 import { Icon } from '/@/shared/components/icon/icon';
 import { toast } from '/@/shared/components/toast/toast';
-import { type LyricsOverride, type QueueSong } from '/@/shared/types/domain-types';
+import {
+    type LyricsOverride,
+    type QueueSong,
+    type SynchronizedLyrics,
+} from '/@/shared/types/domain-types';
 import { PlayerStatus } from '/@/shared/types/types';
 
 export interface Line {
@@ -33,6 +40,122 @@ export interface Line {
     startMs: number;
     text: string;
 }
+
+const LRC = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?]/g;
+
+// lyrics from the shared lyrics query, as timed lines (or plain lines without times)
+export const toLines = (lyrics: unknown): { lines: Line[]; synced: boolean } => {
+    if (Array.isArray(lyrics)) {
+        const lines = (lyrics as SynchronizedLyrics)
+            .filter((l) => typeof l?.startMs === 'number')
+            .map((l) => ({
+                cues: l.cueLines?.flatMap((c) =>
+                    (c.words ?? []).map((w) => ({
+                        endMs: w.endMs,
+                        startMs: w.startMs,
+                        text: w.text,
+                    })),
+                ),
+                startMs: l.startMs,
+                text: l.text,
+            }));
+        return { lines, synced: true };
+    }
+    if (typeof lyrics !== 'string' || !lyrics.trim()) return { lines: [], synced: false };
+    const timed: Line[] = [];
+    for (const raw of lyrics.split(/\r?\n/)) {
+        const stamps = [...raw.matchAll(LRC)];
+        const text = raw.replace(LRC, '').trim();
+        for (const m of stamps) {
+            const ms =
+                Number(m[1]) * 60000 + Number(m[2]) * 1000 + Number((m[3] || '0').padEnd(3, '0'));
+            timed.push({ startMs: ms, text });
+        }
+    }
+    if (timed.length) return { lines: timed.sort((a, b) => a.startMs - b.startMs), synced: true };
+    return {
+        lines: lyrics
+            .split(/\r?\n/)
+            .filter((l) => l.trim())
+            .map((text) => ({ startMs: -1, text })),
+        synced: false,
+    };
+};
+
+// Everything the Sour Stage knows about the song's lyrics: the lines (with word timings from Hermes Music when it
+// has them), the timing fix, translations, and whether the song has no lyrics at all
+export const useStageLyrics = (song?: QueueSong) => {
+    const { data, isFetched: lyricsFetched } = useQuery(
+        lyricsQueries.songLyrics(
+            {
+                options: { enabled: !!song?.id },
+                query: { songId: song?.id || '' },
+                serverId: song?._serverId || '',
+            },
+            song,
+        ),
+    );
+    const selected = data?.selected as null | undefined | { lyrics?: unknown };
+    // word-by-word timing from Hermes Music (its timed lines when the song has none of its own)
+    const wordQuery = useWordLyrics(song);
+    const wordLines = wordQuery.data;
+    const { lines, synced } = useMemo(() => {
+        const base = toLines(selected?.lyrics);
+        if (!wordLines) return base;
+        if (!base.synced) {
+            return {
+                lines: wordLines.map((w) => ({
+                    cues: w.words.map(([startMs, endMs, text]) => ({ endMs, startMs, text })),
+                    startMs: w.start,
+                    text: w.text,
+                })),
+                synced: true,
+            };
+        }
+        if (base.lines.some((l) => l.cues?.length)) return base;
+        const cues = wordCuesFor(base.lines, wordLines);
+        if (!cues) return base;
+        return {
+            lines: base.lines.map((l, i) => (cues[i]?.length ? { ...l, cues: cues[i] } : l)),
+            synced: true,
+        };
+    }, [selected, wordLines]);
+    // the lyrics' own offset plus the fix saved for this song on Hermes Music
+    const sharedOffset = useSharedLyricOffset(song);
+    // (0.15) a version of the song: the lyrics are timed to the original
+    const version = useOriginalShift(song);
+    const offset =
+        (data?.selectedOffsetMs ?? 0) +
+        sharedOffset -
+        (version.inStep ? Math.round(version.shift * 1000) : 0);
+    // karaoke stays off by itself for songs without lyrics
+    const noLyrics = lyricsFetched && !wordQuery.isLoading && lines.length === 0;
+    const translated = useLineTranslations(song, lines);
+    return {
+        lines,
+        loading: !lyricsFetched || wordQuery.isLoading,
+        noLyrics,
+        offset,
+        synced,
+        translated,
+        version: { inStep: version.inStep, shift: version.shift },
+    };
+};
+
+export type StageLyrics = ReturnType<typeof useStageLyrics>;
+
+// the line being sung (-1 before the first one, and for lyrics without times). Only re-renders when the line
+// changes, not on every tick of the clock
+export const useCurrentLine = (lines: Line[], synced: boolean, offsetMs: number) =>
+    useTimestampStoreBase((state) => {
+        if (!synced) return -1;
+        const nowMs = state.timestamp * 1000 + offsetMs;
+        let current = -1;
+        for (let i = 0; i < lines.length; i++) {
+            if (lines[i].startMs <= nowMs + 150) current = i;
+        }
+        return current;
+    });
 
 // The song position, smooth: the player only reports it about twice a second, which made karaoke
 // words light up in jumps. In between it's worked out from the clock (about 30 times a second).

@@ -4,6 +4,12 @@ import { useNavigate } from 'react-router';
 import { create } from 'zustand';
 
 import { fontFamily, SOUR_FONTS } from '/@/renderer/features/sour/fonts';
+import {
+    setStageMode,
+    STAGE_MODES,
+    type StageMode,
+    useStageLook,
+} from '/@/renderer/features/sour/stage/stage-look';
 import { type SourLook, useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { idbGet, idbSet } from '/@/renderer/features/sour/utils/idb';
 import { AppRoute } from '/@/renderer/router/routes';
@@ -214,6 +220,7 @@ const fontData = SOUR_FONTS.filter((f) => !f.perk).map((f) => ({ label: f.label,
 export const Customize = () => {
     const c = useCustom();
     const look = useSourStore((s) => s.look);
+    const stageMode = useStageLook((s) => s.mode);
     const [code, setCode] = useState('');
     const bg = useStageBackground();
     const file = useRef<HTMLInputElement>(null);
@@ -330,15 +337,12 @@ export const Customize = () => {
                     value={String(c.textScale || 1)}
                 />
             </Row>
-            <Row label="Sour Stage layout">
+            {/* (0.17) the Stage's modes replace its layouts (stageLayout was moved over once) */}
+            <Row label="Sour Stage shows">
                 <SegmentedControl
-                    data={[
-                        { label: 'Cover and lyrics', value: 'split' },
-                        { label: 'Lyrics only', value: 'lyrics' },
-                        { label: 'Cover only', value: 'cover' },
-                    ]}
-                    onChange={(v) => setCustom({ stageLayout: v as Custom10['stageLayout'] })}
-                    value={c.stageLayout}
+                    data={STAGE_MODES.map((m) => ({ label: m.label, value: m.id }))}
+                    onChange={(v) => setStageMode(v as StageMode)}
+                    value={stageMode}
                 />
             </Row>
             <Row label="Cursor">

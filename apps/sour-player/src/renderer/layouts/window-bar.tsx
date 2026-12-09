@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import isElectron from 'is-electron';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RiCheckboxBlankLine, RiCloseLine, RiSubtractLine } from 'react-icons/ri';
 
@@ -134,6 +134,24 @@ const MacOsControls = ({ controls, title }: WindowBarControlsProps) => {
     );
 };
 
+// (0.17) this bar's height as --titlebar-h on the page, so full-window layers (the Sour Stage) start under it. Unset
+// (0px) when there is no bar; a Tauri title bar sets the same variable.
+const useTitlebarHeight = (bar: RefObject<HTMLDivElement | null>, style: Platform) => {
+    useEffect(() => {
+        const el = bar.current;
+        const root = document.documentElement;
+        if (!el) return undefined;
+        const set = () => root.style.setProperty('--titlebar-h', `${el.offsetHeight}px`);
+        set();
+        const observer = new ResizeObserver(set);
+        observer.observe(el);
+        return () => {
+            observer.disconnect();
+            root.style.removeProperty('--titlebar-h');
+        };
+    }, [bar, style]);
+};
+
 export const WindowBar = () => {
     const { t } = useTranslation();
     const { windowBarStyle } = useWindowSettings();
@@ -147,6 +165,8 @@ export const WindowBar = () => {
     const { isPlaying: isRadioPlaying, metadata, stationName } = useRadioPlayer();
     const isRadioActive = Boolean(stationName || metadata);
     const [max, setMax] = useState(localSettings?.env.START_MAXIMIZED || false);
+    const bar = useRef<HTMLDivElement>(null);
+    useTitlebarHeight(bar, windowBarStyle);
 
     const handleMaximize = useCallback(() => {
         if (max) {
@@ -219,7 +239,7 @@ export const WindowBar = () => {
     }
 
     return (
-        <div className={styles.windowBar}>
+        <div className={styles.windowBar} ref={bar}>
             {windowBarStyle === Platform.WINDOWS && (
                 <WindowsControls
                     controls={{ handleClose, handleMaximize, handleMinimize }}
