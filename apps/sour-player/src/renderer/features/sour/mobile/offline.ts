@@ -349,10 +349,16 @@ export const syncOffline = async () => {
                 return;
             }
             progress(`Downloading ${w.song.name}`);
-            const url = await api.controller.getStreamUrl({
-                apiClientProps: { serverId: w.song._serverId },
-                query: { id: w.song.id, transcode: false } as any,
-            });
+            // one song that can't be fetched (its server was removed from the app...) doesn't stop the rest
+            let url: string;
+            try {
+                url = await api.controller.getStreamUrl({
+                    apiClientProps: { serverId: w.song._serverId },
+                    query: { id: w.song.id, transcode: false } as any,
+                });
+            } catch {
+                continue;
+            }
             const saved = await saveCopy(w.song, url);
             if (!saved) continue;
             fetched++;
