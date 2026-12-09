@@ -4,6 +4,7 @@
 
 mod bus;
 mod discord;
+mod dlna;
 mod files;
 mod icon;
 mod legacy;
@@ -14,6 +15,7 @@ mod old_passwords;
 mod power;
 mod settings;
 mod smoke;
+mod tags;
 mod thumbar;
 mod tray;
 mod updater;
@@ -168,6 +170,37 @@ pub fn run() {
             discord::discord_set_activity,
             discord::discord_clear_activity,
             discord::discord_quit,
+            // casting to speakers (dlna/mod.rs) and the tag editor (tags.rs)
+            dlna::dlna_discover,
+            dlna::dlna_connect,
+            dlna::dlna_disconnect,
+            dlna::dlna_disconnect_passive,
+            dlna::dlna_play_url,
+            dlna::dlna_set_next_url,
+            dlna::dlna_clear_next,
+            dlna::dlna_play,
+            dlna::dlna_pause,
+            dlna::dlna_stop,
+            dlna::dlna_seek,
+            dlna::dlna_volume,
+            dlna::dlna_mute,
+            dlna::dlna_get_position,
+            dlna::dlna_set_radio_mode,
+            dlna::dlna_group_add,
+            dlna::dlna_group_remove,
+            dlna::dlna_group_member_volume,
+            dlna::dlna_group_member_mute,
+            dlna::dlna_group_state,
+            dlna::dlna_speaker_properties,
+            dlna::dlna_set_speaker_property,
+            dlna::dlna_speed_prepare,
+            dlna::dlna_speed_check,
+            dlna::dlna_speed_cancel,
+            dlna::dlna_speed_stop,
+            tags::tags_read_batch,
+            tags::tags_cancel_read,
+            tags::tags_write_batch,
+            tags::tags_read_image,
             updater::update_check,
             updater::update_state,
             updater::update_install,

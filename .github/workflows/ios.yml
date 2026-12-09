@@ -15,9 +15,6 @@ on:
             build:
                 description: Build number (higher every upload)
                 required: true
-    # w3/ios: only while 0.17's iPhone part is built on that branch (drop it at the merge); a push builds 0.17.0 (1)
-    push:
-        branches: [w3/ios]
 
 jobs:
     ios:

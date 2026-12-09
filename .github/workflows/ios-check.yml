@@ -11,8 +11,7 @@ name: iPhone simulator check
 on:
     workflow_dispatch:
     push:
-        # w3/ios: only while 0.17's iPhone part is built on that branch (drop it at the merge)
-        branches: [ios-check, w3/ios]
+        branches: [ios-check]
 
 jobs:
     check:

@@ -9,7 +9,6 @@ on:
         branches:
             - sail
             - main
-            - w3/tmedia
     workflow_dispatch:
 
 concurrency:
@@ -85,6 +84,12 @@ jobs:
                       \( -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' \) \
                       -exec mv {} ../../desktop-builds/ \;
                   ls -la ../../desktop-builds
+
+            # The Rust unit tests (casting: SSDP / DIDL / SOAP / Sonos groups; the tag editor on generated song
+            # files), after the build so the page the app embeds is there
+            - name: Rust unit tests
+              shell: bash
+              run: cargo test --manifest-path src-tauri/Cargo.toml --lib
 
             # Start the built app once: it must draw the page and say so within 90 seconds
             - name: Start-up check (Windows)
