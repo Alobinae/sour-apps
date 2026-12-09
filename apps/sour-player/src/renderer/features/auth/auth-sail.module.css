@@ -481,7 +481,9 @@
     width: 64px;
     height: 64px;
     margin-bottom: 6px;
-    color: var(--as-accent);
+    font-family: 'Sour Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
+    font-size: 34px;
+    line-height: 1;
     background: color-mix(in srgb, var(--as-accent) 14%, transparent);
     border: 1px solid color-mix(in srgb, var(--as-accent) 24%, transparent);
     border-radius: 20px;

@@ -4,7 +4,6 @@ import clsx from 'clsx';
 
 import styles from '/@/renderer/features/auth/auth-sail.module.css';
 import { CITRUS } from '/@/shared/citrus';
-import { Icon } from '/@/shared/components/icon/icon';
 
 interface SailSignInCardProps {
     children: ReactNode;
@@ -24,7 +23,8 @@ export const SailSignInCard = ({ children, text, title, wide }: SailSignInCardPr
         >
             <header className={styles.signinHead}>
                 <span aria-hidden className={styles.signinMark}>
-                    <Icon icon="citrus" pixel={CITRUS ? 'orange' : 'lemon'} size={30} />
+                    {/* the lemon of the start-up splash (a drawing would take the accent colour) */}
+                    {CITRUS ? '\u{1F34A}' : '\u{1F34B}'}
                 </span>
                 <h1 className={styles.signinTitle} id="sour-sign-in-title">
                     {title}
