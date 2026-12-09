@@ -7,6 +7,8 @@ import { useLocation, useNavigate } from 'react-router';
 
 import styles from './sail-mast.module.css';
 
+import { openVideoWall } from '/@/renderer/features/hermes-video/components/video-wall';
+import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import { openPeople, openProfile } from '/@/renderer/features/sour/components/people';
 import { ProfileAvatar } from '/@/renderer/features/sour/components/profile-bits';
 import { InboxButton } from '/@/renderer/features/sour/components/social10';
@@ -110,6 +112,8 @@ const SailTabs = () => {
     const calm = useSourStore((s) => !!s.look.reducedMotion || !!s.look.simple);
     const bot = useBoxAccess();
     const stageOpen = useStageOpen();
+    // music videos come from Hermes Music
+    const hermes = !!useHermesUrl();
 
     const library: MenuEntry[] = [
         {
@@ -149,6 +153,17 @@ const SailTabs = () => {
                       run: () => navigate(AppRoute.LIBRARY_FOLDERS),
                   },
               ]),
+        ...(hermes
+            ? [
+                  {
+                      hint: 'Songs with their videos',
+                      icon: 'musicVideo' as const,
+                      label: 'Music videos',
+                      pixel: 'play',
+                      run: openVideoWall,
+                  },
+              ]
+            : []),
     ];
 
     const studio: MenuEntry = {
