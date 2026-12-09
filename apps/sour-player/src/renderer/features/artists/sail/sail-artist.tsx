@@ -21,7 +21,7 @@ import tokens from '/@/renderer/features/home/sail/sail-tokens.module.css';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { LibraryHeaderBar } from '/@/renderer/features/shared/components/library-header-bar';
 import { AppRoute } from '/@/renderer/router/routes';
-import { useCurrentServerId } from '/@/renderer/store';
+import { useArtistBackground, useCurrentServerId } from '/@/renderer/store';
 import { useArtistItems } from '/@/renderer/store/settings.store';
 import { AlbumArtist, AlbumListSort, LibraryItem, SortOrder } from '/@/shared/types/domain-types';
 
@@ -34,8 +34,10 @@ const useRouteId = () => {
 };
 
 // the big soft picture behind the top of the page: the artist's photo, or their newest cover when they
-// have none (the photo's layer is see-through when it doesn't load, so the cover shows instead)
+// have none (the photo's layer is see-through when it doesn't load, so the cover shows instead). With
+// Settings > Artist background off it is a quiet wash of the accent colour instead.
 const Backdrop = ({ artist, coverUrl }: { artist: AlbumArtist; coverUrl?: string }) => {
+    const { artistBackground } = useArtistBackground();
     const photoUrl = useItemImageUrl({
         id: artist.imageId || undefined,
         imageUrl: artist.imageUrl,
@@ -45,7 +47,8 @@ const Backdrop = ({ artist, coverUrl }: { artist: AlbumArtist; coverUrl?: string
     const layers = [photoUrl, coverUrl]
         .filter((url): url is string => !!url)
         .map((url) => `url("${url.replace(/"/g, '%22')}")`);
-    if (!layers.length) return <div aria-hidden className={styles.backdrop} />;
+    if (!artistBackground || !layers.length)
+        return <div aria-hidden className={clsx(styles.backdrop, styles.backdropPlain)} />;
     return (
         <div aria-hidden className={styles.backdrop}>
             <div className={styles.backdropImage} style={{ backgroundImage: layers.join(', ') }} />

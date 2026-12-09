@@ -29,6 +29,14 @@
     filter: blur(70px) saturate(1.4);
 }
 
+.backdrop-plain {
+    background: radial-gradient(
+        ellipse 70% 80% at 18% 0%,
+        color-mix(in srgb, var(--s-accent) 22%, transparent),
+        transparent 70%
+    );
+}
+
 .page {
     position: relative;
     z-index: 1;
@@ -573,7 +581,7 @@
 }
 
 .row:hover .row-number,
-.row:focus-within .row-number {
+.row-index:focus-within .row-number {
     opacity: 0;
 }
 
