@@ -23,8 +23,8 @@
     font-size: 11.5px;
     font-weight: 750;
     color: var(--lp-muted);
-    letter-spacing: 0.08em;
     text-transform: uppercase;
+    letter-spacing: 0.08em;
 }
 
 .older {
@@ -274,7 +274,7 @@
 
 .bubble .side,
 .bubble .page {
-    border-radius: 14%/22%;
+    border-radius: 14% / 22%;
 }
 
 .bubble .page i {
