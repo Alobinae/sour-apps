@@ -726,6 +726,7 @@ const CompactItemCard = ({
                 isRound={isRound}
                 itemType={itemType}
                 rowCount={rows.length}
+                touch={touch}
             />
         );
     }
@@ -932,6 +933,7 @@ const DefaultItemCard = ({
                 isRound={isRound}
                 itemType={itemType}
                 rowCount={rows.length}
+                touch={touch}
             />
         );
     }
@@ -1210,6 +1212,7 @@ const PosterItemCard = ({
                 isRound={isRound}
                 itemType={itemType}
                 rowCount={rows.length}
+                touch={touch}
             />
         );
     }

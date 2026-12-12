@@ -576,3 +576,142 @@
     min-width: 0;
     height: 1rem;
 }
+
+/* ---------- (0.17) Sail on computers: every album is a panel of its own (surface, a line, 22px corners)
+   with its songs inside as lighter rows, under one quiet line of small labels. The list measures each row
+   as it is drawn, so the room between two panels is part of the row (its bottom padding): the panel itself
+   is painted behind the row's content and stops 12px short of the row's end. ---------- */
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .detail-list-header {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--sail-muted);
+    letter-spacing: 0.04em;
+    background: transparent;
+    border-bottom: 0;
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .header-left-album-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--sail-muted);
+    letter-spacing: 0;
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .track-header-cell-dragged-over-left::before,
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .track-header-cell-dragged-over-right::after {
+    top: 6px;
+    bottom: 6px;
+    background-color: var(--sail-accent);
+    border-radius: 3px;
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .resize-handle {
+    top: 9px;
+    bottom: 9px;
+    background: var(--sail-line);
+    border-radius: 2px;
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .resize-handle:hover,
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .resize-handle-dragging {
+    background: var(--sail-accent);
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .row {
+    position: relative;
+    padding-bottom: calc(var(--theme-spacing-md) + 12px);
+    border-bottom: 0;
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .row::before {
+    position: absolute;
+    inset: 0 0 12px;
+    pointer-events: none;
+    content: '';
+    background: var(--sail-surface);
+    border: 1px solid var(--sail-line);
+    border-radius: 22px;
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .row > * {
+    position: relative;
+    z-index: 1;
+}
+
+/* the cover and what stands under it */
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .image-wrapper,
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .row .image,
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .skeleton-image {
+    border-radius: 14px;
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .row .title {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .row .artist,
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .row .metadata-extra {
+    font-size: 12px;
+    color: var(--sail-muted);
+}
+
+/* a favourite: a small accent dot in the cover's top-right corner; a rating: a glass pill top-left */
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .favorite-badge {
+    top: 10px;
+    right: 10px;
+    left: auto;
+    width: 10px;
+    height: 10px;
+    background-color: var(--sail-accent);
+    border-radius: 50%;
+    box-shadow: 0 0 0 4px var(--sail-glass);
+    transform: none;
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .rating-badge {
+    top: 8px;
+    right: auto;
+    left: 8px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--sail-fg);
+    text-shadow: none;
+    background-color: var(--sail-glass);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-pill);
+    box-shadow: none;
+}
+
+/* the songs: lighter rows inside the panel. Nothing at rest, a soft fill under the pointer, an accent tint
+   when selected; no lines and no stripes. */
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .row .track-row {
+    border-top-color: transparent;
+    border-radius: 10px;
+    transition: background-color 160ms var(--sail-ease);
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .row .track-row.track-row-alternate-even,
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .row .track-row.track-row-alternate-odd {
+    background-color: transparent;
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios))
+    .row
+    .track-row.track-row-hover-highlight-enabled:hover:not(.track-row-selected) {
+    background-color: var(--sail-surface-2);
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .row .track-row.track-row-selected {
+    background-color: color-mix(in srgb, var(--sail-accent) 22%, var(--sail-surface));
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .row .track-cell {
+    font-variant-numeric: tabular-nums;
+    border-right-color: transparent;
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .row .track-cell-muted {
+    color: var(--sail-muted);
+}

@@ -7,8 +7,19 @@ import { useIsSailDesktop } from '/@/renderer/features/shared/sail/use-sail-desk
 // itself is src/shared/styles/sail/tables.css; this file holds what the virtualizer and the table settings
 // need to know, so the rows it measures are the rows the CSS draws.
 
-// row heights for the table settings' Compact / Default / Large; Default is the 56px Sail song row
-export const SAIL_ROW_HEIGHT = { compact: 48, default: 56, large: 72 } as const;
+// Every row is a strip of its own with a gap to the next one. The gap is drawn inside the row's slot (a clear
+// 3px edge above and below each cell, tables.css), so the slot the virtualizer gets is the strip plus the gap.
+export const SAIL_ROW_GAP = 6;
+
+// the strips for the table settings' Compact / Default / Large; Default is the 56px Sail song row
+export const SAIL_STRIP_HEIGHT = { compact: 44, default: 56, large: 72 } as const;
+
+// row slots (strip + gap): what the table is given as rowHeight
+export const SAIL_ROW_HEIGHT = {
+    compact: SAIL_STRIP_HEIGHT.compact + SAIL_ROW_GAP,
+    default: SAIL_STRIP_HEIGHT.default + SAIL_ROW_GAP,
+    large: SAIL_STRIP_HEIGHT.large + SAIL_ROW_GAP,
+} as const;
 
 // the column header: one quiet line of small muted labels, no bar
 export const SAIL_HEADER_HEIGHT = 36;

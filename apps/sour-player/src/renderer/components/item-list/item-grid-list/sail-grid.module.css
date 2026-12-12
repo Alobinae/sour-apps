@@ -1,5 +1,6 @@
-/* (0.17) The grid of cover cards in the Sail look on computers (item-grid-list.tsx). The Sail page around it
-   gives the side room, so the list itself has none; the cards are 2 x --sail-half apart (24px by default). */
+/* (0.17) The grid of plates (the Sail cards, sail-item-card.tsx) in the Sail look on computers
+   (item-grid-list.tsx). The Sail page around it gives the side room, so the list itself has none; the plates
+   are 2 x --sail-half apart (24px by default). */
 .grid {
     position: relative;
     display: flex;
@@ -19,6 +20,6 @@
     height: 100%;
     padding: var(--sail-half, 12px);
 
-    /* room for the hover lift and the cover's shadow */
+    /* room for the plate's hover lift and the play button that reaches out of the cover */
     overflow: visible;
 }

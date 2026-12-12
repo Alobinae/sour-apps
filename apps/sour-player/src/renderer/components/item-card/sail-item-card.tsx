@@ -38,11 +38,17 @@ import { Play } from '/@/shared/types/types';
 import { stringToColor } from '/@/shared/utils/string-to-color';
 
 /*
- * (0.17) The Sail cover card (docs/sail.md): the cover first (round for artists), the title (14px, 600) and
- * the muted lines under it. Hovering lifts it 4px and shows a round accent play button in the cover's
- * bottom-right corner, with the heart and "more" in the top-right one. ItemCard draws this in the Sail look; it
- * keeps ItemCard's own clicks, selection, drag and drop and context menu (they come in as props). On phones
- * (touch) nothing waits for a hover: the play button always shows and a long-press opens the menu.
+ * (0.17) The Sail cover card (docs/sail.md). ItemCard draws this in the Sail look; it keeps ItemCard's own
+ * clicks, selection, drag and drop and context menu (they come in as props).
+ *
+ * On computers the card is a "plate": a small panel of its own (surface, a line, 22px corners) holding the
+ * cover (round for artists) and its caption: the name, a second line, and whatever else the card shows as
+ * one more muted line. The pointer or the keyboard on it tints the plate with the accent, lifts it 3px and
+ * brings the round accent play button to the cover's bottom-right corner, over the caption's top edge, with
+ * the heart and "more" in the cover's top-right corner.
+ *
+ * On phones (touch) it is the bare cover with its lines under it, and nothing waits for a hover: the play
+ * button always shows and a long-press opens the menu.
  */
 
 type CardData = Album | AlbumArtist | Artist | Genre | Playlist | Song;
@@ -54,10 +60,16 @@ export const SAIL_CARD_TEXT = {
     title: 20,
 };
 
-export const sailCardTextHeight = (rowCount: number) =>
-    rowCount > 0
-        ? SAIL_CARD_TEXT.gap + SAIL_CARD_TEXT.title + SAIL_CARD_TEXT.sub * (rowCount - 1)
+// a plate's caption never has more than three lines: the name, the second line, and the rest in one
+export const SAIL_PLATE_LINES = 3;
+
+// the height of a plate's caption (computers; the grid list is the only thing that draws plates)
+export const sailCardTextHeight = (rowCount: number) => {
+    const lines = Math.min(rowCount, SAIL_PLATE_LINES);
+    return lines > 0
+        ? SAIL_CARD_TEXT.gap + SAIL_CARD_TEXT.title + SAIL_CARD_TEXT.sub * (lines - 1)
         : 0;
+};
 
 const ROUND_TYPES = new Set<LibraryItem>([LibraryItem.ALBUM_ARTIST, LibraryItem.ARTIST]);
 
@@ -115,6 +127,11 @@ export const SailItemCard = ({
     withControls,
 }: SailItemCardProps) => {
     const [hovered, setHovered] = useState(false);
+    // the keyboard is on the card (its cover or one of its buttons)
+    const [focused, setFocused] = useState(false);
+    // computers: the plate. The whole plate answers to the pointer, not only the cover.
+    const plate = !touch;
+    const live = hovered || focused;
     const round = isRound || isRoundItem(data, itemType);
     const lines = rows.filter((row): row is DataRow => !!row);
 
@@ -130,16 +147,37 @@ export const SailItemCard = ({
             className={clsx(styles.card, {
                 [styles.compact]: compact,
                 [styles.dragging]: isDragging,
+                [styles.live]: plate && live,
+                [styles.plate]: plate,
                 [styles.selected]: isSelected,
                 [styles.touch]: touch,
             })}
+            onBlur={
+                plate
+                    ? (e) => {
+                          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                              setFocused(false);
+                          }
+                      }
+                    : undefined
+            }
+            onContextMenu={plate ? onContextMenu : undefined}
+            onFocus={
+                plate
+                    ? (e) => {
+                          if ((e.target as HTMLElement).matches(':focus-visible')) setFocused(true);
+                      }
+                    : undefined
+            }
+            onMouseEnter={plate ? () => setHovered(true) : undefined}
+            onMouseLeave={plate ? () => setHovered(false) : undefined}
             ref={dragRef}
         >
             <div
                 className={clsx(styles.art, { [styles.round]: round })}
-                onContextMenu={onContextMenu}
-                onMouseEnter={() => setHovered(true)}
-                onMouseLeave={() => setHovered(false)}
+                onContextMenu={plate ? undefined : onContextMenu}
+                onMouseEnter={plate ? undefined : () => setHovered(true)}
+                onMouseLeave={plate ? undefined : () => setHovered(false)}
             >
                 {linkTo ? (
                     <Link
@@ -188,7 +226,7 @@ export const SailItemCard = ({
                         itemType={itemType}
                     />
                 )}
-                {withControls && hovered && !touch && (
+                {withControls && live && !touch && (
                     <SailCardControls
                         controls={controls}
                         enableExpansion={enableExpansion}
@@ -203,7 +241,11 @@ export const SailItemCard = ({
             </div>
             {!compact && lines.length > 0 && (
                 <div className={styles.text}>
-                    <CardLines data={data} rows={lines} />
+                    {plate ? (
+                        <PlateLines data={data} rows={lines} />
+                    ) : (
+                        <CardLines data={data} rows={lines} />
+                    )}
                 </div>
             )}
         </div>
@@ -217,22 +259,33 @@ export const SailItemCardPlaceholder = ({
     isRound,
     itemType,
     rowCount,
+    touch,
 }: {
     compact?: boolean;
     data?: CardData;
     isRound?: boolean;
     itemType: LibraryItem;
     rowCount: number;
+    // a phone: the bare cover; a computer draws the same plate as the card
+    touch?: boolean;
 }) => {
     const round = isRound || isRoundItem(data, itemType);
+    const lineCount = touch ? rowCount : Math.min(rowCount, SAIL_PLATE_LINES);
     return (
-        <div aria-hidden className={clsx(styles.card, { [styles.compact]: compact })}>
+        <div
+            aria-hidden
+            className={clsx(styles.card, {
+                [styles.compact]: compact,
+                [styles.plate]: !touch,
+                [styles.resting]: !touch,
+            })}
+        >
             <div className={clsx(styles.art, { [styles.round]: round })}>
                 <div className={clsx(styles.cover, styles.waiting)} />
             </div>
-            {!compact && rowCount > 0 && (
+            {!compact && lineCount > 0 && (
                 <div className={styles.text}>
-                    {Array.from({ length: rowCount }, (_, index) => (
+                    {Array.from({ length: lineCount }, (_, index) => (
                         <div
                             className={clsx(styles.line, index ? styles.sub : styles.title)}
                             key={index}
@@ -319,6 +372,47 @@ const CardLine = memo(({ data, index, row }: { data: CardData; index: number; ro
 });
 
 CardLine.displayName = 'CardLine';
+
+// a plate's caption: the name, the second line, and every line after that side by side in one muted line
+const PlateLines = ({ data, rows }: { data: CardData; rows: DataRow[] }) => {
+    const first = rows.slice(0, SAIL_PLATE_LINES - 1);
+    const rest = rows.slice(SAIL_PLATE_LINES - 1);
+    return (
+        <>
+            <CardLines data={data} rows={first} />
+            {rest.length === 1 && <CardLine data={data} index={2} row={rest[0]} />}
+            {rest.length > 1 && <PlateRestLine data={data} rows={rest} />}
+        </>
+    );
+};
+
+const PlateRestLine = memo(({ data, rows }: { data: CardData; rows: DataRow[] }) => {
+    const parts = useMemo(
+        () =>
+            rows
+                .map((row) => ({ content: row.format(data), id: row.id }))
+                .filter((part) => !!part.content || part.content === 0),
+        [data, rows],
+    );
+    return (
+        <div
+            className={clsx(styles.line, styles.sub, styles.rest, {
+                [styles.center]: rows[0]?.align === 'center',
+                [styles.end]: rows[0]?.align === 'end',
+            })}
+        >
+            {parts.length > 0
+                ? parts.map((part) => (
+                      <span className={styles.restPart} key={part.id}>
+                          {part.content}
+                      </span>
+                  ))
+                : ' '}
+        </div>
+    );
+});
+
+PlateRestLine.displayName = 'PlateRestLine';
 
 // ---- what shows on the cover while the pointer is on it ----
 

@@ -33,8 +33,9 @@ import { ItemListKey, ListDisplayType, Play } from '/@/shared/types/types';
 
 /*
  * (0.17) The pieces of a Sail library list page (docs/sail.md): the frame, the title row (a big title, a
- * count, Play / Shuffle) and one row of pills (sort, view, search, filters, refresh, view options). They only
- * restyle the old page header: every pill drives the same filters, settings and actions it did.
+ * count, Play / Shuffle) and one row of pills (sort, view, search, filters, refresh, view options). On
+ * computers the frame gathers the two rows into one header panel, so a page starts with a clear block. They
+ * only restyle the old page header: every pill drives the same filters, settings and actions it did.
  */
 
 export const plural = (n: number, word: string, many = `${word}s`) =>
@@ -52,7 +53,10 @@ export const SailListFrame = ({
     header: ReactNode;
 }) => (
     <div className={clsx(tokens.tokens, styles.frame)}>
-        <div className={styles.head}>{header}</div>
+        <div className={styles.head}>
+            {/* computers: one panel holding the title row and the tools row (on phones it is no box at all) */}
+            <div className={styles.panel}>{header}</div>
+        </div>
         <div
             // sail-list-body: a hook for src/shared/styles/sail/lists.css
             className={clsx(styles.body, 'sail-list-body')}
