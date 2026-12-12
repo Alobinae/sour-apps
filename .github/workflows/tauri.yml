@@ -1,5 +1,5 @@
-# Desktop builds of the Tauri app (apps/sour-player/src-tauri): Sour Player and Citrus Player for Windows
-# and Linux, kept as build artifacts (this never makes a release). On Windows the built app is also started
+# Desktop builds of the Tauri app (apps/sour-player/src-tauri): Sour Player and Citrus Player for Windows,
+# Linux and Mac (one app for Apple and Intel Macs), kept as build artifacts (this never makes a release). On Windows the built app is also started
 # once with SOUR_SMOKE=1: it must draw the page and report back (smoke.json, plus a screenshot) or the run fails.
 # Then twice more as the first start after the Electron app (with a good and a damaged handoff file).
 name: Desktop app (Tauri)
@@ -28,6 +28,13 @@ jobs:
                     - name: Linux
                       os: ubuntu-22.04
                       bundles: appimage,deb
+                    # one .dmg for both kinds of Mac. Not signed with an Apple developer account (that costs
+                    # money): signed "ad hoc" so Apple-chip Macs agree to start it at all; the first start
+                    # still needs right-click > Open
+                    - name: Mac
+                      os: macos-latest
+                      bundles: dmg
+                      target: universal-apple-darwin
         runs-on: ${{ matrix.os }}
         timeout-minutes: 90
         defaults:
@@ -65,6 +72,8 @@ jobs:
 
             - name: Install Rust
               uses: dtolnay/rust-toolchain@stable
+              with:
+                  targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
             - name: Rust cache
               uses: Swatinem/rust-cache@v2
@@ -74,14 +83,16 @@ jobs:
 
             - name: Build Sour Player
               shell: bash
-              run: pnpm tauri build --bundles ${{ matrix.bundles }}
+              env:
+                  APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && '-' || '' }}
+              run: pnpm tauri build --bundles ${{ matrix.bundles }} ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
 
             - name: Keep the Sour Player installers
               shell: bash
               run: |
                   mkdir -p ../../desktop-builds
-                  find src-tauri/target/release/bundle -maxdepth 2 -type f \
-                      \( -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' \) \
+                  find src-tauri/target -maxdepth 5 -path '*/release/bundle/*' -type f \
+                      \( -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.dmg' \) \
                       -exec mv {} ../../desktop-builds/ \;
                   ls -la ../../desktop-builds
 
@@ -243,13 +254,14 @@ jobs:
               shell: bash
               env:
                   SOUR_CITRUS: '1'
-              run: pnpm tauri build --bundles ${{ matrix.bundles }} --config src-tauri/tauri.citrus.conf.json
+                  APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && '-' || '' }}
+              run: pnpm tauri build --bundles ${{ matrix.bundles }} ${{ matrix.target && format('--target {0}', matrix.target) || '' }} --config src-tauri/tauri.citrus.conf.json
 
             - name: Keep the Citrus Player installers
               shell: bash
               run: |
-                  find src-tauri/target/release/bundle -maxdepth 2 -type f \
-                      \( -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' \) \
+                  find src-tauri/target -maxdepth 5 -path '*/release/bundle/*' -type f \
+                      \( -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.dmg' \) \
                       -exec mv {} ../../desktop-builds/ \;
                   ls -la ../../desktop-builds
 
