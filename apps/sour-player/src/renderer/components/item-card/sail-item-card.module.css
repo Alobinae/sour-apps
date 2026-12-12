@@ -1,7 +1,9 @@
 /*
- * The Sail cover card (0.17, docs/sail.md), drawn by ItemCard in the Sail look on computers. The tokens come
- * from html.sour-sail (sour-sail.css), with the theme behind each one so skins and Customize colours apply.
- * The text sizes here match SAIL_CARD_TEXT in sail-item-card.tsx (the grid list sizes its rows with them).
+ * The Sail cover card (0.17, docs/sail.md), drawn by ItemCard in the Sail look: a "plate" on computers (a
+ * small panel holding the cover and its caption, see .plate below), the bare cover with its lines on phones
+ * (.touch). The tokens come from html.sour-sail (sour-sail.css), with the theme behind each one so skins and
+ * Customize colours apply. The text sizes here match SAIL_CARD_TEXT in sail-item-card.tsx (the grid list
+ * sizes its rows with them).
  */
 .card {
     --c-fg: var(--sail-fg, var(--theme-colors-foreground));
@@ -455,6 +457,205 @@
     }
 }
 
+/* ---- computers: the plate. The card is a small panel of its own with the cover and its caption inside.
+   The panel is 1px line + 10px padding all round, so it is as tall as it is wide plus the caption
+   (sailCardTextHeight): the grid list sizes its rows with exactly that. ---- */
+.plate {
+    --c-radius: 14px;
+    --c-line: var(--sail-line, color-mix(in srgb, var(--theme-colors-foreground) 12%, transparent));
+
+    padding: 10px;
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: 22px;
+    transition:
+        background-color 180ms var(--c-ease),
+        border-color 180ms var(--c-ease),
+        box-shadow 180ms var(--c-ease),
+        transform 200ms var(--c-ease);
+}
+
+/* the pointer or the keyboard on it: an accent tint, and the whole plate rises (the cover stays put in it) */
+.plate:not(.resting):hover,
+.plate.live {
+    background: color-mix(in srgb, var(--c-accent) 14%, var(--c-surface));
+    border-color: color-mix(in srgb, var(--c-accent) 34%, var(--c-line));
+    transform: translateY(-3px);
+}
+
+/* (the strip the plate rose from still counts as the plate, so it doesn't drop back under the pointer) */
+.plate:not(.resting):hover::after,
+.plate.live::after {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: 4px;
+    content: '';
+}
+
+.plate .art,
+.plate:hover .art {
+    transform: none;
+}
+
+.plate .cover,
+.plate:hover .cover {
+    box-shadow: 0 6px 16px -10px rgb(0 0 0 / 50%);
+}
+
+.plate .waiting,
+.plate:hover .waiting {
+    box-shadow: none;
+}
+
+/* selected: a 2px accent ring (the plate's own line and one more around it) */
+.plate.selected {
+    border-color: var(--c-accent);
+    box-shadow: 0 0 0 1px var(--c-accent);
+}
+
+.plate.selected .cover:not(:focus-visible) {
+    outline: 0;
+}
+
+.plate .cover:focus-visible {
+    outline-offset: 2px;
+}
+
+/* the caption, in the same panel */
+.plate .text {
+    padding: 0 4px;
+}
+
+.plate .title {
+    font-weight: 700;
+}
+
+/* everything after the second line, side by side in one muted line with a dot between */
+.rest {
+    display: flex;
+    align-items: center;
+}
+
+.rest.center {
+    justify-content: center;
+}
+
+.rest.end {
+    justify-content: flex-end;
+}
+
+.rest-part {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rest-part + .rest-part::before {
+    margin: 0 6px;
+    content: '\00b7';
+}
+
+/* the heart of a favourite: a small glass circle in the cover's top-right corner (a rating sits top-left) */
+.plate .marks {
+    top: 8px;
+    right: 8px;
+    left: 8px;
+    flex-direction: row-reverse;
+}
+
+.plate .round .marks {
+    top: 5%;
+    right: 5%;
+    left: 5%;
+}
+
+.plate .mark {
+    min-width: 26px;
+    height: 26px;
+}
+
+.plate .rate-mark {
+    margin-right: auto;
+    margin-left: 0;
+}
+
+.plate:hover .marks,
+.plate.live .marks {
+    opacity: 0;
+}
+
+.plate .corner {
+    top: 8px;
+    right: 8px;
+}
+
+.plate .round .corner {
+    top: 5%;
+    right: 5%;
+}
+
+.plate .rating {
+    top: 8px;
+    left: 8px;
+}
+
+.plate .round .rating {
+    top: 3%;
+    left: 50%;
+}
+
+.plate .expand {
+    bottom: 8px;
+    left: 8px;
+}
+
+.plate .overlay {
+    right: 6px;
+    bottom: 6px;
+    left: 6px;
+    border-radius: 10px;
+}
+
+.plate .round .overlay {
+    right: 16%;
+    bottom: 6%;
+    left: 16%;
+    border-radius: 999px;
+}
+
+.plate:hover .overlay,
+.plate.live .overlay {
+    opacity: 0;
+}
+
+/* the play button: at the cover's bottom-right corner, reaching over the caption's top edge (the small
+   size has no caption under the cover, so there it stays inside the cover) */
+.plate:not(.compact) .play {
+    right: 6px;
+    bottom: -14px;
+}
+
+.plate:not(.compact) .round .play {
+    right: 2px;
+    bottom: -14px;
+}
+
+.plate.compact .play {
+    right: 8px;
+    bottom: 8px;
+}
+
+@container (width < 150px) {
+    .plate:not(.compact) .play {
+        right: 4px;
+        bottom: -12px;
+    }
+}
+
 /* ---- phones: nothing waits for a hover. The play button always shows (a finger's size), the marks and the
    words on the cover stay, the cover doesn't lift; a press dips it a little instead ---- */
 .touch {
@@ -511,6 +712,8 @@
 }
 
 /* ---- reduced motion or simple mode: fades only, nothing moves ---- */
+:global(html.sour-calm) .plate:hover,
+:global(html.sour-calm) .plate.live,
 :global(html.sour-calm) .card:hover .art,
 :global(html.sour-calm) .touch .art:active,
 :global(html.sour-calm) .play:hover,

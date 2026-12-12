@@ -275,8 +275,10 @@ const sailCardWidth = (): number => {
     return width > 0 ? width : fallback;
 };
 
-// Sail: as many cards as fit at the cover size (like repeat(auto-fill, minmax(card, 1fr))), the text under
-// them sized by the Sail card (sail-item-card.tsx)
+// Sail: as many cards as fit at the card size (like repeat(auto-fill, minmax(card, 1fr))). A card is a plate
+// (sail-item-card.tsx): a panel with 1px of line and 10px of padding all round, the square cover and the
+// caption, so it is as tall as it is wide plus the caption (sailCardTextHeight, at most three lines). The
+// cell adds the same half gap on every side, which makes a row of the grid: cell width + caption.
 const getSailTableMeta = (
     width: number,
     dataLength: number,
