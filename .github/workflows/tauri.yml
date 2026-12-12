@@ -18,6 +18,9 @@ concurrency:
 jobs:
     build:
         name: ${{ matrix.name }}
+        # the Mac build is new and nobody here has a Mac: when it breaks, Windows and Linux can still be released
+        # (the release script says loudly that the Mac files are missing)
+        continue-on-error: ${{ matrix.name == 'Mac' }}
         strategy:
             fail-fast: false
             matrix:
@@ -98,7 +101,10 @@ jobs:
                   if [ "$RUNNER_OS" = macOS ]; then
                       app=$(find src-tauri/target -maxdepth 5 -path '*/release/bundle/macos/*' -name 'Sour*.app' -type d | head -1)
                       [ -n "$app" ] || { echo "no .app was built"; exit 1; }
-                      tar -czf ../../desktop-builds/Sour-Player-mac-universal.app.tar.gz -C "$(dirname "$app")" "$(basename "$app")"
+                      # without the Mac's own extras ("._" files): the updater cannot unpack an archive that has them
+                      COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf ../../desktop-builds/Sour-Player-mac-universal.app.tar.gz -C "$(dirname "$app")" "$(basename "$app")"
+                      if tar -tzf ../../desktop-builds/Sour-Player-mac-universal.app.tar.gz | grep -E '(^|/)\._'; then echo "Mac extras in the update archive"; exit 1; fi
+                      tar -tzf ../../desktop-builds/Sour-Player-mac-universal.app.tar.gz | head -1 | grep -q '\.app/$' || { echo "the update archive does not start with the .app"; exit 1; }
                   fi
                   ls -la ../../desktop-builds
 
@@ -299,7 +305,10 @@ jobs:
                   if [ "$RUNNER_OS" = macOS ]; then
                       app=$(find src-tauri/target -maxdepth 5 -path '*/release/bundle/macos/*' -name 'Citrus*.app' -type d | head -1)
                       [ -n "$app" ] || { echo "no .app was built"; exit 1; }
-                      tar -czf ../../desktop-builds/Citrus-Player-mac-universal.app.tar.gz -C "$(dirname "$app")" "$(basename "$app")"
+                      # without the Mac's own extras ("._" files): the updater cannot unpack an archive that has them
+                      COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf ../../desktop-builds/Citrus-Player-mac-universal.app.tar.gz -C "$(dirname "$app")" "$(basename "$app")"
+                      if tar -tzf ../../desktop-builds/Citrus-Player-mac-universal.app.tar.gz | grep -E '(^|/)\._'; then echo "Mac extras in the update archive"; exit 1; fi
+                      tar -tzf ../../desktop-builds/Citrus-Player-mac-universal.app.tar.gz | head -1 | grep -q '\.app/$' || { echo "the update archive does not start with the .app"; exit 1; }
                   fi
                   ls -la ../../desktop-builds
 

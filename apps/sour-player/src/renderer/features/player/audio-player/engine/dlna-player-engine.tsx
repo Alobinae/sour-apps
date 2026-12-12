@@ -302,7 +302,7 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
     // (0.17) the queue item just sent to the speaker: the Play that comes with it must not send it again. Kept
     // by item, not as a yes/no: Play on a list whose first song is the one already on the speaker is a new item
     // of the same song, and has to start it again (it carried on mid-song every other time)
-    const justLoadedTrackRef = useRef<string | undefined>(undefined);
+    const justLoadedTrackRef = useRef<undefined | { at: number; uid: string }>(undefined);
     const suppressDeviceSeekRef = useRef(false);
     useEffect(() => {
         const unsubscribe = useSettingsStore.subscribe(
@@ -439,7 +439,7 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
         // awaited URL and MIME resolution (a rapid double skip).
         const stillCurrent = usePlayerStore.getState().getPlayerData().currentSong;
         if (stillCurrent?._uniqueId !== song._uniqueId) return;
-        justLoadedTrackRef.current = song._uniqueId;
+        justLoadedTrackRef.current = { at: Date.now(), uid: song._uniqueId };
         dlnaPlayer.playUrl(
             urlToPlay,
             {
@@ -850,9 +850,13 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
                 if (devicePassiveModeRef.current) return;
                 const justLoaded = justLoadedTrackRef.current;
                 justLoadedTrackRef.current = undefined;
+                // only the Play that comes right with the load: a second or more later it is the person
+                // starting that same queue item again
                 if (
                     justLoaded &&
-                    justLoaded === usePlayerStore.getState().getPlayerData().currentSong?._uniqueId
+                    Date.now() - justLoaded.at < 1000 &&
+                    justLoaded.uid ===
+                        usePlayerStore.getState().getPlayerData().currentSong?._uniqueId
                 ) {
                     return;
                 }
