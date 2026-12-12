@@ -16,6 +16,12 @@ import { openSourStudio } from '/@/renderer/features/sour/components/sour-studio
 import { useBoxAccess } from '/@/renderer/features/sour/sour-box/box-api';
 import { toggleStage, useStageOpen } from '/@/renderer/features/sour/stage/sour-stage';
 import { useMyProfile, useSourStore } from '/@/renderer/features/sour/store/sour.store';
+import {
+    openTestLog,
+    useIsAdmin,
+    useTestLog,
+    useTestLogLeft,
+} from '/@/renderer/features/sour/updates/test-log';
 import { AppMenu } from '/@/renderer/features/titlebar/components/app-menu';
 import { useWindowButtons } from '/@/renderer/layouts/window-bar';
 import { AppRoute } from '/@/renderer/router/routes';
@@ -169,6 +175,25 @@ const SailTabs = () => {
             : []),
     ];
 
+    // Admins get an update before everyone else, with a list of things to check in it: one click away here
+    // for as long as this version has such a list (the old sidebar had it under Sour)
+    const admin = useIsAdmin();
+    const testItems = useTestLog().data?.items.length ?? 0;
+    const toTest = useTestLogLeft();
+    const testLog: MenuEntry[] =
+        admin && testItems
+            ? [
+                  {
+                      hint: toTest
+                          ? `${toTest} left to check in this update`
+                          : 'All checked. Thank you!',
+                      icon: 'list',
+                      label: 'Test log',
+                      run: openTestLog,
+                  },
+              ]
+            : [];
+
     const studio: MenuEntry = {
         hint: 'Looks, skins and icons',
         icon: 'palette',
@@ -184,8 +209,9 @@ const SailTabs = () => {
     };
     // Simple mode: only the Studio (and the Sour Box for the people who run it), like the old sidebar
     const sour: MenuEntry[] = simple
-        ? [...(bot ? [box] : []), studio]
+        ? [...testLog, ...(bot ? [box] : []), studio]
         : [
+              ...testLog,
               {
                   hint: 'Friends, duels and gifts',
                   icon: 'partyPopper',
