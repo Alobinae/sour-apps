@@ -74,6 +74,28 @@
     background: linear-gradient(to bottom, transparent, var(--sail-bg));
 }
 
+/*
+ * With an app background behind the window (features/sour/sail/backdrop, html[data-sail-backdrop]) the band
+ * behind the deck is no longer the plain page colour, so a strip of that colour would show as a stripe: the
+ * page's own last 18px fade out instead. Low-power mode skips the fade.
+ */
+:global(html[data-sail-backdrop]:not(.sour-contrast)) .main::after {
+    display: none;
+}
+
+:global(html[data-sail-backdrop]:not(.sour-contrast, .sour-lowpower)) .main {
+    mask-image: linear-gradient(
+        to bottom,
+        #000 calc(100% - var(--sail-page-end) - 18px),
+        transparent calc(100% - var(--sail-page-end))
+    );
+}
+
+/* the new background takes the place of the older "Animated background" drift (sour-sail.css) */
+:global(html[data-sail-backdrop]:not(.sour-contrast)) :global(#sail-layout).layout::before {
+    display: none;
+}
+
 /* the mini player covers the whole (small) window */
 :global(.sour-mini) .layout {
     visibility: hidden;

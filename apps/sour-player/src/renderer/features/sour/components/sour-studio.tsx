@@ -522,6 +522,10 @@ const STUDIO_INDEX: [string, string][] = [
     ['sidebar right left', 'customize'],
     ['density compact', 'customize'],
     ['stage background picture', 'customize'],
+    [
+        'app background backdrop wallpaper glow now playing tide dots dusk your picture plain',
+        'customize',
+    ],
     ['share setup code', 'customize'],
     ['dock morph parallax poster gallery time of day', 'customize'],
     ['crossfade mood widget desktop', 'customize'],

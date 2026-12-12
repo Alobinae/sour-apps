@@ -3,6 +3,7 @@ import { useLocation } from 'react-router';
 
 import styles from './sail-layout.module.css';
 
+import { SailBackdrop } from '/@/renderer/features/sour/sail/backdrop/sail-backdrop';
 import { SailDeck } from '/@/renderer/features/sour/sail/sail-deck';
 import { SailMast } from '/@/renderer/features/sour/sail/sail-mast';
 import { SailQueue } from '/@/renderer/features/sour/sail/sail-queue';
@@ -37,6 +38,7 @@ const SailLayout = () => {
 
     return (
         <div className={styles.layout} id="sail-layout">
+            <SailBackdrop />
             <SailMast onShelf={toggleShelf} shelfOpen={shelf} />
             <main className={styles.main} id="sail-main">
                 <MainContentBody />
