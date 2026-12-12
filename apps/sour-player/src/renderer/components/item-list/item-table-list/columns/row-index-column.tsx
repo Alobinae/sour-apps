@@ -10,6 +10,7 @@ import {
     TableColumnContainer,
     TableColumnTextContainer,
 } from '/@/renderer/components/item-list/item-table-list/item-table-list-column';
+import { useIsSailTable } from '/@/renderer/components/item-list/item-table-list/sail-table';
 import { ItemListItem } from '/@/renderer/components/item-list/types';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Flex } from '/@/shared/components/flex/flex';
@@ -54,6 +55,9 @@ const DefaultRowIndexColumn = (props: ItemTableListInnerColumn) => {
         startRowIndex,
     } = props;
 
+    // (0.17) Sail on a computer: the number sits in a small round chip (tables.css)
+    const sail = useIsSailTable();
+
     let adjustedRowIndex =
         props.getAdjustedRowIndex?.(rowIndex) ??
         props.adjustedRowIndexMap?.get(rowIndex) ??
@@ -87,14 +91,26 @@ const DefaultRowIndexColumn = (props: ItemTableListInnerColumn) => {
                     size="xs"
                     variant="subtle"
                 />
-                <Text className="hide-on-hover" isMuted isNoSelect>
-                    {adjustedRowIndex}
-                </Text>
+                {sail ? (
+                    <span className="sour-row-chip">
+                        <Text className="hide-on-hover" isMuted isNoSelect>
+                            {adjustedRowIndex}
+                        </Text>
+                    </span>
+                ) : (
+                    <Text className="hide-on-hover" isMuted isNoSelect>
+                        {adjustedRowIndex}
+                    </Text>
+                )}
             </TableColumnContainer>
         );
     }
 
-    return <TableColumnTextContainer {...props}>{adjustedRowIndex}</TableColumnTextContainer>;
+    return (
+        <TableColumnTextContainer {...props}>
+            {sail ? <span className="sour-row-chip">{adjustedRowIndex}</span> : adjustedRowIndex}
+        </TableColumnTextContainer>
+    );
 };
 
 const PlayableRowIndexColumn = (props: ItemTableListInnerColumn) => {

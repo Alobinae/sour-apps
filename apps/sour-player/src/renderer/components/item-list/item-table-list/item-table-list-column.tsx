@@ -66,6 +66,7 @@ import {
     useItemTableListColumnResizeLive,
 } from '/@/renderer/components/item-list/item-table-list/item-table-list-context';
 import { isPhoneUi } from '/@/renderer/components/item-list/item-table-list/phone-columns';
+import { useIsSailTable } from '/@/renderer/components/item-list/item-table-list/sail-table';
 import { ItemControls, ItemListItem } from '/@/renderer/components/item-list/types';
 import { Flex } from '/@/shared/components/flex/flex';
 import { Icon } from '/@/shared/components/icon/icon';
@@ -1285,7 +1286,7 @@ export const TableColumnHeaderContainer = (
                 })}
                 isNoSelect
             >
-                {columnLabelMap[props.type]}
+                <ColumnLabel type={props.type} />
             </Text>
             {props.enableColumnResize && (
                 <ColumnResizeHandle
@@ -1299,6 +1300,18 @@ export const TableColumnHeaderContainer = (
             )}
         </Flex>
     );
+};
+
+// labels that stay as they are written in Sail (short forms)
+const SAIL_LABELS_AS_WRITTEN = new Set<TableColumn>([TableColumn.BPM, TableColumn.ID]);
+
+// A column's label for a header. The labels below are spelled in capitals (the older looks' headers); Sail on
+// a computer writes them in sentence case ("Release year"), one quiet line of small labels.
+export const ColumnLabel = ({ type }: { type: TableColumn }) => {
+    const sail = useIsSailTable();
+    const label = columnLabelMap[type] ?? '';
+    if (!sail || typeof label !== 'string' || SAIL_LABELS_AS_WRITTEN.has(type)) return <>{label}</>;
+    return <>{label.charAt(0) + label.slice(1).toLocaleLowerCase()}</>;
 };
 
 export const columnLabelMap: Record<TableColumn, ReactNode | string> = {

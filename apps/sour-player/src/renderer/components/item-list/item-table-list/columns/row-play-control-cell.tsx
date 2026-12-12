@@ -9,10 +9,12 @@ import {
     TableColumnContainer,
     TableColumnTextContainer,
 } from '/@/renderer/components/item-list/item-table-list/item-table-list-column';
+import { useIsSailTable } from '/@/renderer/components/item-list/item-table-list/sail-table';
 import { ItemListItem } from '/@/renderer/components/item-list/types';
 import { ItemRowPlayControls } from '/@/renderer/features/shared/components/item-row-play-controls';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Flex } from '/@/shared/components/flex/flex';
+import { Icon } from '/@/shared/components/icon/icon';
 import { Text } from '/@/shared/components/text/text';
 import { Play } from '/@/shared/types/types';
 
@@ -35,6 +37,9 @@ export const RowPlayControlCell = (
         rowIndex,
         showPlayControls,
     } = props;
+
+    // (0.17) Sail on a computer: the number sits in a small round chip (tables.css)
+    const sail = useIsSailTable();
 
     const handleExpand = useCallback(
         (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -69,9 +74,37 @@ export const RowPlayControlCell = (
         return <span className={hideOnHoverClass}>{indexContent}</span>;
     };
 
+    // Sail: the chip around the number. Where the row can be played from this cell, the chip turns into a play
+    // arrow while the pointer is on the row (the bubble with play now / next / last still opens above it).
+    const inChip = (display: ReactNode, withPlay: boolean) => {
+        if (!sail) return display;
+        return (
+            <span className="sour-row-chip">
+                {display}
+                {withPlay && typeof indexContent === 'number' && (
+                    <button
+                        aria-label="Play"
+                        className="sour-row-chip-play"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            // (the second click of a double-click: the song is already starting)
+                            if (e.detail > 1) return;
+                            onPlay(Play.NOW);
+                        }}
+                        onDoubleClick={(e) => e.stopPropagation()}
+                        tabIndex={-1}
+                        type="button"
+                    >
+                        <Icon icon="mediaPlay" size={12} />
+                    </button>
+                )}
+            </span>
+        );
+    };
+
     const expansionTarget = (
         <div className={styles.playTarget}>
-            {getIndexDisplay(true)}
+            {inChip(getIndexDisplay(true), false)}
             <div className={clsx(styles.expand, 'hover-only')}>
                 <ActionIcon
                     icon="arrowDownS"
@@ -102,7 +135,9 @@ export const RowPlayControlCell = (
 
     if (!showPlayControls) {
         return (
-            <TableColumnTextContainer {...props}>{getIndexDisplay(false)}</TableColumnTextContainer>
+            <TableColumnTextContainer {...props}>
+                {inChip(getIndexDisplay(false), false)}
+            </TableColumnTextContainer>
         );
     }
 
@@ -110,7 +145,7 @@ export const RowPlayControlCell = (
         <TableColumnTextContainer {...props} className={styles.fullSizeContent}>
             <RowPlayControlPopover content={<ItemRowPlayControls onPlay={onPlay} />}>
                 <Flex className={styles.indexContent} justify="center" w="100%">
-                    {getIndexDisplay(false)}
+                    {inChip(getIndexDisplay(false), true)}
                 </Flex>
             </RowPlayControlPopover>
         </TableColumnTextContainer>
