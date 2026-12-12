@@ -26,6 +26,31 @@
     margin: 0 auto;
 }
 
+/* The header panel. By itself it is no box at all (its rows are laid out by .head, which is what phones
+   get); on computers it is one panel with the title row first and the tools row second. */
+.panel {
+    display: contents;
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .head {
+    padding: 20px 40px 14px;
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+    padding: 16px 20px;
+    background: var(--sail-surface);
+    border: 1px solid var(--sail-line);
+    border-radius: 24px;
+}
+
+:global(html.sour-sail:not(.sour-phone, .sour-ios)) .panel .title {
+    font-size: 30px;
+}
+
 /* the list: as wide as the page; grid cards bring 12px of their own on each side (so their edges line up
    with the title), lists and tables get the page's 40px */
 .body {
@@ -59,6 +84,20 @@
 
     .title {
         font-size: 28px;
+    }
+
+    :global(html.sour-sail:not(.sour-phone, .sour-ios)) .head {
+        padding-top: 12px;
+        padding-bottom: 10px;
+    }
+
+    :global(html.sour-sail:not(.sour-phone, .sour-ios)) .panel {
+        gap: 10px;
+        padding: 12px 18px;
+    }
+
+    :global(html.sour-sail:not(.sour-phone, .sour-ios)) .panel .title {
+        font-size: 24px;
     }
 }
 
