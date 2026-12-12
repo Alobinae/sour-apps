@@ -1,0 +1,487 @@
+/*
+ * (0.17) Library > Instrumentals and Library > Versions (docs/sail.md). The page top is the shared Sail list
+ * page (features/shared/sail/sail-list); this is the list under it: song rows for Instrumentals, and for
+ * Versions a grid of blocks (a song with its versions as rows). Colours, radii and motion: the --s-* names
+ * from home/sail/sail-tokens.module.css (the frame carries them). Only colours and opacity change on hover,
+ * so there is nothing to hold still for html.sour-calm, and nothing is blurred.
+ */
+
+/* the list scrolls by itself under the title and the pills */
+.scroll {
+    padding: 4px 4px 24px;
+    margin: 0 -4px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+}
+
+.list-wrap {
+    position: relative;
+}
+
+/* reaches up over the last stretch of the list: the next part loads before the end shows */
+.sentinel {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    visibility: hidden;
+    width: 1px;
+    height: min(900px, 100%);
+    pointer-events: none;
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+}
+
+.empty {
+    max-width: 720px;
+    margin: 24px auto 0;
+}
+
+.empty-note {
+    max-width: 56ch;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+/* ---------- shared bits of a row ---------- */
+.cover {
+    position: relative;
+    display: block;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    background: var(--s-surface-2);
+    border-radius: 8px;
+}
+
+.cover-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    text-align: left;
+}
+
+.sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    color: var(--s-muted);
+    white-space: nowrap;
+}
+
+.ellipsis {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.length {
+    flex: none;
+    min-width: 44px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--s-muted);
+    text-align: right;
+}
+
+.missing {
+    font-size: 12px;
+    font-style: italic;
+    color: var(--s-muted);
+}
+
+/* ---------- Instrumentals: song rows ---------- */
+.rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.row {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1.4fr) minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: center;
+    min-height: 56px;
+    padding: 0 16px 0 8px;
+    cursor: default;
+    user-select: none;
+    border-radius: var(--s-r-m);
+    transition: background-color 160ms var(--s-ease);
+}
+
+.row:focus-visible,
+.block-song:focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: -2px;
+}
+
+.row-off {
+    opacity: 0.6;
+}
+
+.row-art {
+    position: relative;
+    display: block;
+    width: 40px;
+    height: 40px;
+}
+
+.row-play {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    color: var(--s-on-accent);
+    cursor: pointer;
+    background: color-mix(in srgb, var(--s-accent) 88%, transparent);
+    border: 0;
+    border-radius: 8px;
+    opacity: 0;
+    transition: opacity 160ms var(--s-ease);
+}
+
+.row-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.where {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    color: var(--s-muted);
+    white-space: nowrap;
+}
+
+.playing {
+    background: color-mix(in srgb, var(--s-accent) 14%, transparent);
+}
+
+.playing .row-title,
+.playing .block-title,
+.playing .version-name {
+    color: var(--s-accent);
+}
+
+.more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 8px 4px;
+    font-size: 13px;
+    color: var(--s-muted);
+    text-align: center;
+}
+
+/* ---------- Versions: a song with its versions ---------- */
+.blocks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(380px, 24vw, 520px)), 1fr));
+    gap: 20px;
+    align-items: start;
+}
+
+.block {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 8px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.block-song {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    min-height: 72px;
+    padding: 8px 12px 8px 8px;
+    user-select: none;
+    border-radius: var(--s-r-m);
+    transition: background-color 160ms var(--s-ease);
+}
+
+.block-cover {
+    width: 56px;
+    height: 56px;
+    border-radius: 12px;
+}
+
+.block-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+}
+
+.block-play {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    color: var(--s-on-accent);
+    cursor: pointer;
+    background: var(--s-accent);
+    border: 0;
+    border-radius: 50%;
+    transition: background-color 160ms var(--s-ease);
+}
+
+.block-play:focus-visible,
+.version-main:focus-visible,
+.heart:focus-visible,
+.row-play:focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: 2px;
+}
+
+.versions {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 0 0;
+    margin: 4px 0 0;
+    list-style: none;
+    border-top: 1px solid var(--s-line);
+}
+
+.version {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    min-width: 0;
+    padding-right: 6px;
+    border-radius: var(--s-r-m);
+    transition: background-color 160ms var(--s-ease);
+}
+
+.version-main {
+    display: flex;
+    flex: 1 1 auto;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+    min-height: 48px;
+    padding: 6px 8px 6px 12px;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: var(--s-r-m);
+}
+
+.version-main:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+.version-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    color: var(--s-muted);
+    background: var(--s-surface-2);
+    border-radius: 50%;
+    transition:
+        background-color 160ms var(--s-ease),
+        color 160ms var(--s-ease);
+}
+
+.playing .version-icon {
+    color: var(--s-on-accent);
+    background: var(--s-accent);
+}
+
+.version-name {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* what kind of version it is */
+.kind {
+    flex: none;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--s-muted);
+    white-space: nowrap;
+    background: var(--s-surface-2);
+    border-radius: 999px;
+}
+
+.heart {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--s-muted);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    transition:
+        background-color 160ms var(--s-ease),
+        color 160ms var(--s-ease);
+}
+
+.hearted {
+    color: var(--s-accent);
+}
+
+.block-more {
+    padding: 8px 12px 4px;
+    font-size: 12px;
+    color: var(--s-muted);
+}
+
+/* ---------- a mouse: hover ---------- */
+@media (hover: hover) {
+    .row:hover,
+    .block-song:hover,
+    .version:hover {
+        background: var(--s-surface);
+    }
+
+    .block .version:hover {
+        background: var(--s-surface-2);
+    }
+
+    .row.playing:hover,
+    .block-song.playing:hover,
+    .block .version.playing:hover {
+        background: color-mix(in srgb, var(--s-accent) 20%, transparent);
+    }
+
+    .row:hover .row-play,
+    .row-play:focus-visible {
+        opacity: 1;
+    }
+
+    .version:hover .version-icon {
+        color: var(--s-on-accent);
+        background: var(--s-accent);
+    }
+
+    .block-play:hover {
+        background: color-mix(in srgb, var(--s-accent) 86%, white);
+    }
+
+    .heart:hover {
+        color: var(--s-fg);
+        background: var(--s-surface-2);
+    }
+
+    .hearted:hover {
+        color: var(--s-accent);
+    }
+}
+
+/* a narrow window: the row keeps the title, the artist and the length */
+@media (width < 760px) {
+    .row {
+        grid-template-columns: 40px minmax(0, 1fr) auto;
+    }
+
+    .where {
+        display: none;
+    }
+}
+
+/* ---------- phones (html.sour-phone: the Android app, a narrow window, the iPhone app) ---------- */
+:global(html.sour-phone) .scroll {
+    padding: 2px 2px 16px;
+    margin: 0 -2px;
+}
+
+:global(html.sour-phone) .row {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: 12px;
+    min-height: 60px;
+    padding: 0 10px 0 6px;
+}
+
+:global(html.sour-phone) .row:active,
+:global(html.sour-phone) .version-main:active {
+    background: var(--s-surface-2);
+}
+
+:global(html.sour-phone) .where {
+    display: none;
+}
+
+:global(html.sour-phone) .row-art,
+:global(html.sour-phone) .row .cover {
+    width: 44px;
+    height: 44px;
+}
+
+:global(html.sour-phone) .row-play {
+    display: none;
+}
+
+:global(html.sour-phone) .blocks {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+}
+
+:global(html.sour-phone) .block {
+    padding: 6px;
+}
+
+:global(html.sour-phone) .block-play,
+:global(html.sour-phone) .heart {
+    width: 44px;
+    height: 44px;
+}
+
+:global(html.sour-phone) .version-main {
+    min-height: 56px;
+}
+
+:global(html.sour-phone) .chips {
+    flex-wrap: nowrap;
+}
+
+:global(html.sour-phone) .empty {
+    margin-top: 12px;
+}
