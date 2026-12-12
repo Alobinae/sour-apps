@@ -68,6 +68,9 @@ const dropCarry = (carry: { current: Carry | null }) => {
     setReloadHeading(undefined, null);
 };
 
+// the queue item the store has as the current one right now (ahead of the next redraw)
+const currentUid = () => usePlayerStoreBase.getState().getCurrentSong()?._uniqueId;
+
 export function IosWebPlayer() {
     const audio = useRef<HTMLAudioElement>(null);
     const { nextSong, num, player1, player2, status } = usePlayerData();
@@ -120,6 +123,12 @@ export function IosWebPlayer() {
     const heard = useRef(false);
     // the queue item the element was last given (a new item can bring the same address)
     const lastUid = useRef<string | undefined>(undefined);
+    // (0.17) what still waits to put the queue item back at its place once it has loaded (the last session's
+    // moment, a song loaded again after it broke off). A new queue item ends the wait: it must not land in that one
+    const waits = useRef(new AbortController());
+    // (0.17) the queue item a seek, or a queue that brings its own moment (Group Play, the queue from the
+    // server), was last asked for: that puts the item in place, so it isn't sent back to the beginning
+    const placed = useRef<string | undefined>(undefined);
 
     useEffect(() => {
         setPlayerElement(1, audio.current);
@@ -144,7 +153,7 @@ export function IosWebPlayer() {
                     () => {
                         if (a.src === src) a.currentTime = at;
                     },
-                    { once: true },
+                    { once: true, signal: waits.current.signal },
                 );
         }
         a.play().catch((e: Error) => {
@@ -164,12 +173,33 @@ export function IosWebPlayer() {
         started.current = null;
         const newItem = uid !== lastUid.current;
         lastUid.current = uid;
-        if (!taken && newItem && !firstLoad.current && a.src === url && a.currentTime > 0.5) {
+        // (asked for this item before the element was given it: an older mark is another item's, or an earlier
+        // turn of this one)
+        const inPlace = newItem && placed.current === uid;
+        if (newItem) {
+            placed.current = undefined;
+            // (0.17) whatever still waited to put the last queue item back at its place belongs to that item
+            waits.current.abort();
+            waits.current = new AbortController();
+        }
+        if (newItem && !taken && !firstLoad.current && a.src === url) {
             // (0.17) a new queue item with the song the element already holds (Play all on an album whose first
             // song was the one loaded, paused half way): it starts at the beginning, not where the old one was.
-            // (Continue where you left off seeks afterwards)
-            ours.current = Date.now();
-            a.currentTime = 0;
+            // Not when a seek or a queue with its own moment was asked for this item already (that puts it in
+            // place; Continue where you left off seeks afterwards). A version switch still loading and a new try
+            // booked after a break were the old item's too
+            dropCarry(carry);
+            booked.current = '';
+            if (!inPlace) {
+                if (a.error) {
+                    // (it had broken off: loaded again from the top, instead of at the place it broke off)
+                    ours.current = Date.now();
+                    a.load();
+                } else if (a.currentTime > 0.5) {
+                    ours.current = Date.now();
+                    a.currentTime = 0;
+                }
+            }
         }
         if (!taken && a.src !== url) {
             ours.current = Date.now();
@@ -199,16 +229,19 @@ export function IosWebPlayer() {
                 );
             }
             if (firstLoad.current) {
-                // carry on where the last session stopped
+                // carry on where the last session stopped (unless another queue item is started first)
                 const at = useTimestampStoreBase.getState().timestamp;
                 if (at > 0)
                     a.addEventListener('loadedmetadata', () => (a.currentTime = at), {
                         once: true,
+                        signal: waits.current.signal,
                     });
             }
         }
         firstLoad.current = false;
-        if (latest.current.status === PlayerStatus.PLAYING && a.paused) playRef.current(a);
+        // (0.17: also an address that broke off and stayed "playing": the new queue item loads it again)
+        if (latest.current.status === PlayerStatus.PLAYING && (a.paused || a.error))
+            playRef.current(a);
         // (0.16.2) also when only the queue item changes (the same song twice in a row has the same address):
         // the "already started" mark above is then used up, and the next version switch is a real reload
     }, [url, song?._uniqueId]);
@@ -280,7 +313,12 @@ export function IosWebPlayer() {
                     setReloadHeading(latest.current.uid, timestamp);
                 }
                 reloadArrived();
+                placed.current = currentUid();
                 if (audio.current) audio.current.currentTime = timestamp;
+            },
+            // (a queue that brings its own moment: the seek to it follows in a moment, see use-queue-restore)
+            onQueueRestored: () => {
+                placed.current = currentUid();
             },
         },
         [],
@@ -348,7 +386,7 @@ export function IosWebPlayer() {
                     () => {
                         if (a.src === failed) a.currentTime = at;
                     },
-                    { once: true },
+                    { once: true, signal: waits.current.signal },
                 );
             playRef.current(a);
         };

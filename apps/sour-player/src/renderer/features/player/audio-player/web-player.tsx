@@ -36,6 +36,9 @@ import { CrossfadeStyle, PlayerRepeat, PlayerStatus, PlayerStyle } from '/@/shar
 const PLAY_PAUSE_FADE_DURATION = 300;
 const PLAY_PAUSE_FADE_INTERVAL = 10;
 
+// the queue item the store has as the current one right now (ahead of the next redraw)
+const currentUid = () => usePlayerStoreBase.getState().getCurrentSong()?._uniqueId;
+
 export function WebPlayer() {
     const playerRef = useRef<null | WebPlayerEngineHandle>(null);
     const { t } = useTranslation();
@@ -534,16 +537,34 @@ export function WebPlayer() {
     // (0.17) a new queue item with the song the playing slot already holds (Play on an album whose first song was
     // the one loaded, paused half way): an unchanged address isn't loaded again, so the song carried on where the
     // old one was. It starts at the beginning instead. Not at the app's start (that carries on where the last
-    // session stopped) and not when the other slot takes over (the next song, already at its start)
+    // session stopped), not when the other slot takes over (the next song, already at its start), and not when a
+    // seek, or a queue that brings its own moment (Group Play, the queue from the server: its seek follows in a
+    // moment, see use-queue-restore), was asked for this item before the slot was given it: that puts it in place
     const activeSong = num === 1 ? player1 : player2;
     const activeUrl = num === 1 ? player1Url : player2Url;
     const lastActive = useRef<null | { num: number; uid: string; url: string }>(null);
+    const placed = useRef<string | undefined>(undefined);
+    usePlayerEvents(
+        {
+            onPlayerSeekToTimestamp: () => {
+                placed.current = currentUid();
+            },
+            onQueueRestored: () => {
+                placed.current = currentUid();
+            },
+        },
+        [],
+    );
     useEffect(() => {
         if (!activeSong || !activeUrl) return;
         const was = lastActive.current;
-        lastActive.current = { num, uid: activeSong._uniqueId, url: activeUrl };
-        if (!was || was.num !== num || was.uid === activeSong._uniqueId || was.url !== activeUrl)
-            return;
+        const uid = activeSong._uniqueId;
+        lastActive.current = { num, uid, url: activeUrl };
+        if (was?.uid === uid) return;
+        // (an older mark is another item's, or an earlier turn of this one)
+        const inPlace = placed.current === uid;
+        placed.current = undefined;
+        if (!was || was.num !== num || was.url !== activeUrl || inPlace) return;
         const slot = num === 1 ? playerRef.current?.player1() : playerRef.current?.player2();
         const element = slot?.ref?.getInternalPlayer() as HTMLMediaElement | undefined;
         if (element && element.currentTime > 0.5) slot?.ref?.seekTo(0, 'seconds');
