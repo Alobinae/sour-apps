@@ -299,7 +299,10 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
     // Set by a seek on a chunked transcode: the current track is re-sent starting here.
     const offsetSeekRef = useRef<number | undefined>(undefined);
     const lastSentSongIdRef = useRef<string>('');
-    const justLoadedTrackRef = useRef(false);
+    // (0.17) the queue item just sent to the speaker: the Play that comes with it must not send it again. Kept
+    // by item, not as a yes/no: Play on a list whose first song is the one already on the speaker is a new item
+    // of the same song, and has to start it again (it carried on mid-song every other time)
+    const justLoadedTrackRef = useRef<string | undefined>(undefined);
     const suppressDeviceSeekRef = useRef(false);
     useEffect(() => {
         const unsubscribe = useSettingsStore.subscribe(
@@ -436,7 +439,7 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
         // awaited URL and MIME resolution (a rapid double skip).
         const stillCurrent = usePlayerStore.getState().getPlayerData().currentSong;
         if (stillCurrent?._uniqueId !== song._uniqueId) return;
-        justLoadedTrackRef.current = true;
+        justLoadedTrackRef.current = song._uniqueId;
         dlnaPlayer.playUrl(
             urlToPlay,
             {
@@ -845,8 +848,12 @@ export const DlnaPlayerEngine = (props: DlnaPlayerEngineProps) => {
             onPlayerPlay: () => {
                 if (mountHandoffInProgressRef.current) return;
                 if (devicePassiveModeRef.current) return;
-                if (justLoadedTrackRef.current) {
-                    justLoadedTrackRef.current = false;
+                const justLoaded = justLoadedTrackRef.current;
+                justLoadedTrackRef.current = undefined;
+                if (
+                    justLoaded &&
+                    justLoaded === usePlayerStore.getState().getPlayerData().currentSong?._uniqueId
+                ) {
                     return;
                 }
                 skipNextSendRef.current = false;
