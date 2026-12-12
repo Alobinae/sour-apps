@@ -142,6 +142,32 @@ jobs:
                   if (Test-Path $env:SOUR_SMOKE_OUT) { Get-Content $env:SOUR_SMOKE_OUT } else { Write-Warning 'No smoke.json' }
                   if ($p.ExitCode -ne 0) { throw "The start-up check failed (exit code $($p.ExitCode))" }
 
+            # The same on a Mac: the built app is started once and must draw the page. For now a failure here
+            # only shows as a warning on the run (nobody has seen the app on a Mac yet; the runner's screen
+            # session may also be what fails)
+            - name: Start-up check (Mac)
+              if: runner.os == 'macOS'
+              continue-on-error: true
+              shell: bash
+              run: |
+                  out="$GITHUB_WORKSPACE/smoke"
+                  mkdir -p "$out"
+                  app=$(find src-tauri/target -maxdepth 5 -path '*/release/bundle/macos/*' -name 'Sour*.app' -type d | head -1)
+                  bin=$(find "$app/Contents/MacOS" -type f -perm -u+x | head -1)
+                  echo "starting $bin"
+                  SOUR_SMOKE=1 SOUR_SMOKE_OUT="$out/smoke.json" "$bin" > "$out/app.log" 2>&1 &
+                  pid=$!
+                  for i in $(seq 1 120); do
+                      kill -0 $pid 2> /dev/null || break
+                      sleep 1
+                  done
+                  screencapture -x "$out/screenshot.png" || true
+                  if kill -0 $pid 2> /dev/null; then kill $pid; echo "::warning::The Mac app did not close by itself"; fi
+                  code=0; wait $pid || code=$?
+                  tail -40 "$out/app.log" || true
+                  if [ -f "$out/smoke.json" ]; then cat "$out/smoke.json"; else echo "::warning::The Mac app wrote no smoke.json"; code=1; fi
+                  [ "$code" = 0 ] || { echo "::warning::The Mac start-up check failed (exit code $code)"; exit 1; }
+
             # Moving in from the Electron app (src-tauri/src/legacy.rs): a first start that finds a 0.16.3 handoff
             # file brings its localStorage and IndexedDB over exactly; a damaged one must not stop the app starting
             - name: Start-up check with the old app's data (Windows)
@@ -249,10 +275,10 @@ jobs:
                   Remove-Item -LiteralPath $handoff -Force
 
             - name: Keep the start-up check
-              if: always() && runner.os == 'Windows'
+              if: always() && (runner.os == 'Windows' || runner.os == 'macOS')
               uses: actions/upload-artifact@v7
               with:
-                  name: smoke-windows
+                  name: smoke-${{ runner.os == 'Windows' && 'windows' || 'mac' }}
                   path: smoke
                   if-no-files-found: ignore
 
