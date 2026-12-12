@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { type KeyboardEvent, type MouseEvent, useEffect, useState } from 'react';
+import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from 'react';
 
 import styles from './library-page.module.css';
 
@@ -331,10 +331,27 @@ const InstrumentalsRoute = () => {
         playRows(player.addToQueueByData, toPlayAll(), Play.NOW, from);
     };
 
-    // Play / Shuffle take the whole list: the songs of the rows further down are looked up first
-    const [gathering, setGathering] = useState(false);
+    // Play / Shuffle take the whole list: the songs of the rows further down are looked up first. That can
+    // take a while (hundreds of lookups), so the gathering belongs to the list it was pressed on: leaving the
+    // page, another sort or other search words call it off, and nothing plays later out of the blue.
+    const listKey = `${serverId}|${sort}|${words.join(' ')}`;
+    type Gather = { how: Play; key: string; stop: AbortController };
+    const gather = useRef<Gather | null>(null);
+    const [shownGather, setShownGather] = useState<Gather | null>(null);
+    const gathering = shownGather?.key === listKey;
+    useEffect(
+        () => () => {
+            gather.current?.stop.abort();
+            gather.current = null;
+        },
+        [listKey],
+    );
     const playAll = (how: Play) => {
-        if (gathering) return;
+        // pressed again while gathering: the same button changes nothing (no second gathering); another one
+        // (Shuffle after Play) takes its place, and the lookups already answered are not asked twice
+        if (gather.current?.how === how) return;
+        gather.current?.stop.abort();
+        gather.current = null;
         const rest = [
             ...new Set(
                 list
@@ -343,13 +360,23 @@ const InstrumentalsRoute = () => {
             ),
         ];
         if (!rest.length) {
+            setShownGather(null);
             playRows(player.addToQueueByData, toPlayAll(), how);
             return;
         }
-        setGathering(true);
-        void fetchVersionSongs(queryClient, serverId, rest)
-            .then((songs) => playRows(player.addToQueueByData, toPlayAll(songs), how))
-            .finally(() => setGathering(false));
+        const mine: Gather = { how, key: listKey, stop: new AbortController() };
+        gather.current = mine;
+        setShownGather(mine);
+        void fetchVersionSongs(queryClient, serverId, rest, mine.stop.signal)
+            .then((songs) => {
+                // only the gathering that is still wanted plays
+                if (gather.current !== mine || mine.stop.signal.aborted) return;
+                playRows(player.addToQueueByData, toPlayAll(songs), how);
+            })
+            .finally(() => {
+                if (gather.current === mine) gather.current = null;
+                setShownGather((shown) => (shown === mine ? null : shown));
+            });
     };
 
     const lookedAt = asked * PAGE;
@@ -363,7 +390,14 @@ const InstrumentalsRoute = () => {
 
     return (
         <LibraryPage
-            actions={list.length > 0 ? <SailPlayButtons onPlay={playAll} /> : undefined}
+            actions={
+                list.length > 0 ? (
+                    <SailPlayButtons
+                        onPlay={playAll}
+                        working={gathering ? shownGather?.how : undefined}
+                    />
+                ) : undefined
+            }
             note={note}
             title="Instrumentals"
             toolbar={

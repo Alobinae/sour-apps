@@ -579,6 +579,17 @@ export const startWithVersion = (songId: string, version: string) => {
 };
 export const setPick = (uniqueId: string, version: string) => picks.set(uniqueId, version);
 
+// (0.17) A row of Library > Instrumentals / Versions plays its song in one version. That version rides on the
+// song itself, under this name, so it is already there when the queue hands the item to the player: a speaker
+// (DLNA) and mpv ask for the song's address the moment it is added, before anything could be told about the
+// new queue item. It stays on the queue item on purpose (the saved queue keeps it too), so the queue comes
+// back in the same version after a restart.
+export const ROW_VERSION = '_libraryVersion';
+const rowVersion = (song: QueueSong) => {
+    const version = (song as { [ROW_VERSION]?: unknown })[ROW_VERSION];
+    return typeof version === 'string' && version ? version : null;
+};
+
 // (0.16.2) versions this device gave up on for a queue item (a file it can't read): Group Play and listening
 // along don't put them back - the phone would reload into the same failure for the rest of the song
 const gaveUp = new Set<string>();
@@ -594,6 +605,8 @@ export const pickFor = (song: QueueSong): string => {
     const uid = song._uniqueId;
     const had = uid ? picks.get(uid) : undefined;
     if (had && (had === ORIGINAL || findVersion(entry, had))) return had;
+    // a version picked by hand a moment ago comes first: the queue's own menu starts a queue item again in
+    // another version, and that item still carries its Library row's mark
     if (pending && pending.songId === song.id && Date.now() - pending.at < 20000) {
         const version =
             pending.version === ORIGINAL || findVersion(entry, pending.version)
@@ -602,6 +615,12 @@ export const pickFor = (song: QueueSong): string => {
         pending = null;
         if (uid) picks.set(uid, version);
         return version;
+    }
+    // the version its Library row asked for (a version that has been removed since: decided like any song)
+    const row = rowVersion(song);
+    if (row && (row === ORIGINAL || findVersion(entry, row))) {
+        if (uid) picks.set(uid, row);
+        return row;
     }
     // not decided while the list isn't here yet (it may still come before the song starts)
     if (!entry) return ORIGINAL;

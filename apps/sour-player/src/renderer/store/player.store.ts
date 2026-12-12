@@ -2237,8 +2237,15 @@ export const updateQueueSong = (songId: string, updatedSong: Song) => {
         Object.values(state.queue.songs).forEach((song) => {
             if (song.id === songId) {
                 const uniqueId = song._uniqueId;
+                // (0.17) the marks of a Library row (Instrumentals, Versions) stay with the queue item: the
+                // version it plays goes by them
+                const marks = song as { _libraryRow?: unknown; _libraryVersion?: unknown };
                 state.queue.songs[song._uniqueId] = {
                     ...updatedSong,
+                    ...(marks._libraryRow !== undefined && { _libraryRow: marks._libraryRow }),
+                    ...(marks._libraryVersion !== undefined && {
+                        _libraryVersion: marks._libraryVersion,
+                    }),
                     _contextPlaylistId: song._contextPlaylistId,
                     _uniqueId: uniqueId,
                 };

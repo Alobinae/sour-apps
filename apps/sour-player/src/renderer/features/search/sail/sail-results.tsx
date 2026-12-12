@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { Command } from 'cmdk';
 import formatDuration from 'format-duration';
 import { nanoid } from 'nanoid/non-secure';
-import { type RefObject, useEffect } from 'react';
+import { type RefObject, useLayoutEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createSearchParams, generatePath, useNavigate } from 'react-router';
 
@@ -63,11 +63,15 @@ interface SailResultsProps {
     close: () => void;
     commands: SailAction[];
     listRef: RefObject<HTMLDivElement | null>;
+    // true once the person moved the selection themselves (arrows, pointer) for the text on show
+    movedRef: RefObject<boolean>;
     places: SailAction[];
     // what is typed right now (places, commands and playlists follow it at once)
     q: string;
     scope: Scope;
     select: (value: string) => void;
+    // the row that is selected right now
+    selected: string;
     // what the library was asked for (a moment behind the typing)
     term: string;
 }
@@ -86,10 +90,12 @@ export const SailResults = ({
     close,
     commands,
     listRef,
+    movedRef,
     places,
     q,
     scope,
     select,
+    selected,
     term,
 }: SailResultsProps) => {
     const navigate = useNavigate();
@@ -144,25 +150,37 @@ export const SailResults = ({
     const listsWaiting = withPlaylists && !!serverId && lists.isPending;
     const listsFailed = withPlaylists && lists.isError && !lists.data;
 
-    // Which row is selected. A row that is still there and can be picked keeps the selection: the
-    // person may be about to press Enter on it (a command that showed at once, or a row reached with
-    // the arrows) and late results must not slip in under that. Otherwise the first row is selected
-    // and the list starts at its top. The last row is only a stand-in while the results are on their
-    // way, so fresh results take the selection from it.
-    const settled = library ? !!data && !stale : !listsWaiting;
+    // Which row is selected. A row the person moved to themselves (arrows, pointer) keeps the
+    // selection while it can still be picked: late results must not slip in under an Enter. Otherwise
+    // the first row is selected once the results are in, and the list starts at its top. While they
+    // are on their way the last row stands in, so Enter opens the search page for what is typed.
+    // (cmdk selects the first row that can be picked on every keystroke. With the results still
+    // dimmed that is a playlist, a place or a command further down, which nobody chose: this runs
+    // again whenever the selection changes and takes it back.)
+    const settled = library ? (!!data && !stale) || failed : !listsWaiting;
     const listsData = lists.data;
-    useEffect(() => {
+    // (a new one whenever what is on show changes)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const shown = useMemo(() => ({}), [data, listsData, q, scope, settled, stale]);
+    const shownRef = useRef<null | object>(null);
+    useLayoutEffect(() => {
         const list = listRef.current;
         if (!list) return;
-        const pickable = ':not([data-disabled="true"])';
-        const selected = list.querySelector(`[cmdk-item][data-selected="true"]${pickable}`);
-        const standIn = selected?.getAttribute('data-value') === SEARCH_ROW;
-        if (selected && !(standIn && settled)) return;
-        const first = list.querySelector(`[cmdk-item]${pickable}`);
-        if (!first || first === selected) return;
-        list.scrollTop = 0;
-        select(first.getAttribute('data-value') ?? '');
-    }, [data, listRef, listsData, scope, select, settled, stale]);
+        const rows = Array.from(
+            list.querySelectorAll<HTMLElement>('[cmdk-item]:not([data-disabled="true"])'),
+        );
+        const valueOf = (row: HTMLElement) => row.getAttribute('data-value') ?? '';
+        if (movedRef.current && rows.some((row) => valueOf(row) === selected)) return;
+        const wanted = settled ? rows[0] : rows.find((row) => valueOf(row) === SEARCH_ROW);
+        if (!wanted) return;
+        // back to the top only when what is shown changed, not when just the selection did (that is
+        // cmdk's jump being taken back: the list stays where the person scrolled it)
+        if (shownRef.current !== shown) {
+            shownRef.current = shown;
+            list.scrollTop = 0;
+        }
+        if (valueOf(wanted) !== selected) select(valueOf(wanted));
+    }, [listRef, movedRef, select, selected, settled, shown]);
 
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const named = (name: string) => words.every((word) => name.toLowerCase().includes(word));

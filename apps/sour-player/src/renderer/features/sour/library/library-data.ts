@@ -1,8 +1,9 @@
-import { type QueryClient, useQueries } from '@tanstack/react-query';
+import { isCancelledError, type QueryClient, useQueries } from '@tanstack/react-query';
 
 import { api } from '/@/renderer/api';
 import { songKeysFor } from '/@/renderer/features/sour/versions/version-keys';
 import {
+    ROW_VERSION,
     setPick,
     type SongVersion,
     useVersions,
@@ -226,22 +227,42 @@ export const useVersionSongs = (entries: VersionedSong[]): Record<string, FoundS
 
 // The library songs of entries a page isn't showing yet (Play / Shuffle of a whole list), by entry key. Uses
 // the answers the page already has; one that can't be found or doesn't answer is left out.
+//
+// stop: the list is no longer wanted (the page was left, sorted or searched differently, or Play was pressed
+// again). No more lookups are started then, and the caller must not play what comes back (it isn't the whole
+// list). The few that are under way finish: their answers are kept for the page.
 export const fetchVersionSongs = async (
     client: QueryClient,
     serverId: string,
     entries: VersionedSong[],
+    stop?: AbortSignal,
 ): Promise<Record<string, Song>> => {
     const out: Record<string, Song> = {};
     if (!serverId) return out;
     const favs = useVersions.getState().favs;
-    await Promise.all(
-        entries.map(async (entry) => {
-            const song = await client
-                .fetchQuery(songQuery(serverId, entry, favs))
-                .catch(() => null);
+    const look = async (entry: VersionedSong): Promise<null | Song> => {
+        // A lookup is shared with the page's rows, and is called off when the last row showing it goes (the
+        // list was scrolled back, searched...). That is not "not found": ask again, a few times at most.
+        for (let tries = 0; tries < 4 && !stop?.aborted; tries += 1) {
+            try {
+                return await client.fetchQuery(songQuery(serverId, entry, favs));
+            } catch (e) {
+                if (!isCancelledError(e)) return null;
+            }
+        }
+        return null;
+    };
+    // a few at a time from here as well, so that stopping leaves hundreds of them unasked, not waiting in line
+    let next = 0;
+    const worker = async () => {
+        while (next < entries.length && !stop?.aborted) {
+            const entry = entries[next];
+            next += 1;
+            const song = await look(entry);
             if (song) out[entry.key] = song;
-        }),
-    );
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(AT_ONCE, entries.length) }, worker));
     return out;
 };
 
@@ -281,10 +302,11 @@ type AddToQueue = (
 // A row that names a version starts its song in that version; a plain library song that has versions asks
 // which one, like in any song list.
 //
-// Which version a queue item plays is decided per queue item (setPick in versions.ts), and the queue gives
-// its items their ids. So the versions are handed over once the items really are in the queue, right after
-// the add and before the player loads them. Nothing is set up before that: the app may first ask whether to
-// replace the queue, and a "no" must leave no version waiting for the next time the song is played.
+// The version travels on the song itself (ROW_VERSION, read by pickFor in versions.ts): a speaker (DLNA) and
+// mpv ask for a song's address while the queue is still adding it, so anything said after the add comes too
+// late for the first song. Being on the song, it is there for every song of the list, in whatever order they
+// come up. And nothing is set up outside the songs: the app may first ask whether to replace the queue, and
+// a "no" leaves no version waiting for the next time the song is played.
 export const playRows = (add: AddToQueue, rows: PlayRow[], how: Play, from?: PlayRow) => {
     if (!rows.length) return;
     plays += 1;
@@ -300,6 +322,8 @@ export const playRows = (add: AddToQueue, rows: PlayRow[], how: Play, from?: Pla
             const [play, at] = (item?.[MARK] || '').split('|');
             if (play !== mark) continue;
             const row = rows[Number(at)];
+            // Written down per queue item as well: when a song's details are refreshed while it plays, the
+            // queue rebuilds every item of that song from the music server's answer, and the marks are gone
             if (row?.version) setPick(uid, row.version);
             if (Number(at) === start) startUid = uid;
         }
@@ -309,7 +333,12 @@ export const playRows = (add: AddToQueue, rows: PlayRow[], how: Play, from?: Pla
             state.mediaPlay(startUid);
     };
     add(
-        rows.map((row, i) => ({ ...row.song, [MARK]: `${mark}|${i}` })),
+        rows.map((row, i) => ({
+            ...row.song,
+            [MARK]: `${mark}|${i}`,
+            // (always set: a row without a version must not carry one its song object picked up elsewhere)
+            [ROW_VERSION]: row.version,
+        })),
         how,
         from?.song.id,
         null,

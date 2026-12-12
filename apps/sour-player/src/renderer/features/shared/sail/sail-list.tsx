@@ -158,27 +158,36 @@ export const SailPlayPills = ({
     );
 };
 
-export const SailPlayButtons = ({ onPlay }: { onPlay: (type: Play) => void }) => {
+// working: the way of playing that is being got ready (a long list being put together), shown on its button
+export const SailPlayButtons = ({
+    onPlay,
+    working,
+}: {
+    onPlay: (type: Play) => void;
+    working?: Play;
+}) => {
     const busy = useIsPlayerFetching();
     return (
         <>
             <button
+                aria-busy={working === Play.NOW || undefined}
                 className={clsx(tokens.pill, tokens.primary)}
                 disabled={busy}
                 onClick={() => onPlay(Play.NOW)}
                 type="button"
             >
                 <Icon icon="mediaPlay" size="md" />
-                Play
+                {working === Play.NOW ? 'Getting ready…' : 'Play'}
             </button>
             <button
+                aria-busy={working === Play.SHUFFLE || undefined}
                 className={clsx(tokens.pill, styles.big)}
                 disabled={busy}
                 onClick={() => onPlay(Play.SHUFFLE)}
                 type="button"
             >
                 <Icon icon="mediaShuffle" size="sm" />
-                Shuffle
+                {working === Play.SHUFFLE ? 'Getting ready…' : 'Shuffle'}
             </button>
             <DropdownMenu position="bottom-end">
                 <DropdownMenu.Target>

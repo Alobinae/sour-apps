@@ -90,6 +90,14 @@ const Sheet = ({ close }: { close: () => void }) => {
     const [servers, setServers] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
+    // Who put the selection where it is. cmdk re-selects a row by itself on every keystroke, so the
+    // results only keep a selection the person made: with the arrows, or by moving the pointer.
+    // Typing or another chip starts over.
+    const movedRef = useRef(false);
+    // an arrow key is held down: a selection change now is the person's
+    const steppingRef = useRef(false);
+    // where the pointer last was over the list (rows sliding under a still pointer are not a choice)
+    const pointerRef = useRef<null | { x: number; y: number }>(null);
     const hotkey = useHotkeySettings().bindings.globalSearch?.hotkey;
 
     const q = typed.trim();
@@ -99,15 +107,21 @@ const Sheet = ({ close }: { close: () => void }) => {
 
     const focusField = () => inputRef.current?.focus();
 
+    const type = (text: string) => {
+        movedRef.current = false;
+        steppingRef.current = false;
+        setTyped(text);
+    };
+
     const openServers = () => {
         setServers(true);
-        setTyped('');
+        type('');
         focusField();
     };
 
     const leaveServers = () => {
         setServers(false);
-        setTyped('');
+        type('');
         focusField();
     };
 
@@ -132,6 +146,7 @@ const Sheet = ({ close }: { close: () => void }) => {
                 event.stopPropagation();
                 if (servers) {
                     setServers(false);
+                    movedRef.current = false;
                     setTyped('');
                     inputRef.current?.focus();
                 } else {
@@ -145,6 +160,9 @@ const Sheet = ({ close }: { close: () => void }) => {
                 event.stopPropagation();
                 return;
             }
+
+            // (the keys cmdk moves the selection with; any other key ends it, should a key-up get lost)
+            steppingRef.current = ['ArrowDown', 'ArrowUp', 'End', 'Home'].includes(event.key);
 
             const input = inputRef.current;
             const target = event.target as HTMLElement | null;
@@ -162,15 +180,28 @@ const Sheet = ({ close }: { close: () => void }) => {
             if (letter || moves) input.focus();
         };
 
+        const onKeyUp = () => {
+            steppingRef.current = false;
+        };
+
         window.addEventListener('keydown', onKey, true);
-        return () => window.removeEventListener('keydown', onKey, true);
+        window.addEventListener('keyup', onKeyUp, true);
+        window.addEventListener('blur', onKeyUp);
+        return () => {
+            window.removeEventListener('keydown', onKey, true);
+            window.removeEventListener('keyup', onKeyUp, true);
+            window.removeEventListener('blur', onKeyUp);
+        };
     }, [close, hotkey, servers]);
 
     return (
         <Command
             className={styles.root}
             label="Search"
-            onValueChange={setValue}
+            onValueChange={(next) => {
+                if (steppingRef.current) movedRef.current = true;
+                setValue(next);
+            }}
             shouldFilter={false}
             value={value}
             // (Ctrl+K is the search shortcut here, not "one up")
@@ -182,7 +213,7 @@ const Sheet = ({ close }: { close: () => void }) => {
                     <Command.Input
                         className={styles.input}
                         data-autofocus
-                        onValueChange={setTyped}
+                        onValueChange={type}
                         placeholder={
                             servers ? 'Which server?' : 'Search your music, places and commands'
                         }
@@ -195,7 +226,7 @@ const Sheet = ({ close }: { close: () => void }) => {
                             aria-label="Clear the search"
                             className={styles.clear}
                             onClick={() => {
-                                setTyped('');
+                                type('');
                                 focusField();
                             }}
                             type="button"
@@ -226,7 +257,10 @@ const Sheet = ({ close }: { close: () => void }) => {
                                 aria-pressed={scope === chip.value}
                                 className={styles.chip}
                                 key={chip.value}
-                                onClick={() => setScope(chip.value)}
+                                onClick={() => {
+                                    movedRef.current = false;
+                                    setScope(chip.value);
+                                }}
                                 type="button"
                                 {...quiet}
                             >
@@ -244,6 +278,21 @@ const Sheet = ({ close }: { close: () => void }) => {
                     const target = event.target as HTMLElement;
                     if (target.closest('[cmdk-item], button')) event.preventDefault();
                 }}
+                onPointerMoveCapture={(event) => {
+                    // only a pointer that really moved onto a row chooses it
+                    const last = pointerRef.current;
+                    pointerRef.current = { x: event.clientX, y: event.clientY };
+                    if (last && last.x === event.clientX && last.y === event.clientY) {
+                        // rows that slid under a still pointer (some engines report that as a move): kept
+                        // from cmdk, which would select the row
+                        event.stopPropagation();
+                        return;
+                    }
+                    const target = event.target as HTMLElement;
+                    if (target.closest('[cmdk-item]:not([data-disabled="true"])')) {
+                        movedRef.current = true;
+                    }
+                }}
                 ref={listRef}
             >
                 {servers ? (
@@ -254,10 +303,12 @@ const Sheet = ({ close }: { close: () => void }) => {
                         close={close}
                         commands={commands}
                         listRef={listRef}
+                        movedRef={movedRef}
                         places={places}
                         q={q}
                         scope={scope}
                         select={setValue}
+                        selected={value}
                         term={term}
                     />
                 ) : (
