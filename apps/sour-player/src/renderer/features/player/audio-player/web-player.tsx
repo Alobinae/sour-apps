@@ -36,6 +36,9 @@ import { CrossfadeStyle, PlayerRepeat, PlayerStatus, PlayerStyle } from '/@/shar
 const PLAY_PAUSE_FADE_DURATION = 300;
 const PLAY_PAUSE_FADE_INTERVAL = 10;
 
+// the queue item the store has as the current one right now (ahead of the next redraw)
+const currentUid = () => usePlayerStoreBase.getState().getCurrentSong()?._uniqueId;
+
 export function WebPlayer() {
     const playerRef = useRef<null | WebPlayerEngineHandle>(null);
     const { t } = useTranslation();
@@ -534,16 +537,56 @@ export function WebPlayer() {
     // (0.17) a new queue item with the song the playing slot already holds (Play on an album whose first song was
     // the one loaded, paused half way): an unchanged address isn't loaded again, so the song carried on where the
     // old one was. It starts at the beginning instead. Not at the app's start (that carries on where the last
-    // session stopped) and not when the other slot takes over (the next song, already at its start)
+    // session stopped), and not when a seek, or a queue that brings its own moment (Group Play, the queue from the
+    // server: its seek follows in a moment, see use-queue-restore; a podcast episode's saved place), was asked for
+    // this item before the slot was given it: that puts it in place.
+    // When the other slot takes over, the slot that was playing goes back to its start instead: pushed aside
+    // mid-song (Play on a list, Previous, Next while the second slot plays) it stayed where it was, and the song
+    // it holds next (the same address again) came in from there.
     const activeSong = num === 1 ? player1 : player2;
     const activeUrl = num === 1 ? player1Url : player2Url;
     const lastActive = useRef<null | { num: number; uid: string; url: string }>(null);
+    const placed = useRef<string | undefined>(undefined);
+    usePlayerEvents(
+        {
+            onPlayerSeekToTimestamp: () => {
+                placed.current = currentUid();
+            },
+            // (a queue without a moment of its own starts at the top like any new item)
+            onQueueRestored: ({ position }) => {
+                if (position > 0) placed.current = currentUid();
+            },
+        },
+        [],
+    );
     useEffect(() => {
         if (!activeSong || !activeUrl) return;
         const was = lastActive.current;
-        lastActive.current = { num, uid: activeSong._uniqueId, url: activeUrl };
-        if (!was || was.num !== num || was.uid === activeSong._uniqueId || was.url !== activeUrl)
-            return;
+        const uid = activeSong._uniqueId;
+        lastActive.current = { num, uid, url: activeUrl };
+        if (was && was.num !== num) {
+            const other =
+                was.num === 1 ? playerRef.current?.player1() : playerRef.current?.player2();
+            const rewind = () => {
+                const el = other?.ref?.getInternalPlayer() as HTMLMediaElement | undefined;
+                // (only once it stands still: a slot still sounding is left alone)
+                if (el && el.paused && el.currentTime > 0.5) other?.ref?.seekTo(0, 'seconds');
+            };
+            rewind();
+            // (the slot is paused by the engine in this same redraw, sometimes a moment after this runs)
+            window.setTimeout(() => {
+                if (lastActive.current?.num === num) rewind();
+            }, 120);
+        }
+        if (was?.uid === uid) return;
+        // (an older mark is another item's, or an earlier turn of this one). An item that brings a saved place of
+        // its own (a podcast episode, an audiobook: use-resume-position seeks there in a moment) counts as well
+        const inPlace =
+            placed.current === uid ||
+            ((activeSong.resumePositionMs ?? 0) > 0 &&
+                usePlayerStoreBase.getState().player.status === PlayerStatus.PLAYING);
+        placed.current = undefined;
+        if (!was || was.num !== num || was.url !== activeUrl || inPlace) return;
         const slot = num === 1 ? playerRef.current?.player1() : playerRef.current?.player2();
         const element = slot?.ref?.getInternalPlayer() as HTMLMediaElement | undefined;
         if (element && element.currentTime > 0.5) slot?.ref?.seekTo(0, 'seconds');

@@ -132,13 +132,18 @@ export const useInitialTimestampRestore = () => {
 
     usePlayerEvents(
         {
+            // (0.17) you moved the song yourself before pressing play (or a queue brought its own moment): that
+            // is where it starts. The last session's moment used to be put back over it.
+            onPlayerSeekToTimestamp: () => {
+                cancelStartupSeek();
+            },
             onPlayerStatus: (properties) => {
                 if (properties.status === PlayerStatus.PLAYING) {
                     applyStartupSeek();
                 }
             },
         },
-        [applyStartupSeek],
+        [applyStartupSeek, cancelStartupSeek],
     );
 };
 

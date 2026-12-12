@@ -12,7 +12,7 @@ import { timeAgo } from '/@/renderer/features/sour/api/sour-api';
 import { useLastPlaylist } from '/@/renderer/features/sour/store/last-playlist.store';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServer } from '/@/renderer/store';
-import { usePlayerSong, usePlayerStatus } from '/@/renderer/store/player.store';
+import { usePlayerSong, usePlayerStatus, usePlayerStoreBase } from '/@/renderer/store/player.store';
 import { Icon } from '/@/shared/components/icon/icon';
 import { toast } from '/@/shared/components/toast/toast';
 import { LibraryItem } from '/@/shared/types/domain-types';
@@ -60,17 +60,25 @@ export const ContinueCard = () => {
                 return;
             }
             const onSong = songs.some((s) => s.id === last.songId);
+            const { position, songId } = last;
             player.addToQueueByData(
                 songs,
                 Play.NOW,
-                onSong ? last.songId : songs[0].id,
+                onSong ? songId : songs[0].id,
                 last.playlistId,
                 false,
                 true,
+                // The spot is put back only once the playlist is really in the queue. With "ask before
+                // replacing the queue" on, that is after the question was answered (the jump used to land in
+                // the song that was still loaded, and the playlist then started at 0:00), never after Cancel.
+                () => {
+                    if (!onSong || position <= 5) return;
+                    window.setTimeout(() => {
+                        if (usePlayerStoreBase.getState().getCurrentSong()?.id !== songId) return;
+                        player.mediaSeekToTimestamp(position);
+                    }, 400);
+                },
             );
-            if (onSong && last.position > 5) {
-                window.setTimeout(() => player.mediaSeekToTimestamp(last.position), 400);
-            }
         } catch {
             toast.error({ message: `Couldn't open ${playlist.name}` });
         }

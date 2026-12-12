@@ -1482,6 +1482,22 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                         state.player.status = PlayerStatus.PLAYING;
                         state.player.playerNum = 1;
                         state.queue.default = newUniqueIds;
+
+                        // (0.17) A shuffle order belongs to the list it was made for. With shuffle on, the old
+                        // order used to stay and point at another song of the new list, or at none (joining a
+                        // Group Play then found no song and set the queue again every second). The new list
+                        // gets its own order, starting with the song that was asked for.
+                        if (state.player.shuffle === PlayerShuffle.TRACK) {
+                            const wanted = Math.max(
+                                0,
+                                Math.min(index ?? 0, newUniqueIds.length - 1),
+                            );
+                            const rest = shuffleInPlace(
+                                newUniqueIds.map((_, i) => i).filter((i) => i !== wanted),
+                            );
+                            state.queue.shuffled = newUniqueIds.length ? [wanted, ...rest] : [];
+                            state.player.index = 0;
+                        }
                     });
 
                     eventEmitter.emit('QUEUE_RESTORED', {

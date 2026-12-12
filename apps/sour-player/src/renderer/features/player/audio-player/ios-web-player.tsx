@@ -68,6 +68,9 @@ const dropCarry = (carry: { current: Carry | null }) => {
     setReloadHeading(undefined, null);
 };
 
+// the queue item the store has as the current one right now (ahead of the next redraw)
+const currentUid = () => usePlayerStoreBase.getState().getCurrentSong()?._uniqueId;
+
 export function IosWebPlayer() {
     const audio = useRef<HTMLAudioElement>(null);
     const { nextSong, num, player1, player2, status } = usePlayerData();
@@ -90,7 +93,7 @@ export function IosWebPlayer() {
     const versionsMuted = useMainMute((s) => s.on);
     const latest = useRef({
         mediaAutoNext,
-        next: { uid: upcoming?._uniqueId, url: nextUrl },
+        next: { id: upcoming?.id, uid: upcoming?._uniqueId, url: nextUrl },
         repeat,
         setTimestamp,
         status,
@@ -98,7 +101,7 @@ export function IosWebPlayer() {
     });
     latest.current = {
         mediaAutoNext,
-        next: { uid: upcoming?._uniqueId, url: nextUrl },
+        next: { id: upcoming?.id, uid: upcoming?._uniqueId, url: nextUrl },
         repeat,
         setTimestamp,
         status,
@@ -120,6 +123,80 @@ export function IosWebPlayer() {
     const heard = useRef(false);
     // the queue item the element was last given (a new item can bring the same address)
     const lastUid = useRef<string | undefined>(undefined);
+    // (and its song: the same song again comes with the same address)
+    const lastSong = useRef<string | undefined>(undefined);
+    // (0.17) what still waits to put the queue item at a moment once it has loaded (the last session's moment, a
+    // song loaded again after it broke off, a moment asked for before the song's length was known). A new queue
+    // item ends the wait: it must not land in that one. A seek of your own in the meantime moves it.
+    const landing = useRef<Carry | null>(null);
+    // (0.17) the queue item a seek, or a queue that brings its own moment (Group Play, the queue from the
+    // server), was last asked for, and the moment: that puts the item in place, so it isn't sent back to the
+    // beginning
+    const placed = useRef<null | { at: number; uid: string | undefined }>(null);
+
+    // Put the song at a moment once it can take it: when its length is known, and checked once more when it can
+    // play (iOS can drop a seek asked too early)
+    const land = (a: HTMLAudioElement, at: number) => {
+        landing.current?.ac.abort();
+        const mine = { ac: new AbortController(), at };
+        landing.current = mine;
+        const src = a.src;
+        const signal = mine.ac.signal;
+        const apply = () => {
+            if (a.src === src && Math.abs(a.currentTime - mine.at) > 0.5) a.currentTime = mine.at;
+        };
+        a.addEventListener('loadedmetadata', apply, { once: true, signal });
+        a.addEventListener(
+            'canplay',
+            () => {
+                apply();
+                if (landing.current === mine) landing.current = null;
+            },
+            { once: true, signal },
+        );
+    };
+
+    // (0.17) The element is handed another queue item. Done in the moment that happens, wherever that is (the
+    // redraw after the queue changed, "ended" taking the next song itself, the tap that starts a new list), also
+    // while the item's address is still on its way: from here on what the element does belongs to this item.
+    const adopt = (
+        a: HTMLAudioElement,
+        uid: string | undefined,
+        songId: string | undefined,
+        taken: boolean,
+    ) => {
+        if (uid === lastUid.current) return;
+        // the song the element already holds (Play on an album whose first song was the one loaded, the same
+        // song twice in a row): its address isn't loaded again, so it is put at its start by hand
+        const sameSong = !taken && !!a.src && !!songId && songId === lastSong.current;
+        lastUid.current = uid;
+        lastSong.current = songId;
+        // (asked for this item before the element was given it: an older mark is another item's, or an earlier
+        // turn of this one)
+        const mark = placed.current && placed.current.uid === uid ? placed.current : null;
+        placed.current = null;
+        // whatever still waited to put the last queue item at a moment was that item's
+        landing.current?.ac.abort();
+        landing.current = null;
+        if (!sameSong) return;
+        // so were a version switch still loading and a new try booked after a break
+        dropCarry(carry);
+        booked.current = '';
+        if (a.error) {
+            // it had broken off: loaded again, from the top or at the moment asked for (not where it broke off)
+            ours.current = Date.now();
+            a.load();
+            if (mark && mark.at > 0.5) land(a, mark.at);
+        } else if (mark) {
+            // in place already, or about to be; a song whose length isn't known yet takes the moment once it is
+            if (a.readyState === 0 && mark.at > 0.5) land(a, mark.at);
+        } else if (a.currentTime > 0.5) {
+            ours.current = Date.now();
+            a.currentTime = 0;
+        }
+    };
+    const adoptRef = useRef(adopt);
+    adoptRef.current = adopt;
 
     useEffect(() => {
         setPlayerElement(1, audio.current);
@@ -134,18 +211,10 @@ export function IosWebPlayer() {
         // on it is refused without a word: the button showed "pause" over silence until the next skip. Asking
         // to play loads it again, at its place (a version switch still under way finds its own)
         if (a.error && a.src && booked.current !== a.src) {
-            const src = a.src;
             const at = a.currentTime;
             ours.current = Date.now();
             a.load();
-            if (at > 0.5)
-                a.addEventListener(
-                    'loadedmetadata',
-                    () => {
-                        if (a.src === src) a.currentTime = at;
-                    },
-                    { once: true },
-                );
+            if (at > 0.5) land(a, at);
         }
         a.play().catch((e: Error) => {
             if (e?.name === 'NotAllowedError') usePlayerStoreBase.getState().mediaPause();
@@ -157,20 +226,13 @@ export function IosWebPlayer() {
     // a new song: same element, new source (keeps playing in the background)
     useEffect(() => {
         const a = audio.current;
-        if (!a || !url) return;
+        if (!a) return;
         const uid = latest.current.uid;
         // the element took this song itself when the last one ended
         const taken = !!uid && started.current === uid;
+        adoptRef.current(a, uid, song?.id, taken);
+        if (!url) return;
         started.current = null;
-        const newItem = uid !== lastUid.current;
-        lastUid.current = uid;
-        if (!taken && newItem && !firstLoad.current && a.src === url && a.currentTime > 0.5) {
-            // (0.17) a new queue item with the song the element already holds (Play all on an album whose first
-            // song was the one loaded, paused half way): it starts at the beginning, not where the old one was.
-            // (Continue where you left off seeks afterwards)
-            ours.current = Date.now();
-            a.currentTime = 0;
-        }
         if (!taken && a.src !== url) {
             ours.current = Date.now();
             a.src = url;
@@ -199,19 +261,17 @@ export function IosWebPlayer() {
                 );
             }
             if (firstLoad.current) {
-                // carry on where the last session stopped
+                // carry on where the last session stopped (unless another queue item is started first, or you
+                // move the song yourself before it has loaded)
                 const at = useTimestampStoreBase.getState().timestamp;
-                if (at > 0)
-                    a.addEventListener('loadedmetadata', () => (a.currentTime = at), {
-                        once: true,
-                    });
+                if (at > 0.5) land(a, at);
             }
         }
         firstLoad.current = false;
         if (latest.current.status === PlayerStatus.PLAYING && a.paused) playRef.current(a);
         // (0.16.2) also when only the queue item changes (the same song twice in a row has the same address):
         // the "already started" mark above is then used up, and the next version switch is a real reload
-    }, [url, song?._uniqueId]);
+    }, [url, song?._uniqueId, song?.id]);
 
     // (0.16) play and pause reach the element in the same moment as the tap (or the lock screen button):
     // a moment later iOS no longer counts it as the person's doing and can refuse to start the sound
@@ -223,7 +283,22 @@ export function IosWebPlayer() {
                     const a = audio.current;
                     if (!a) return;
                     if (next === PlayerStatus.PLAYING) {
-                        if (a.paused && a.src) playRef.current(a);
+                        if (a.paused && a.src) {
+                            // (0.17) Play on a list whose first song is the one loaded and paused: the element
+                            // is handed the new queue item right here, so it starts at 0:00 with this very
+                            // tap (it used to be heard from the old place until the redraw, or until the
+                            // song's address arrived). Only a start from the top resets the clock in the same
+                            // step; a queue that brings its own moment is handed over after the redraw.
+                            const now = usePlayerStoreBase.getState().getCurrentSong();
+                            if (
+                                now &&
+                                now._uniqueId !== lastUid.current &&
+                                useTimestampStoreBase.getState().timestamp === 0
+                            ) {
+                                adoptRef.current(a, now._uniqueId, now.id, false);
+                            }
+                            playRef.current(a);
+                        }
                     } else if (!a.paused) {
                         ours.current = Date.now();
                         a.pause();
@@ -280,7 +355,21 @@ export function IosWebPlayer() {
                     setReloadHeading(latest.current.uid, timestamp);
                 }
                 reloadArrived();
-                if (audio.current) audio.current.currentTime = timestamp;
+                placed.current = { at: timestamp, uid: currentUid() };
+                const a = audio.current;
+                if (!a) return;
+                // (0.17) something still waits to place the song once it has loaded (the last session's moment,
+                // a song loaded again after a break): your seek is where it goes instead. Asked before the
+                // song's length is known, the seek waits for that as well (iOS can drop one asked too early)
+                if (landing.current) landing.current.at = timestamp;
+                else if (!carry.current && a.src && !a.error && a.readyState === 0)
+                    land(a, timestamp);
+                a.currentTime = timestamp;
+            },
+            // (a queue that brings its own moment: the seek to it follows in a moment, see use-queue-restore.
+            // One without a moment starts at the top like any new item)
+            onQueueRestored: ({ position }) => {
+                if (position > 0) placed.current = { at: position, uid: currentUid() };
             },
         },
         [],
@@ -331,9 +420,12 @@ export function IosWebPlayer() {
         // loading it again from here started it from the top
         const failed = a.src;
         booked.current = failed;
+        // (0.17) the queue item the element holds: handed another one before the new try, that one's own load
+        // covers it (the try used to put the old item's moment into the new one)
+        const given = lastUid.current;
         const again = () => {
             if (booked.current === failed) booked.current = '';
-            if (a.src !== failed) return;
+            if (a.src !== failed || lastUid.current !== given) return;
             if (latest.current.uid !== uid || latest.current.status !== PlayerStatus.PLAYING)
                 return;
             ours.current = Date.now();
@@ -342,14 +434,7 @@ export function IosWebPlayer() {
             a.load();
             // (only for this address: when this load fails too the listener stays, and the song that loads
             // next - after the last try, or a skip - must not start from here)
-            if (at > 0.5)
-                a.addEventListener(
-                    'loadedmetadata',
-                    () => {
-                        if (a.src === failed) a.currentTime = at;
-                    },
-                    { once: true },
-                );
+            if (at > 0.5) land(a, at);
             playRef.current(a);
         };
         if (navigator.onLine) window.setTimeout(again, 1200 * retries.current.n);
@@ -382,6 +467,7 @@ export function IosWebPlayer() {
                     started.current = next.uid;
                     ours.current = Date.now();
                     dropCarry(carry); // (a switch still loading belongs to the song that just ended)
+                    adoptRef.current(a, next.uid, next.id, true);
                     a.src = next.url;
                     a.load();
                     heard.current = false;

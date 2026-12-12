@@ -53,6 +53,10 @@ export function useSongUrl(
 
     const { data: queryStreamUrl } = useQuery({
         enabled: Boolean(song?._serverId) && !shouldReusePrior && !isPodcast(song) && !waiting,
+        // (0.17) kept for a while: the song that plays stops asking after a moment (it keeps its address), and
+        // 20 s later the answer was gone. The same song as a new queue item (Play on its album) then had no
+        // address until the server answered again, so the player emptied and loaded it a second time.
+        gcTime: 15 * 60 * 1000,
         queryFn: () =>
             api.controller.getStreamUrl({
                 apiClientProps: { serverId: song!._serverId },

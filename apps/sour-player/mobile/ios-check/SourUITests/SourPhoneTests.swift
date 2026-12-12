@@ -11,9 +11,11 @@ import XCTest
 //     Playing, upright and sideways; the newer-build line shows and closes; started again it goes
 //     straight into the app, signed in; You > Phone settings > Change address connects by the IP.
 //   testSaveAlbum: the first album's More > Download saves it for offline (Home > Downloads shows its songs).
+//     It ends with the saved Song 1 left half way and the app closed, for the next start.
 //   testSavedAlbumOffline: started again, the album is still saved (not downloaded again); then the mock
-//     music server cuts off every request (as if it were gone) and Song 3 of it plays from its saved copy
+//     music server cuts off every request (as if it were gone) and Downloads' Play all plays the saved songs
 //     (the page's CacheStorage, which only keeps http(s) addresses: the app's page is capacitor://localhost).
+//     Song 1, the song the player was left half way into, has to begin at 0:00 again.
 //   testStartWithoutMusicServer: the app starts with the music server cut off (someone away from home
 //     without Tailscale): the can't-reach screen's "Play your downloads" opens Downloads, which stays open;
 //     Home goes back to the can't-reach screen; the saved album plays from its copies (the music server isn't
@@ -531,6 +533,10 @@ final class SourPhoneTests: XCTestCase {
             }
             shot("\(label)-title")
             note("by the page title: Song 1 on \(sawFirst ? "yes" : "no"), Song 2 after \(second.map { "\(Int($0)) s" } ?? "no") (now: \(pageTitle()))")
+            if sawFirst, let second, second < 30 {
+                // (the player was left half way into this very song before the start, see testSaveAlbum)
+                note("Song 2 came early: Song 1 was skipped, or it carried on where the player had been instead of beginning at 0:00")
+            }
             plays = sawFirst && (second ?? 0) >= 30
         }
         return plays
@@ -714,6 +720,26 @@ final class SourPhoneTests: XCTestCase {
         if !saved { saved = appears("5 songs", 60) }
         shot("downloaded")
         check(saved, "the album is saved for offline (Downloads: 5 songs)")
+
+        // For the next start: Song 1 of the saved album left half way, and the app closed there. Downloads' Play
+        // all then starts a new queue with the very song the player already holds, and that song has to begin at
+        // 0:00 (savedSongsPlay: Song 2 only after half a minute). Before, the player was left on Song 1 only by
+        // chance: the one time it was, the song carried on where it had been
+        let playAll = named("Play all")
+        if saved, playAll.exists {
+            tap(playAll)
+            sleep(3)
+            prompts()
+            var title = pageTitle()
+            for _ in 0..<10 where !title.hasPrefix("(1 / 5)") {
+                sleep(1)
+                title = pageTitle()
+            }
+            sleep(20)
+            title = pageTitle()
+            note("left for the next start, about 20 s into it: \(title.isEmpty ? "NOTE no song (the page has no title to read)" : title)")
+            app.terminate()
+        }
     }
 
     // started again with the album saved; then the music server goes away and a saved song plays

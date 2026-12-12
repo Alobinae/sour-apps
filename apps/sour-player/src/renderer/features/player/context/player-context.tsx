@@ -58,6 +58,9 @@ export interface PlayerContext {
         skipConfirmation?: boolean,
         // Sour Player 0.15: a whole list played (it never asks which version of a song to play)
         noVersionPrompt?: boolean,
+        // (0.17) called once the songs are really in the queue: right away, or only after "replace the
+        // queue?" was answered with yes (never after Cancel)
+        onAdded?: () => void,
     ) => void;
     addToQueueByFetch: (
         serverId: string,
@@ -276,6 +279,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
             contextPlaylistId?: null | string,
             skipConfirmation?: boolean,
             noVersionPrompt?: boolean,
+            onAdded?: () => void,
         ) => {
             const filters = useSettingsStore.getState().playback.filters;
             let filteredData = filterSongsByPlayerFilters(data, filters);
@@ -313,6 +317,7 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
 
                     storeActions.addToQueueByType(filteredData, type as Play, playSongId);
                 }
+                onAdded?.();
             };
 
             const start = () => {
