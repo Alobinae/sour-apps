@@ -1,0 +1,700 @@
+/*
+ * (0.17) The search pop-up of the Sail look on computers: a wide sheet that drops from under the mast.
+ * Only Sail on a computer draws it (components/command-palette.tsx picks), so nothing here reaches the
+ * older looks or the phones. Colours are the Sail tokens only, so skins and Customize colours apply.
+ *
+ * Two things from outside are answered here: Sail's own dialog rules (sour-sail.css, .mantine-Modal-*)
+ * and the older list's cmdk rules (components/command.css, [cmdk-item] and friends), which is why the
+ * sheet's selectors are doubled and everything inside is written under .root.
+ */
+
+/* ---------- the sheet and the dimmed page behind it ---------- */
+:global(html.sour-sail:not(.sour-ios)) .overlay.overlay {
+    background: color-mix(in srgb, var(--sail-bg) 45%, transparent);
+    backdrop-filter: blur(8px);
+}
+
+:global(html.sour-sail.sour-lowpower:not(.sour-ios)) .overlay.overlay {
+    background: color-mix(in srgb, var(--sail-bg) 62%, transparent);
+    backdrop-filter: none;
+}
+
+:global(html.sour-sail:not(.sour-ios)) .sheet.sheet {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: min(880px, 100%);
+    max-width: calc(100vw - 48px);
+    max-height: min(78vh, 760px);
+    overflow: hidden;
+    color: var(--sail-fg);
+    background: var(--sail-pop);
+    border: 1px solid var(--sail-line);
+    border-radius: 28px;
+    box-shadow: var(--sail-shadow);
+    backdrop-filter: blur(24px) saturate(1.4);
+}
+
+:global(html.sour-sail.sour-lowpower:not(.sour-ios)) .sheet.sheet {
+    background: color-mix(in srgb, var(--sail-bg) 96%, var(--sail-fg));
+    backdrop-filter: none;
+}
+
+/* calm: the sheet only fades (the drop is an inline transform while it opens and closes) */
+:global(html.sour-calm) .sheet.sheet {
+    transform: none !important;
+}
+
+.body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.root {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* ---------- the field and the chips ---------- */
+.top {
+    flex: none;
+    padding: 16px 16px 12px;
+}
+
+.field {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    height: 52px;
+    padding: 0 12px 0 18px;
+    cursor: text;
+    background: var(--sail-surface);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-pill);
+    transition:
+        border-color 160ms var(--sail-ease),
+        box-shadow 160ms var(--sail-ease);
+}
+
+.field:focus-within {
+    border-color: color-mix(in srgb, var(--sail-accent) 70%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sail-accent) 20%, transparent);
+}
+
+.field-icon {
+    flex: none;
+    color: var(--sail-muted);
+}
+
+.field:focus-within .field-icon {
+    color: var(--sail-accent);
+}
+
+.root .input {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    font-size: 17px;
+    font-weight: 500;
+    color: var(--sail-fg);
+    outline: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+}
+
+.root .input::placeholder {
+    color: var(--sail-muted);
+}
+
+.clear {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: var(--sail-muted);
+    cursor: pointer;
+    background: var(--sail-surface-2);
+    border: 0;
+    border-radius: 50%;
+    transition:
+        color 160ms var(--sail-ease),
+        background-color 160ms var(--sail-ease);
+}
+
+.clear:hover {
+    color: var(--sail-fg);
+    background: color-mix(in srgb, var(--sail-fg) 16%, transparent);
+}
+
+.kbd {
+    flex: none;
+    padding: 3px 8px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 650;
+    color: var(--sail-muted);
+    letter-spacing: 0.02em;
+    user-select: none;
+    background: var(--sail-surface-2);
+    border-radius: 8px;
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 12px;
+}
+
+.chip {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    height: 32px;
+    padding: 0 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--sail-muted);
+    white-space: nowrap;
+    cursor: pointer;
+    background: var(--sail-surface);
+    border: 0;
+    border-radius: var(--sail-r-pill);
+    transition:
+        color 160ms var(--sail-ease),
+        background-color 160ms var(--sail-ease);
+}
+
+.chip:hover {
+    color: var(--sail-fg);
+    background: var(--sail-surface-2);
+}
+
+.chip[aria-pressed='true'] {
+    color: var(--sail-on-accent);
+    background: var(--sail-accent);
+}
+
+.crumb {
+    padding-left: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--sail-muted);
+}
+
+.clear:focus-visible,
+.chip:focus-visible,
+.see-all:focus-visible,
+.best-play:focus-visible,
+.song-button:focus-visible {
+    outline: 2px solid var(--sail-accent);
+    outline-offset: 2px;
+}
+
+/* ---------- the list ---------- */
+.root .list {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 16px 16px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 44px 16px;
+}
+
+.results {
+    transition: opacity 160ms var(--sail-ease);
+}
+
+/* the last results while the next ones load */
+.behind {
+    opacity: 0.55;
+}
+
+.section {
+    margin-top: 8px;
+}
+
+.section + .section {
+    margin-top: 18px;
+}
+
+.head {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 28px;
+    padding: 0 4px;
+    margin-bottom: 8px;
+}
+
+.title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--sail-muted);
+    letter-spacing: 0.01em;
+}
+
+.see-all {
+    flex: none;
+    height: 26px;
+    padding: 0 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--sail-muted);
+    cursor: pointer;
+    background: var(--sail-surface);
+    border: 0;
+    border-radius: var(--sail-r-pill);
+    transition:
+        color 160ms var(--sail-ease),
+        background-color 160ms var(--sail-ease);
+}
+
+.see-all:hover {
+    color: var(--sail-fg);
+    background: var(--sail-surface-2);
+}
+
+.nothing {
+    padding: 36px 16px 28px;
+    margin: 0;
+    font-size: 14px;
+    color: var(--sail-muted);
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- places: tiles ---------- */
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 8px;
+}
+
+.root .tile {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    height: 76px;
+    padding: 8px 6px;
+    font-size: 12px;
+    color: var(--sail-muted);
+    cursor: pointer;
+    background: var(--sail-surface);
+    border-radius: var(--sail-r-m);
+    transition:
+        color 160ms var(--sail-ease),
+        background-color 160ms var(--sail-ease),
+        box-shadow 160ms var(--sail-ease);
+}
+
+.root .tile svg {
+    width: 24px;
+    height: 24px;
+}
+
+.tile-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--sail-fg);
+    white-space: nowrap;
+}
+
+.root .tile[data-selected='true'] {
+    color: var(--sail-accent);
+    background: color-mix(in srgb, var(--sail-accent) 16%, transparent);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--sail-accent) 60%, transparent);
+}
+
+/* ---------- commands: rows ---------- */
+.rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.root .row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+    height: 44px;
+    padding: 0 14px 0 8px;
+    font-size: 14px;
+    color: var(--sail-fg);
+    cursor: pointer;
+    background: transparent;
+    border-radius: 14px;
+    transition:
+        background-color 160ms var(--sail-ease),
+        box-shadow 160ms var(--sail-ease);
+}
+
+.row-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    color: var(--sail-muted);
+    background: var(--sail-surface);
+    border-radius: 10px;
+    transition: color 160ms var(--sail-ease);
+}
+
+.root .row svg {
+    width: 18px;
+    height: 18px;
+}
+
+.row-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 550;
+    white-space: nowrap;
+}
+
+.hint {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    color: var(--sail-muted);
+    text-align: right;
+    white-space: nowrap;
+}
+
+.root .row[data-selected='true'],
+.root .song[data-selected='true'],
+.root .card[data-selected='true'],
+.root .best[data-selected='true'] {
+    background: color-mix(in srgb, var(--sail-accent) 14%, transparent);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--sail-accent) 55%, transparent);
+}
+
+.row[data-selected='true'] .row-icon {
+    color: var(--sail-accent);
+}
+
+/* ---------- covers ---------- */
+.cover {
+    position: relative;
+    display: block;
+    flex: none;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    background: var(--sail-surface-2);
+    border-radius: 14px;
+}
+
+.root .cover-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 0;
+}
+
+.cover.small {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+}
+
+.cover.big {
+    width: 88px;
+    height: 88px;
+    border-radius: var(--sail-r-m);
+}
+
+.cover.round {
+    border-radius: 50%;
+}
+
+/* ---------- the best match ---------- */
+.root .best {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    min-width: 0;
+    padding: 12px 18px 12px 12px;
+    color: var(--sail-fg);
+    cursor: pointer;
+    background: var(--sail-surface);
+    border-radius: 22px;
+    transition:
+        background-color 160ms var(--sail-ease),
+        box-shadow 160ms var(--sail-ease);
+}
+
+.best-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.best-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+}
+
+.best-kind {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    color: var(--sail-muted);
+    white-space: nowrap;
+}
+
+.best-play {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    color: var(--sail-on-accent);
+    cursor: pointer;
+    background: var(--sail-accent);
+    border: 0;
+    border-radius: 50%;
+    box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--sail-accent) 80%, transparent);
+    transition:
+        transform 160ms var(--sail-ease),
+        filter 160ms var(--sail-ease);
+}
+
+.root .best-play svg {
+    width: 20px;
+    height: 20px;
+}
+
+.best-play:hover {
+    filter: brightness(1.08);
+    transform: scale(1.06);
+}
+
+:global(html.sour-calm) .best-play:hover {
+    transform: none;
+}
+
+/* ---------- songs (and playlists): rows ---------- */
+.root .song {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+    height: 56px;
+    padding: 0 14px 0 8px;
+    font-size: 14px;
+    color: var(--sail-fg);
+    cursor: pointer;
+    background: transparent;
+    border-radius: var(--sail-r-m);
+    transition:
+        background-color 160ms var(--sail-ease),
+        box-shadow 160ms var(--sail-ease);
+}
+
+.song-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.song-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.song-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    line-height: 1.25;
+    color: var(--sail-muted);
+    white-space: nowrap;
+}
+
+/* play next, add to the queue, add to a playlist, open the album: on the selected row only */
+.song-buttons {
+    display: flex;
+    visibility: hidden;
+    flex: none;
+    gap: 4px;
+    align-items: center;
+}
+
+.song[data-selected='true'] .song-buttons,
+.song:focus-within .song-buttons {
+    visibility: visible;
+}
+
+.song-button {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    color: var(--sail-muted);
+    cursor: pointer;
+    background: color-mix(in srgb, var(--sail-fg) 8%, transparent);
+    border: 0;
+    border-radius: 50%;
+    transition:
+        color 160ms var(--sail-ease),
+        background-color 160ms var(--sail-ease);
+}
+
+.root .song-button svg {
+    width: 15px;
+    height: 15px;
+}
+
+.song-button:hover {
+    color: var(--sail-on-accent);
+    background: var(--sail-accent);
+}
+
+.song-time {
+    flex: none;
+    min-width: 40px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--sail-muted);
+    text-align: right;
+}
+
+/* ---------- albums and artists: a row of covers that scrolls sideways (a grid under a chip) ---------- */
+.strip {
+    display: flex;
+    gap: 4px;
+    padding-bottom: 6px;
+    margin: 0 -2px;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 8px;
+}
+
+.strip.wrap {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    padding-bottom: 0;
+    overflow: visible;
+}
+
+.root .card {
+    display: flex;
+    flex: 0 0 136px;
+    flex-direction: column;
+    gap: 0;
+    align-items: stretch;
+    min-width: 0;
+    padding: 6px 6px 8px;
+    font-size: 13px;
+    color: var(--sail-fg);
+    cursor: pointer;
+    background: transparent;
+    border-radius: 18px;
+    transition:
+        background-color 160ms var(--sail-ease),
+        box-shadow 160ms var(--sail-ease);
+}
+
+.root .card.person {
+    flex-basis: 116px;
+    padding: 8px 8px 10px;
+    text-align: center;
+}
+
+.card-name {
+    display: block;
+    margin-top: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.card-sub {
+    display: block;
+    min-height: 16px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    line-height: 1.3;
+    color: var(--sail-muted);
+    white-space: nowrap;
+}
+
+/* ---------- while the library answers ---------- */
+@keyframes breathe {
+    from {
+        opacity: 0.45;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+.skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 44px;
+    animation: breathe 900ms ease-in-out infinite alternate;
+}
+
+.skeleton-best {
+    height: 112px;
+    margin-bottom: 46px;
+    background: var(--sail-surface);
+    border-radius: 22px;
+}
+
+.skeleton-row {
+    height: 56px;
+    background: var(--sail-surface);
+    border-radius: var(--sail-r-m);
+}
+
+/* calm and low power: nothing keeps moving */
+:global(html.sour-calm) .skeleton,
+:global(html.sour-lowpower) .skeleton {
+    animation: none;
+}
