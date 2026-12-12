@@ -179,10 +179,20 @@ const makeDragger = (
     const down = (id: BubbleId) => (e: ReactPointerEvent<HTMLElement>) => {
         if (e.button !== 0 || drag) return;
         const target = e.target as HTMLElement;
-        // the seek line, sliders and pop-ups keep their own dragging
-        if (target.closest('[data-no-drag], input, textarea, [role="slider"]')) return;
         const el = els.get(id);
         if (!el) return;
+        // A pop-up opened from the bubble (volume, "more", a menu) is drawn elsewhere on the page, but React
+        // still hands its presses up to the bubble: those are not presses on the bubble. (Dragging the volume
+        // line used to pick the whole bubble up and carry it along.)
+        if (!el.contains(target)) return;
+        // the seek line and sliders keep their own dragging (a slider's line too, not only its handle)
+        if (
+            target.closest(
+                '[data-no-drag], input, textarea, [role="slider"], .mantine-Slider-root, [role="dialog"], [role="menu"]',
+            )
+        ) {
+            return;
+        }
         const interactive = !!target.closest('button, a, [role="button"]');
         drag = {
             active: false,
