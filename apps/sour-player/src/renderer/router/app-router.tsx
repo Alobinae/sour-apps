@@ -79,7 +79,11 @@ const DummyAlbumDetailRoute = lazy(
     () => import('/@/renderer/features/albums/routes/dummy-album-detail-route'),
 );
 
-const FolderListRoute = lazy(() => import('/@/renderer/features/folders/routes/folder-list-route'));
+const InstrumentalsRoute = lazy(
+    () => import('/@/renderer/features/sour/library/instrumentals-route'),
+);
+
+const VersionsRoute = lazy(() => import('/@/renderer/features/sour/library/versions-route'));
 
 const RadioListRoute = lazy(() => import('/@/renderer/features/radio/routes/radio-list-route'));
 
@@ -385,8 +389,17 @@ export const AppRouter = () => {
                                             path={AppRoute.LIBRARY_SONGS}
                                         />
                                         <Route
-                                            element={<FolderListRoute />}
-                                            path={AppRoute.LIBRARY_FOLDERS}
+                                            element={<InstrumentalsRoute />}
+                                            path={AppRoute.LIBRARY_INSTRUMENTALS}
+                                        />
+                                        <Route
+                                            element={<VersionsRoute />}
+                                            path={AppRoute.LIBRARY_VERSIONS}
+                                        />
+                                        {/* 0.17: the Folders page is gone; old links go Home */}
+                                        <Route
+                                            element={<Navigate replace to={AppRoute.HOME} />}
+                                            path="/library/folders/*"
                                         />
                                         <Route
                                             element={<PlaylistListRoute />}

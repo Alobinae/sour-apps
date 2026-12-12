@@ -18,8 +18,10 @@ export enum AppRoute {
     LIBRARY_ARTISTS_DETAIL_FAVORITE_SONGS = '/library/artists/:artistId/favorite-songs',
     LIBRARY_ARTISTS_DETAIL_SONGS = '/library/artists/:artistId/songs',
     LIBRARY_ARTISTS_DETAIL_TOP_SONGS = '/library/artists/:artistId/top-songs',
-    LIBRARY_FOLDERS = '/library/folders',
+    // 0.17: songs with no singing, and every song that has other versions
+    LIBRARY_INSTRUMENTALS = '/library/instrumentals',
     LIBRARY_SONGS = '/library/songs',
+    LIBRARY_VERSIONS = '/library/versions',
     LOGIN = '/login',
     NO_NETWORK = '/no-network',
     NOW_PLAYING = '/now-playing',

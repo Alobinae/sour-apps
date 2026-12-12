@@ -70,7 +70,7 @@ const SidebarPlaylistSection = () => {
     );
 };
 
-const SIMPLE_HIDDEN = new Set(['Artists-all', 'Folders', 'Radio']);
+const SIMPLE_HIDDEN = new Set(['Artists-all', 'Radio']);
 
 export const Sidebar = () => {
     const { t } = useTranslation();
@@ -84,7 +84,6 @@ export const Sidebar = () => {
             'Artists-all': t('page.sidebar.artists'),
             Collections: t('page.sidebar.collections'),
             Favorites: t('page.sidebar.favorites'),
-            Folders: t('page.sidebar.folders'),
             Home: t('page.sidebar.home'),
             'Now Playing': t('page.sidebar.nowPlaying'),
             Playlists: t('page.sidebar.playlists'),

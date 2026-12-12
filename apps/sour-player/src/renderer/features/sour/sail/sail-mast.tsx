@@ -142,17 +142,20 @@ const SailTabs = () => {
             label: t('page.sidebar.playlists'),
             run: () => navigate(AppRoute.PLAYLISTS),
         },
-        ...(simple
-            ? []
-            : [
-                  {
-                      hint: 'Browse the music folders',
-                      icon: 'folder' as const,
-                      label: t('page.sidebar.folders'),
-                      pixel: 'folder',
-                      run: () => navigate(AppRoute.LIBRARY_FOLDERS),
-                  },
-              ]),
+        {
+            hint: 'Songs with no singing',
+            icon: 'audioLines',
+            label: 'Instrumentals',
+            pixel: 'equalizer',
+            run: () => navigate(AppRoute.LIBRARY_INSTRUMENTALS),
+        },
+        {
+            hint: 'Songs with covers, live takes and more',
+            icon: 'disc',
+            label: 'Versions',
+            pixel: 'copy',
+            run: () => navigate(AppRoute.LIBRARY_VERSIONS),
+        },
         ...(hermes
             ? [
                   {

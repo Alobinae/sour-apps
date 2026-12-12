@@ -1249,12 +1249,6 @@ export const sidebarItems: SidebarItemType[] = [
     },
     {
         disabled: true,
-        id: 'Folders',
-        label: i18n.t('page.sidebar.folders'),
-        route: AppRoute.LIBRARY_FOLDERS,
-    },
-    {
-        disabled: true,
         id: 'Playlists',
         label: i18n.t('page.sidebar.playlists'),
         route: AppRoute.PLAYLISTS,
@@ -2548,8 +2542,8 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                     state.general.sidebarItems.push({
                         disabled: false,
                         id: 'Folders',
-                        label: i18n.t('page.sidebar.folders'),
-                        route: AppRoute.LIBRARY_FOLDERS,
+                        label: 'Folders',
+                        route: '/library/folders',
                     });
                 }
 
@@ -3116,10 +3110,17 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                     }
                 }
 
+                if (version < 41) {
+                    // Sour Player 0.17: no more Folders page (a saved sidebar would keep a dead entry)
+                    state.general.sidebarItems = state.general.sidebarItems.filter(
+                        (item) => item.id !== 'Folders',
+                    );
+                }
+
                 return persistedState;
             },
             name: 'store_settings',
-            version: 40,
+            version: 41,
         },
     ),
 );

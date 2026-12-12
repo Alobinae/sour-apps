@@ -19,8 +19,8 @@ Classic) stay selectable in Sour Studio > Layout and keep their own code untouch
 - **Mast** (top bar, 56px, part of the window drag area):
   - left: the lemon mark (pixel `lemon` icon) and a **Shelf** button that slides in a left drawer with
     pins, playlists and friends (what the old sidebar listed);
-  - center: pill tabs **Home, Library ▾ (Albums, Artists, Songs, Playlists, Folders), Favorites,
-    Sour ▾ (Sour Hub, Shop, Sour Box, Sour Stage, Podcasts, Radio, Sour Studio), Request**;
+  - center: pill tabs **Home, Library ▾ (Albums, Artists, Songs, Playlists, Instrumentals,
+    Versions), Favorites, Sour ▾ (Sour Hub, Shop, Sour Box, Sour Stage, Podcasts, Radio, Sour Studio), Request**;
   - right: a search pill (opens the command palette, shows Ctrl K), inbox, profile avatar, window controls.
 - **Deck** (the player): a floating capsule docked bottom center, `width: min(980px, 100% - 32px)`,
   height 76px, fully rounded, glass surface (backdrop blur) with a soft shadow.
