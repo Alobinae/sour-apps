@@ -199,7 +199,6 @@ const PAGE_NAMES: [RegExp, string][] = [
     [/^\/library\/albums\/.+/, 'Album'],
     [/^\/library\/albums/, 'Albums'],
     [/^\/library\/songs/, 'Songs'],
-    [/^\/library\/folders/, 'Folders'],
     [/^\/playlists\/.+/, 'Playlist'],
     [/^\/playlists/, 'Playlists'],
     [new RegExp(`^${AppRoute.NOW_PLAYING}`), 'Queue'],
