@@ -7,6 +7,8 @@ import { SearchAlbumArtistsSection } from '/@/renderer/features/search/component
 import { SearchAlbumsSection } from '/@/renderer/features/search/components/search-albums-section';
 import { SearchSongsSection } from '/@/renderer/features/search/components/search-songs-section';
 import { ServerCommands } from '/@/renderer/features/search/components/server-commands';
+import { SailSearch } from '/@/renderer/features/search/sail/sail-search';
+import { useIsSailDesktop } from '/@/renderer/features/shared/sail/use-sail-desktop';
 import { useAppStore } from '/@/renderer/store';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Breadcrumb } from '/@/shared/components/breadcrumb/breadcrumb';
@@ -129,7 +131,14 @@ function CommandPaletteSearch({
     );
 }
 
+// (0.17) Sail on a computer has its own search pop-up (sail/sail-search.tsx); the older looks, and
+// phones, keep the list below.
 export const CommandPalette = ({ modalProps }: CommandPaletteProps) => {
+    const sail = useIsSailDesktop();
+    return sail ? <SailSearch modalProps={modalProps} /> : <ListPalette modalProps={modalProps} />;
+};
+
+const ListPalette = ({ modalProps }: CommandPaletteProps) => {
     const [value, setValue] = useState('');
     const [query, setQuery] = useState('');
     const [pages, setPages] = useState<CommandPalettePages[]>([CommandPalettePages.HOME]);
