@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { type KeyboardEvent, type MouseEvent, useEffect, useState } from 'react';
 
@@ -15,6 +16,7 @@ import {
     clock,
     type FoundSong,
     kindsIn,
+    lookAgainForSongs,
     playRows,
     useVersionedSongs,
     useVersionSongs,
@@ -189,6 +191,11 @@ const SongBlock = ({
                         {song?.artistName || entry.artist}
                     </span>
                     {found?.missing && <span className={styles.missing}>Not in the library</span>}
+                    {found?.failed && (
+                        <span className={styles.missing}>
+                            Couldn&apos;t look this song up. Try Refresh
+                        </span>
+                    )}
                 </div>
                 {song && (
                     <button
@@ -226,6 +233,7 @@ const VersionsRoute = () => {
     const serverId = useCurrentServer()?.id || '';
     const hermes = useHermesUrl();
     const player = usePlayer();
+    const queryClient = useQueryClient();
     const entries = useVersionedSongs();
     const { searchTerm } = useSearchTermFilter();
     const [sort, setSort] = useUrlChoice('sort');
@@ -235,6 +243,8 @@ const VersionsRoute = () => {
     const [loading, setLoading] = useState(true);
     const refresh = () => {
         setLoading(true);
+        // (and the songs that got no answer from the music server, or weren't found)
+        void lookAgainForSongs(queryClient, serverId);
         void loadVersions()
             .catch(() => null)
             .finally(() => setLoading(false));

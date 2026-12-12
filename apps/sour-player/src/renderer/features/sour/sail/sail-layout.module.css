@@ -91,8 +91,11 @@
     );
 }
 
-/* the new background takes the place of the older "Animated background" drift (sour-sail.css) */
-:global(html[data-sail-backdrop]:not(.sour-contrast)) :global(#sail-layout).layout::before {
+/*
+ * The app background took the place of the older "Animated background" drift (sour-sail.css): Sail never
+ * shows it, whatever that switch was left on, so Plain stays plain (the switch itself is hidden in Sail).
+ */
+:global(#sail-layout).layout::before {
     display: none;
 }
 

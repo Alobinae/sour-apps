@@ -15,7 +15,7 @@ import { ProfileAvatar } from '/@/renderer/features/sour/components/profile-bits
 import { openSourStudio } from '/@/renderer/features/sour/components/sour-studio';
 import { currentHoliday } from '/@/renderer/features/sour/skins/holidays';
 import { toggleStage } from '/@/renderer/features/sour/stage/sour-stage';
-import { useSourProfiles, useSourStore } from '/@/renderer/features/sour/store/sour.store';
+import { useSourProfiles, useSourStore, useUi } from '/@/renderer/features/sour/store/sour.store';
 import { playSound } from '/@/renderer/features/sour/utils/sounds';
 import { useFastAverageColor } from '/@/renderer/hooks';
 import { AppRoute } from '/@/renderer/router/routes';
@@ -44,7 +44,10 @@ export const LookEffects = () => {
         itemType: LibraryItem.SONG,
         type: 'table',
     });
-    const wantColor = look.albumAccent || look.animatedBackground;
+    // (0.17) Sail has its own app background (Sour Studio > Customize): the old drift is for the older looks
+    const sail = useUi() === 'sail';
+    const drift = look.animatedBackground && !sail;
+    const wantColor = look.albumAccent || drift;
     const { background } = useFastAverageColor({
         algorithm: 'dominant',
         src: wantColor ? imageUrl || null : null,
@@ -54,8 +57,8 @@ export const LookEffects = () => {
     useEffect(() => {
         const root = document.documentElement;
         root.classList.toggle('sour-reduced-motion', look.reducedMotion);
-        root.classList.toggle('sour-animated-bg', look.animatedBackground && !look.simple);
-    }, [look.animatedBackground, look.reducedMotion, look.simple]);
+        root.classList.toggle('sour-animated-bg', drift && !look.simple);
+    }, [drift, look.reducedMotion, look.simple]);
 
     useEffect(() => {
         const root = document.documentElement;

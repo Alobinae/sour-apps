@@ -123,7 +123,9 @@ export function IosWebPlayer() {
     const heard = useRef(false);
     // the queue item the element was last given (a new item can bring the same address)
     const lastUid = useRef<string | undefined>(undefined);
-    // (and its song: the same song again comes with the same address)
+    // (and the song whose address the element really holds: the same song again comes with the same address.
+    // Noted where the address is set, not where the item is handed over: an item whose address has not arrived
+    // yet is not what sounds)
     const lastSong = useRef<string | undefined>(undefined);
     // (0.17) what still waits to put the queue item at a moment once it has loaded (the last session's moment, a
     // song loaded again after it broke off, a moment asked for before the song's length was known). A new queue
@@ -170,7 +172,6 @@ export function IosWebPlayer() {
         // song twice in a row): its address isn't loaded again, so it is put at its start by hand
         const sameSong = !taken && !!a.src && !!songId && songId === lastSong.current;
         lastUid.current = uid;
-        lastSong.current = songId;
         // (asked for this item before the element was given it: an older mark is another item's, or an earlier
         // turn of this one)
         const mark = placed.current && placed.current.uid === uid ? placed.current : null;
@@ -233,6 +234,7 @@ export function IosWebPlayer() {
         adoptRef.current(a, uid, song?.id, taken);
         if (!url) return;
         started.current = null;
+        lastSong.current = song?.id;
         if (!taken && a.src !== url) {
             ours.current = Date.now();
             a.src = url;
@@ -293,6 +295,9 @@ export function IosWebPlayer() {
                             if (
                                 now &&
                                 now._uniqueId !== lastUid.current &&
+                                // (only for the song the element holds: a list started from its third song
+                                // passes through its first one inside this same tap)
+                                now.id === lastSong.current &&
                                 useTimestampStoreBase.getState().timestamp === 0
                             ) {
                                 adoptRef.current(a, now._uniqueId, now.id, false);
@@ -468,6 +473,7 @@ export function IosWebPlayer() {
                     ours.current = Date.now();
                     dropCarry(carry); // (a switch still loading belongs to the song that just ended)
                     adoptRef.current(a, next.uid, next.id, true);
+                    lastSong.current = next.id;
                     a.src = next.url;
                     a.load();
                     heard.current = false;

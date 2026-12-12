@@ -5,6 +5,7 @@ import {
     memo,
     MouseEvent,
     Suspense,
+    useCallback,
     useEffect,
     useLayoutEffect,
     useMemo,
@@ -30,10 +31,12 @@ import { plural } from '/@/renderer/features/shared/sail/sail-list';
 import { type PlaylistTheme, type SourProfile } from '/@/renderer/features/sour/api/sour-api';
 import { ProfileAvatar } from '/@/renderer/features/sour/components/profile-bits';
 import { useSourProfiles } from '/@/renderer/features/sour/store/sour.store';
+import { useDragDrop } from '/@/renderer/hooks/use-drag-drop';
 import { useCurrentServer } from '/@/renderer/store';
 import { formatDurationString } from '/@/renderer/utils';
 import { Icon } from '/@/shared/components/icon/icon';
 import { LibraryItem, Playlist, PlaylistListQuery } from '/@/shared/types/domain-types';
+import { DragOperation, DragTarget } from '/@/shared/types/drag-and-drop';
 import { ItemListKey, Play } from '/@/shared/types/types';
 
 /*
@@ -42,6 +45,8 @@ import { ItemListKey, Play } from '/@/shared/types/types';
  * so the words stay readable; without one, a soft blurred copy of its cover. On it: the cover (with a play
  * button on hover), the name in large letters, how many songs, and at the right end whose playlist it is.
  * The list is the same one the old grid loaded (same sort, search, refresh and count), a page at a time.
+ * Like the old cards, banners can be picked with Ctrl or Shift and a click (the right-click menu then acts on
+ * all of them) and dragged onto the queue or a playlist.
  */
 
 // playlists asked for at a time
@@ -94,12 +99,15 @@ const useProfilesByAccount = () => {
 };
 
 // the Theme picture placed the way it was framed (the same as the Sour Stage and the playlist's page)
-const pictureStyle = (hermes: string, theme: ListedTheme): CSSProperties => {
+const pictureUrl = (hermes: string, theme: ListedTheme) =>
+    `${hermes}/api/playlist-themes/${encodeURIComponent(theme.id)}/image?v=${theme.image}`;
+
+const pictureStyle = (url: string, theme: ListedTheme): CSSProperties => {
     const x = theme.focusX ?? 50;
     const y = theme.focusY ?? 50;
     const zoom = theme.zoom ?? 100;
     return {
-        backgroundImage: `url("${hermes}/api/playlist-themes/${encodeURIComponent(theme.id)}/image?v=${theme.image}")`,
+        backgroundImage: `url("${url}")`,
         backgroundPosition: `${x}% ${y}%`,
         transform: zoom > 100 ? `scale(${zoom / 100})` : undefined,
         transformOrigin: `${x}% ${y}%`,
@@ -107,117 +115,171 @@ const pictureStyle = (hermes: string, theme: ListedTheme): CSSProperties => {
 };
 
 interface BannerProps {
+    // what a drag that starts on this banner carries (every picked banner when this is one of them)
+    getDragged: (playlist: Playlist) => Playlist[];
     hermes: string;
+    index: number;
     // in or close to the window: its pictures may load
     near: boolean;
     onMenu: (playlist: Playlist, e: MouseEvent<HTMLElement>) => void;
+    // a click with Ctrl, Cmd or Shift held: pick this banner instead of opening it
+    onPick: (playlist: Playlist, index: number, e: MouseEvent<HTMLElement>) => void;
     onPlay: (playlist: Playlist) => void;
+    picked: boolean;
     playlist: Playlist;
     profile?: SourProfile;
     theme?: ListedTheme;
 }
 
-const Banner = memo(({ hermes, near, onMenu, onPlay, playlist, profile, theme }: BannerProps) => {
-    // once a banner has been near the window it keeps its pictures
-    const [seen, setSeen] = useState(near);
-    if (near && !seen) setSeen(true);
+const Banner = memo(
+    ({
+        getDragged,
+        hermes,
+        index,
+        near,
+        onMenu,
+        onPick,
+        onPlay,
+        picked,
+        playlist,
+        profile,
+        theme,
+    }: BannerProps) => {
+        // once a banner has been near the window it keeps its pictures
+        const [seen, setSeen] = useState(near);
+        if (near && !seen) setSeen(true);
 
-    const busy = useIsPlayerFetching();
-    const hasCover = !!(playlist.imageId || playlist.imageUrl);
-    const backdrop = theme && hermes ? 'theme' : hasCover ? 'cover' : 'plain';
-    const path = getTitlePath(LibraryItem.PLAYLIST, playlist.id) ?? '';
-    const owner = playlist.owner?.trim() || '';
+        const busy = useIsPlayerFetching();
+        const hasCover = !!(playlist.imageId || playlist.imageUrl);
+        const themeUrl = theme && hermes ? pictureUrl(hermes, theme) : '';
+        // a Theme picture that didn't load (Hermes Music away, or the picture was removed): the cover instead
+        const [failed, setFailed] = useState('');
+        useEffect(() => {
+            if (!seen || !themeUrl) return undefined;
+            const probe = new Image();
+            probe.onerror = () => setFailed(themeUrl);
+            probe.src = themeUrl;
+            return () => {
+                probe.onerror = null;
+            };
+        }, [seen, themeUrl]);
+        const backdrop = themeUrl && failed !== themeUrl ? 'theme' : hasCover ? 'cover' : 'plain';
 
-    const facts = [
-        typeof playlist.songCount === 'number' ? plural(playlist.songCount, 'song') : null,
-        playlist.duration ? formatDurationString(playlist.duration) : null,
-        playlist.rules ? 'Smart playlist' : null,
-    ].filter(Boolean);
+        // dragged like a playlist card: onto the queue, or onto a playlist in the list at the side
+        const drag = useMemo(
+            () => ({
+                getId: () => getDragged(playlist).map((p) => p.id),
+                getItem: () => getDragged(playlist),
+                itemType: LibraryItem.PLAYLIST,
+                operation: [DragOperation.ADD],
+                target: DragTarget.ALBUM,
+            }),
+            [getDragged, playlist],
+        );
+        const { isDragging, ref } = useDragDrop<HTMLElement>({ drag, isEnabled: true });
+        const path = getTitlePath(LibraryItem.PLAYLIST, playlist.id) ?? '';
+        const owner = playlist.owner?.trim() || '';
 
-    return (
-        <article
-            className={clsx(styles.banner, backdrop === 'plain' && styles.plain)}
-            data-backdrop={backdrop}
-            data-banner
-            onContextMenu={(e) => onMenu(playlist, e)}
-            role="listitem"
-        >
-            {backdrop !== 'plain' && (
-                <>
-                    <div aria-hidden className={styles.back}>
-                        {backdrop === 'theme' && theme
-                            ? seen && (
-                                  <div
-                                      className={styles.picture}
-                                      style={pictureStyle(hermes, theme)}
-                                  />
-                              )
-                            : seen && (
-                                  <ItemImage
-                                      className={styles.backImage}
-                                      containerClassName={styles.backCover}
-                                      enableDebounce={false}
-                                      id={playlist.imageId}
-                                      includeLoader={false}
-                                      includeUnloader={false}
-                                      itemType={LibraryItem.PLAYLIST}
-                                      src={playlist.imageUrl}
-                                      type="itemCard"
-                                  />
-                              )}
-                    </div>
-                    <div aria-hidden className={styles.tint} />
-                    <div aria-hidden className={styles.shade} />
-                </>
-            )}
-            <div className={styles.cover}>
-                <ItemImage
-                    className={styles.coverImage}
-                    containerClassName={styles.coverBox}
-                    dominantColor={playlist.dominantColor}
-                    enableDebounce={false}
-                    id={playlist.imageId}
-                    itemType={LibraryItem.PLAYLIST}
-                    src={playlist.imageUrl}
-                    thumbHash={playlist.thumbHash}
-                    type="itemCard"
-                />
-            </div>
-            <div className={styles.text}>
-                <div className={styles.name}>{playlist.name}</div>
-                {facts.length > 0 && <div className={styles.facts}>{facts.join(' · ')}</div>}
-            </div>
-            {owner && (
-                <div className={styles.owner} title={`Made by ${profile?.name || owner}`}>
-                    <ProfileAvatar
-                        profile={profile ?? { avatar: 0, id: '', name: owner }}
-                        size={56}
-                    />
-                    <span className={styles.ownerName}>{owner}</span>
-                </div>
-            )}
-            {/* the whole banner opens the playlist (the link lies over it; only Play sits above) */}
-            <Link
-                aria-label={`Open ${playlist.name}`}
-                className={styles.open}
-                draggable={false}
-                state={{ item: playlist }}
-                title={playlist.name}
-                to={path}
-            />
-            <button
-                aria-label={`Play ${playlist.name}`}
-                className={styles.play}
-                disabled={busy}
-                onClick={() => onPlay(playlist)}
-                title="Play"
-                type="button"
+        const facts = [
+            typeof playlist.songCount === 'number' ? plural(playlist.songCount, 'song') : null,
+            playlist.duration ? formatDurationString(playlist.duration) : null,
+            playlist.rules ? 'Smart playlist' : null,
+        ].filter(Boolean);
+
+        return (
+            <article
+                className={clsx(
+                    styles.banner,
+                    backdrop === 'plain' && styles.plain,
+                    isDragging && styles.dragging,
+                )}
+                data-backdrop={backdrop}
+                data-banner
+                data-picked={picked || undefined}
+                onContextMenu={(e) => onMenu(playlist, e)}
+                ref={ref}
+                role="listitem"
             >
-                <Icon icon="mediaPlay" size={22} />
-            </button>
-        </article>
-    );
-});
+                {backdrop !== 'plain' && (
+                    <>
+                        <div aria-hidden className={styles.back}>
+                            {backdrop === 'theme' && theme
+                                ? seen && (
+                                      <div
+                                          className={styles.picture}
+                                          style={pictureStyle(themeUrl, theme)}
+                                      />
+                                  )
+                                : seen && (
+                                      <ItemImage
+                                          className={styles.backImage}
+                                          containerClassName={styles.backCover}
+                                          enableDebounce={false}
+                                          id={playlist.imageId}
+                                          includeLoader={false}
+                                          includeUnloader={false}
+                                          itemType={LibraryItem.PLAYLIST}
+                                          src={playlist.imageUrl}
+                                          type="itemCard"
+                                      />
+                                  )}
+                        </div>
+                        <div aria-hidden className={styles.tint} />
+                        <div aria-hidden className={styles.shade} />
+                    </>
+                )}
+                <div className={styles.cover}>
+                    <ItemImage
+                        className={styles.coverImage}
+                        containerClassName={styles.coverBox}
+                        dominantColor={playlist.dominantColor}
+                        enableDebounce={false}
+                        id={playlist.imageId}
+                        itemType={LibraryItem.PLAYLIST}
+                        src={playlist.imageUrl}
+                        thumbHash={playlist.thumbHash}
+                        type="itemCard"
+                    />
+                </div>
+                <div className={styles.text}>
+                    <div className={styles.name}>{playlist.name}</div>
+                    {facts.length > 0 && <div className={styles.facts}>{facts.join(' · ')}</div>}
+                </div>
+                {owner && (
+                    <div className={styles.owner} title={`Made by ${profile?.name || owner}`}>
+                        <ProfileAvatar
+                            profile={profile ?? { avatar: 0, id: '', name: owner }}
+                            size={56}
+                        />
+                        <span className={styles.ownerName}>{owner}</span>
+                    </div>
+                )}
+                {/* the whole banner opens the playlist (the link lies over it; only Play sits above) */}
+                <Link
+                    aria-label={`Open ${playlist.name}${picked ? ' (selected)' : ''}`}
+                    className={styles.open}
+                    draggable={false}
+                    onClick={(e) => {
+                        if (e.ctrlKey || e.metaKey || e.shiftKey) onPick(playlist, index, e);
+                    }}
+                    state={{ item: playlist }}
+                    title={playlist.name}
+                    to={path}
+                />
+                <button
+                    aria-label={`Play ${playlist.name}`}
+                    className={styles.play}
+                    disabled={busy}
+                    onClick={() => onPlay(playlist)}
+                    title="Play"
+                    type="button"
+                >
+                    <Icon icon="mediaPlay" size={22} />
+                </button>
+            </article>
+        );
+    },
+);
 
 Banner.displayName = 'SailPlaylistBanner';
 
@@ -271,6 +333,36 @@ const BannerList = ({ query, serverId }: { query: Query; serverId: string }) => 
     // the banners in the window right now (by their place in the list)
     const [range, setRange] = useState({ start: 0, stop: 12 });
 
+    // the banners picked with Ctrl or Shift and a click, and where a Shift-click counts from
+    const [picked, setPicked] = useState<ReadonlyMap<string, Playlist>>(() => new Map());
+    const anchor = useRef<null | number>(null);
+    const pickedNow = useRef(picked);
+    useLayoutEffect(() => {
+        pickedNow.current = picked;
+    }, [picked]);
+    const hasPicked = picked.size > 0;
+    const clearPicked = useCallback(() => {
+        anchor.current = null;
+        setPicked((now) => (now.size ? new Map() : now));
+    }, []);
+
+    // Escape or a plain click anywhere lets go of them (a click in the menu too: it already has its playlists)
+    useEffect(() => {
+        if (!hasPicked) return undefined;
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') clearPicked();
+        };
+        const onClick = (e: globalThis.MouseEvent) => {
+            if (!e.ctrlKey && !e.metaKey && !e.shiftKey) clearPicked();
+        };
+        document.addEventListener('keydown', onKey);
+        document.addEventListener('click', onClick);
+        return () => {
+            document.removeEventListener('keydown', onKey);
+            document.removeEventListener('click', onClick);
+        };
+    }, [clearPicked, hasPicked]);
+
     // coming back to the page: where it was left
     useLayoutEffect(() => {
         if (scrollOffset && scroller.current) scroller.current.scrollTop = scrollOffset;
@@ -282,9 +374,12 @@ const BannerList = ({ query, serverId }: { query: Query; serverId: string }) => 
         if (lastQuery.current === query) return;
         lastQuery.current = query;
         if (scroller.current) scroller.current.scrollTop = 0;
-    }, [query]);
+        clearPicked();
+    }, [clearPicked, query]);
 
-    // which banners are in the window: every banner has the same height, so it is plain arithmetic
+    // which banners are in the window: every banner has the same height, so it is plain arithmetic.
+    // The list isn't there while the page is empty, so this starts again when the first playlists arrive.
+    const hasList = itemCount > 0;
     useEffect(() => {
         const el = scroller.current;
         if (!el) return;
@@ -316,7 +411,7 @@ const BannerList = ({ query, serverId }: { query: Query; serverId: string }) => 
             if (frame) cancelAnimationFrame(frame);
             clearTimeout(save);
         };
-    }, [handleOnScrollEnd]);
+    }, [handleOnScrollEnd, hasList]);
 
     // load the page of playlists the window is showing (and the next one when it gets close)
     useEffect(() => {
@@ -335,13 +430,41 @@ const BannerList = ({ query, serverId }: { query: Query; serverId: string }) => 
             Play.NOW,
         );
 
+    const pick = (playlist: Playlist, index: number, e: MouseEvent<HTMLElement>) => {
+        // the banner is a link: with a key held it is picked, not opened (in a new window)
+        e.preventDefault();
+        const from = anchor.current;
+        if (e.shiftKey && from !== null) {
+            // Shift: everything from the last picked banner to this one
+            const range = new Map<string, Playlist>(e.ctrlKey || e.metaKey ? picked : undefined);
+            for (let i = Math.min(from, index); i <= Math.max(from, index); i += 1) {
+                const item = getItem(i) as Playlist | undefined;
+                if (item) range.set(item.id, item);
+            }
+            setPicked(range);
+            return;
+        }
+        anchor.current = index;
+        const next = new Map(picked);
+        if (!next.delete(playlist.id)) next.set(playlist.id, playlist);
+        setPicked(next);
+    };
+
     const menu = (playlist: Playlist, e: MouseEvent<HTMLElement>) => {
         e.preventDefault();
+        // on a picked banner the menu is for all of them, anywhere else for that one playlist alone
+        const all = picked.has(playlist.id) ? [...picked.values()] : [playlist];
+        if (!picked.has(playlist.id)) clearPicked();
         ContextMenuController.call({
-            cmd: { items: [playlist], type: LibraryItem.PLAYLIST },
+            cmd: { items: all, type: LibraryItem.PLAYLIST },
             event: e,
         });
     };
+
+    const getDragged = useCallback((playlist: Playlist) => {
+        const now = pickedNow.current;
+        return now.has(playlist.id) ? [...now.values()] : [playlist];
+    }, []);
 
     if (itemCount < 1) {
         return (
@@ -373,11 +496,15 @@ const BannerList = ({ query, serverId }: { query: Query; serverId: string }) => 
                     if (!playlist) return <Ghost key={`waiting-${index}`} />;
                     return (
                         <Banner
+                            getDragged={getDragged}
                             hermes={hermes}
+                            index={index}
                             key={playlist.id}
                             near={index >= range.start - AHEAD && index <= range.stop + AHEAD}
                             onMenu={menu}
+                            onPick={pick}
                             onPlay={play}
+                            picked={picked.has(playlist.id)}
                             playlist={playlist}
                             profile={
                                 playlist.owner

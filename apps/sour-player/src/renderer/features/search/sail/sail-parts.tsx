@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import { Command } from 'cmdk';
 import {
     type KeyboardEvent as ReactKeyboardEvent,
@@ -24,13 +25,17 @@ export const quiet = {
 export const Section = ({
     children,
     onSeeAll,
+    stale,
     title,
 }: {
     children: ReactNode;
     onSeeAll?: () => void;
+    // answers to an earlier text, kept in place while the next ones load: dimmed, and nothing in
+    // them can be clicked
+    stale?: boolean;
     title: string;
 }) => (
-    <section className={styles.section}>
+    <section className={clsx(styles.section, stale && styles.behind)} inert={stale}>
         <div className={styles.head}>
             <h3 className={styles.title}>{title}</h3>
             {onSeeAll && (

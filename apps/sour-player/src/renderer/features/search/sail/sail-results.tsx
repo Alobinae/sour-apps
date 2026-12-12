@@ -46,6 +46,18 @@ const LIMITS: Record<Scope, { albums: number; artists: number; songs: number }> 
 
 const PLAYLISTS_IN_ALL = 4;
 
+// the last row, which opens the full search page with what is typed
+const SEARCH_ROW = 'search-for-typed';
+
+// which list of the search page the last row opens
+const PAGE: Record<Scope, LibraryItem> = {
+    albums: LibraryItem.ALBUM,
+    all: LibraryItem.SONG,
+    artists: LibraryItem.ALBUM_ARTIST,
+    playlists: LibraryItem.SONG,
+    songs: LibraryItem.SONG,
+};
+
 interface SailResultsProps {
     act: (action: SailAction) => void;
     close: () => void;
@@ -67,7 +79,8 @@ type Top =
     | { item: Song; kind: 'song' };
 
 // What shows once something is typed: the best match as a card, songs as rows, albums and artists as
-// covers, playlists, then the places and commands with those words in them.
+// covers, playlists, then the places and commands with those words in them, and a last row that
+// opens the full search page with the typed text.
 export const SailResults = ({
     act,
     close,
@@ -122,19 +135,34 @@ export const SailResults = ({
     });
 
     const data = library && term ? search.data : undefined;
-    const behind = term !== q || search.isPlaceholderData;
-    const loading = library && !data && !search.isError && (term !== q || search.isPending);
+    // The library answers a moment after the typing. Until it has answered for exactly what is typed,
+    // the rows on show belong to an earlier text: they stay in place (dimmed) so the sheet doesn't
+    // jump, but they can't be picked, or Enter would play an answer to the wrong question.
+    const stale = !!data && (term !== q || search.isPlaceholderData);
+    const failed = library && term === q && search.isError;
+    const loading = library && !data && !failed && (term !== q || search.isPending);
+    const listsWaiting = withPlaylists && !!serverId && lists.isPending;
+    const listsFailed = withPlaylists && lists.isError && !lists.data;
 
-    // fresh results: the first of them is the selected one, and the list starts at its top
-    const settled = library ? !!data && !search.isPlaceholderData : true;
+    // Which row is selected. A row that is still there and can be picked keeps the selection: the
+    // person may be about to press Enter on it (a command that showed at once, or a row reached with
+    // the arrows) and late results must not slip in under that. Otherwise the first row is selected
+    // and the list starts at its top. The last row is only a stand-in while the results are on their
+    // way, so fresh results take the selection from it.
+    const settled = library ? !!data && !stale : !listsWaiting;
+    const listsData = lists.data;
     useEffect(() => {
-        if (!settled) return;
         const list = listRef.current;
         if (!list) return;
+        const pickable = ':not([data-disabled="true"])';
+        const selected = list.querySelector(`[cmdk-item][data-selected="true"]${pickable}`);
+        const standIn = selected?.getAttribute('data-value') === SEARCH_ROW;
+        if (selected && !(standIn && settled)) return;
+        const first = list.querySelector(`[cmdk-item]${pickable}`);
+        if (!first || first === selected) return;
         list.scrollTop = 0;
-        const first = list.querySelector('[cmdk-item]:not([data-disabled="true"])');
-        if (first) select(first.getAttribute('data-value') ?? '');
-    }, [data, listRef, scope, select, settled]);
+        select(first.getAttribute('data-value') ?? '');
+    }, [data, listRef, listsData, scope, select, settled, stale]);
 
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const named = (name: string) => words.every((word) => name.toLowerCase().includes(word));
@@ -228,21 +256,31 @@ export const SailResults = ({
         songs.length + albums.length + artists.length + playlists.length > 0 ||
         placesHit.length + commandsHit.length > 0;
 
-    const nothing = search.isError
-        ? 'The search did not work. Check the connection and try again.'
-        : scope === 'all'
-          ? `Nothing found for "${q}". Check the spelling or try fewer words.`
-          : `No ${scope} found for "${q}".`;
+    // (the playlists are one more request: until it has answered, "nothing found" is not known yet)
+    const waiting = loading || (listsWaiting && !found);
+
+    const nothing =
+        failed || (listsFailed && scope === 'all')
+            ? 'The search did not work. Check the connection and try again.'
+            : listsFailed
+              ? 'The playlists could not be loaded. Check the connection and try again.'
+              : scope === 'all'
+                ? `Nothing found for "${q}". Check the spelling or try fewer words.`
+                : `No ${scope} found for "${q}".`;
 
     const covers = clsx(styles.strip, scope !== 'all' && styles.wrap);
 
+    // (a playlist as the best match comes from the playlists, which are never behind)
+    const topStale = stale && top?.kind !== 'playlist';
+
     return (
-        <div className={clsx(styles.results, behind && !!data && styles.behind)}>
-            {loading && <Skeleton scope={scope} />}
+        <div>
+            {waiting && <Skeleton scope={scope} />}
 
             {top && (
-                <Section title="Top result">
+                <Section stale={topStale} title="Top result">
                     <TopCard
+                        disabled={topStale}
                         onOpen={() => {
                             if (!top) return;
                             if (top.kind === 'song') {
@@ -267,11 +305,12 @@ export const SailResults = ({
             )}
 
             {songs.length > 0 && (
-                <Section onSeeAll={seeAll(LibraryItem.SONG)} title="Songs">
+                <Section onSeeAll={seeAll(LibraryItem.SONG)} stale={stale} title="Songs">
                     <div className={styles.rows}>
                         {songs.map((song) => (
                             <SongRow
                                 close={close}
+                                disabled={stale}
                                 key={song.id}
                                 onOpenAlbum={() => openAlbum(song.albumId)}
                                 onPlay={(type) => playSong(song, type)}
@@ -283,11 +322,12 @@ export const SailResults = ({
             )}
 
             {albums.length > 0 && (
-                <Section onSeeAll={seeAll(LibraryItem.ALBUM)} title="Albums">
+                <Section onSeeAll={seeAll(LibraryItem.ALBUM)} stale={stale} title="Albums">
                     <div className={covers}>
                         {albums.map((album) => (
                             <Command.Item
                                 className={styles.card}
+                                disabled={stale}
                                 key={album.id}
                                 onSelect={() => openAlbum(album.id)}
                                 value={`album-${album.id}`}
@@ -311,11 +351,12 @@ export const SailResults = ({
             )}
 
             {artists.length > 0 && (
-                <Section onSeeAll={seeAll(LibraryItem.ALBUM_ARTIST)} title="Artists">
+                <Section onSeeAll={seeAll(LibraryItem.ALBUM_ARTIST)} stale={stale} title="Artists">
                     <div className={covers}>
                         {artists.map((artist) => (
                             <Command.Item
                                 className={clsx(styles.card, styles.person)}
+                                disabled={stale}
                                 key={artist.id}
                                 onSelect={() => openArtist(artist.id)}
                                 value={`artist-${artist.id}`}
@@ -373,7 +414,21 @@ export const SailResults = ({
                 </Section>
             )}
 
-            {!loading && !found && <p className={styles.nothing}>{nothing}</p>}
+            {!waiting && !found && <p className={styles.nothing}>{nothing}</p>}
+
+            <div className={clsx(styles.rows, styles.more)}>
+                <Command.Item
+                    className={styles.row}
+                    onSelect={seeAll(PAGE[scope])}
+                    value={SEARCH_ROW}
+                >
+                    <span className={styles.rowIcon}>
+                        <Icon icon="search" size={18} />
+                    </span>
+                    <span className={styles.rowName}>{`Search for "${q}"`}</span>
+                    <span className={styles.hint}>Open the search page</span>
+                </Command.Item>
+            </div>
         </div>
     );
 };
@@ -419,7 +474,17 @@ const KIND: Record<Top['kind'], string> = {
     song: 'Song',
 };
 
-const TopCard = ({ onOpen, onPlay, top }: { onOpen: () => void; onPlay: () => void; top: Top }) => {
+const TopCard = ({
+    disabled,
+    onOpen,
+    onPlay,
+    top,
+}: {
+    disabled: boolean;
+    onOpen: () => void;
+    onPlay: () => void;
+    top: Top;
+}) => {
     const by =
         top.kind === 'song'
             ? top.item.artists.map((artist) => artist.name).join(', ')
@@ -442,6 +507,7 @@ const TopCard = ({ onOpen, onPlay, top }: { onOpen: () => void; onPlay: () => vo
     return (
         <Command.Item
             className={styles.best}
+            disabled={disabled}
             onSelect={onOpen}
             value={`top-${top.kind}-${top.item.id}`}
         >
@@ -485,11 +551,13 @@ const TopCard = ({ onOpen, onPlay, top }: { onOpen: () => void; onPlay: () => vo
 // ---------- a song: Enter (or a click) plays it; the small buttons show on the selected row ----------
 const SongRow = ({
     close,
+    disabled,
     onOpenAlbum,
     onPlay,
     song,
 }: {
     close: () => void;
+    disabled: boolean;
     onOpenAlbum: () => void;
     onPlay: (type: Play) => void;
     song: Song;
@@ -529,6 +597,7 @@ const SongRow = ({
     return (
         <Command.Item
             className={styles.song}
+            disabled={disabled}
             onSelect={() => {
                 onPlay(Play.NOW);
                 close();

@@ -50,6 +50,12 @@ export const GoToCommands = ({ handleClose, setPages, setQuery }: GoToCommandsPr
                 <Command.Item onSelect={() => goTo(AppRoute.LIBRARY_SONGS)}>
                     {t('page.sidebar.tracks')}
                 </Command.Item>
+                <Command.Item onSelect={() => goTo(AppRoute.LIBRARY_INSTRUMENTALS)}>
+                    Instrumentals
+                </Command.Item>
+                <Command.Item onSelect={() => goTo(AppRoute.LIBRARY_VERSIONS)}>
+                    Versions
+                </Command.Item>
                 <Command.Item onSelect={() => goTo(AppRoute.LIBRARY_ALBUM_ARTISTS)}>
                     {t('page.sidebar.albumArtists')}
                 </Command.Item>

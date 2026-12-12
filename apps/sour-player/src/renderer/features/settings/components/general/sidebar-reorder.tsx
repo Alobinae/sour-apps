@@ -15,6 +15,8 @@ const SIDEBAR_ITEMS: Array<[string, string]> = [
     [SidebarItem.ARTISTS_ALL, 'page.sidebar.artists'],
     [SidebarItem.FAVORITES, 'page.sidebar.favorites'],
     [SidebarItem.HOME, 'page.sidebar.home'],
+    // (no translation: the name is shown as it is, like in the app's other lists)
+    [SidebarItem.INSTRUMENTALS, 'Instrumentals'],
     [SidebarItem.NOW_PLAYING, 'page.sidebar.nowPlaying'],
     [SidebarItem.PLAYLISTS, 'page.sidebar.playlists'],
     [SidebarItem.COLLECTIONS, 'page.sidebar.collections'],
@@ -23,6 +25,7 @@ const SIDEBAR_ITEMS: Array<[string, string]> = [
     [SidebarItem.SEARCH, 'page.sidebar.search'],
     [SidebarItem.SETTINGS, 'page.sidebar.settings'],
     [SidebarItem.TRACKS, 'page.sidebar.tracks'],
+    [SidebarItem.VERSIONS, 'Versions'],
 ];
 
 export const SidebarReorder = () => {

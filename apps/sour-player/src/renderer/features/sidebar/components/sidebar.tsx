@@ -70,7 +70,7 @@ const SidebarPlaylistSection = () => {
     );
 };
 
-const SIMPLE_HIDDEN = new Set(['Artists-all', 'Radio']);
+const SIMPLE_HIDDEN = new Set(['Artists-all', 'Instrumentals', 'Radio', 'Versions']);
 
 export const Sidebar = () => {
     const { t } = useTranslation();

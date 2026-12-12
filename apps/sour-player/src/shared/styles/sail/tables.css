@@ -200,6 +200,9 @@ html.sour-sail:not(.sour-phone, .sour-ios) .sour-row-chip-play {
     place-items: center;
     padding: 0;
     color: var(--sail-on-accent);
+
+    /* not a button until it shows: a click on the bare number selects the row like anywhere else */
+    pointer-events: none;
     cursor: pointer;
     background: var(--sail-accent);
     border: 0;
@@ -208,10 +211,15 @@ html.sour-sail:not(.sour-phone, .sour-ios) .sour-row-chip-play {
     transition: opacity 160ms var(--sail-ease);
 }
 
+/* plain :hover too: data-row-hovered is only set while the "highlight row on hover" table setting is on */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .fs-item-table-list-column-module-data-row:hover
+    .sour-row-chip-play,
 html.sour-sail:not(.sour-phone, .sour-ios)
     .fs-item-table-list-column-module-data-row[data-row-hovered='true']
     .sour-row-chip-play,
 html.sour-sail:not(.sour-phone, .sour-ios) .sour-row-chip-play:focus-visible {
+    pointer-events: auto;
     opacity: 1;
 }
 

@@ -16,7 +16,15 @@ import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
 import { Flex } from '/@/shared/components/flex/flex';
 import { Icon } from '/@/shared/components/icon/icon';
 import { Text } from '/@/shared/components/text/text';
+import { LibraryItem } from '/@/shared/types/domain-types';
 import { Play } from '/@/shared/types/types';
+
+// rows where a double-click plays the list from that song (on other rows it opens the album / artist / playlist)
+const SONG_ROW_TYPES: LibraryItem[] = [
+    LibraryItem.SONG,
+    LibraryItem.PLAYLIST_SONG,
+    LibraryItem.QUEUE_SONG,
+];
 
 export const RowPlayControlCell = (
     props: ItemTableListInnerColumn & {
@@ -29,6 +37,7 @@ export const RowPlayControlCell = (
         controls,
         data,
         enableExpansion,
+        enableSelection,
         getRowItem,
         indexContent,
         internalState,
@@ -58,6 +67,39 @@ export const RowPlayControlCell = (
         [controls, data, getRowItem, internalState, itemType, rowIndex],
     );
 
+    // A click on the chip's play arrow. Plain click: the same as a double-click on the row, so the list keeps
+    // playing after this song (the bubble's Play still plays just the one). With Ctrl / Shift / Cmd held it
+    // selects, like a click anywhere else on the row.
+    const handleChipClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+        // the row skips clicks on buttons, so everything is handled here
+        e.stopPropagation();
+
+        const item = (getRowItem?.(rowIndex) ?? data[rowIndex]) as ItemListItem | undefined;
+        const rowId = item ? internalState.extractRowId(item) : undefined;
+        const args = item && {
+            event: e,
+            index: rowId ? internalState.findItemIndex(rowId) : -1,
+            internalState,
+            item,
+            itemType,
+        };
+
+        if (e.ctrlKey || e.metaKey || e.shiftKey) {
+            if (args && enableSelection) controls.onClick?.(args);
+            return;
+        }
+
+        // (the second click of a double-click: the song is already starting)
+        if (e.detail > 1) return;
+
+        if (args && controls.onDoubleClick && SONG_ROW_TYPES.includes(itemType)) {
+            controls.onDoubleClick(args);
+            return;
+        }
+
+        onPlay(Play.NOW);
+    };
+
     const getIndexDisplay = (useMutedText: boolean) => {
         const hideOnHoverClass = enableExpansion ? 'hide-on-hover' : undefined;
 
@@ -85,12 +127,7 @@ export const RowPlayControlCell = (
                     <button
                         aria-label="Play"
                         className="sour-row-chip-play"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            // (the second click of a double-click: the song is already starting)
-                            if (e.detail > 1) return;
-                            onPlay(Play.NOW);
-                        }}
+                        onClick={handleChipClick}
                         onDoubleClick={(e) => e.stopPropagation()}
                         tabIndex={-1}
                         type="button"

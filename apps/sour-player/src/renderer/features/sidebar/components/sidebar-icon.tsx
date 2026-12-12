@@ -18,7 +18,10 @@ const ROUTE_ICONS: Record<string, keyof typeof AppIcon> = {
     [AppRoute.LIBRARY_ALBUM_ARTISTS]: 'artist',
     [AppRoute.LIBRARY_ALBUMS]: 'album',
     [AppRoute.LIBRARY_ARTISTS]: 'artist',
+    // (the same two icons as in the phone lists)
+    [AppRoute.LIBRARY_INSTRUMENTALS]: 'audioLines',
     [AppRoute.LIBRARY_SONGS]: 'itemSong',
+    [AppRoute.LIBRARY_VERSIONS]: 'disc',
     [AppRoute.NOW_PLAYING]: 'mediaPlay',
     [AppRoute.PLAYLISTS]: 'playlist',
     [AppRoute.RADIO]: 'radio',

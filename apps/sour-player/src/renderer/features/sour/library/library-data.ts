@@ -1,11 +1,10 @@
-import { useQueries } from '@tanstack/react-query';
+import { type QueryClient, useQueries } from '@tanstack/react-query';
 
 import { api } from '/@/renderer/api';
 import { songKeysFor } from '/@/renderer/features/sour/versions/version-keys';
 import {
     setPick,
     type SongVersion,
-    startWithVersion,
     useVersions,
     useVersionsReady,
     type VersionedSong,
@@ -59,7 +58,13 @@ export const byText = (a?: null | string, b?: null | string) =>
 const MARKERS =
     'instrumentals?|inst\\.?|off[\\s-]?vocals?|karaoke|backing[\\s-]?tracks?|no[\\s-]?vocals?|without[\\s-]vocals?';
 const MARKED = new RegExp(`(^|[^\\p{L}\\p{N}])(${MARKERS})(?![\\p{L}\\p{N}])`, 'iu');
-const MARKED_ALL = new RegExp(`(^|[^\\p{L}\\p{N}])(${MARKERS})(?![\\p{L}\\p{N}])`, 'giu');
+// the marker with the filler word that often follows it ("Instrumental Version", "Karaoke Mix")
+const MARKED_ALL = new RegExp(
+    `(^|[^\\p{L}\\p{N}])(${MARKERS})(?:[\\s-]+(?:version|ver\\.?|mix|edit|track))?(?![\\p{L}\\p{N}])`,
+    'giu',
+);
+const BRACKETS = /\s*[([][^()[\]]*[)\]]/g;
+const DASH = /\s+[-–—]\s+/;
 
 export const saysInstrumental = (text?: null | string) => !!text && MARKED.test(text);
 
@@ -85,8 +90,20 @@ export const isInstrumentalSong = (song: Pick<Song, 'album' | 'name'>) =>
 export const isInstrumentalVersion = (v: Pick<SongVersion, 'kind' | 'label'>) =>
     v.kind === undefined ? saysInstrumental(v.label) : v.kind === 'instrumental';
 
-// the title without its "(Instrumental)" (to see whether the same recording is already a version of a song)
-export const withoutMarker = (title: string) => title.replace(MARKED_ALL, '$1 ').trim();
+// The title without its "(Instrumental)" (to see whether the same recording is already a version of a song).
+// The whole bracket or " - ..." part that holds the marker goes ("(Instrumental Version)", "- Karaoke Mix"):
+// what is left of one ("( Version)") would no longer read as the song's title. A bare word goes alone.
+export const withoutMarker = (title: string) => {
+    const parts = title
+        .replace(BRACKETS, (part) => (saysInstrumental(part) ? '' : part))
+        .split(DASH);
+    const kept = parts.filter((part, i) => i === 0 || !saysInstrumental(part));
+    return kept
+        .join(' - ')
+        .replace(MARKED_ALL, '$1 ')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+};
 
 // the kinds that occur in a list of versions, in the app's usual order
 export const kindsIn = (versions: SongVersion[], order: VersionKind[]) => {
@@ -99,6 +116,24 @@ export const kindsIn = (versions: SongVersion[], order: VersionKind[]) => {
 // Hermes Music keeps a song's versions under the song's name (artist + title), not under the music server's
 // id. A heart on one of its versions remembers the id; otherwise the song is looked up by its title and the
 // answers are checked against the entry's keys (the server's search is loose).
+// A few at a time: a page can want a hundred of these at once, and a small music server (or a phone) chokes
+// on that many searches together.
+const AT_ONCE = 4;
+let running = 0;
+const waiting: (() => void)[] = [];
+const inTurn = async <T>(work: () => Promise<T>): Promise<T> => {
+    // (a finished lookup hands its place straight to the next in line)
+    if (running < AT_ONCE) running += 1;
+    else await new Promise<void>((go) => waiting.push(go));
+    try {
+        return await work();
+    } finally {
+        const next = waiting.shift();
+        if (next) next();
+        else running -= 1;
+    }
+};
+
 const findSong = async (
     serverId: string,
     entry: VersionedSong,
@@ -136,42 +171,87 @@ const findSong = async (
 };
 
 export interface FoundSong {
+    // the music server didn't answer (the page's refresh button asks again)
+    failed: boolean;
     // looked for and not there: the song isn't in this library
     missing: boolean;
     song?: Song;
 }
 
-// the library songs of these entries, by entry key (kept for half an hour, shared by both pages). An entry
-// with no answer yet has no song and isn't missing
+type Favs = ReturnType<typeof useVersions.getState>['favs'];
+
+const SONG_QUERY = 'sour-library-version-song';
+
+// one lookup, the same for the pages' rows and for Play / Shuffle (kept for half an hour, shared by both pages)
+const songQuery = (serverId: string, entry: VersionedSong, favs: Favs) => ({
+    gcTime: 60 * 60000,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+        inTurn(() => {
+            // the page was left while this one waited for its turn (no throwIfAborted on older iPhones)
+            if (signal.aborted) throw new Error('No longer needed');
+            return findSong(
+                serverId,
+                entry,
+                (favs[entry.key] || []).find((f) => !!f.song)?.song ?? null,
+                signal,
+            );
+        }),
+    queryKey: [SONG_QUERY, serverId, entry.key],
+    retry: 1,
+    staleTime: 30 * 60000,
+});
+
+// The library songs of these entries, by entry key. An entry with no answer yet has no song and isn't
+// missing. Pages pass only the entries they show: every entry costs a search on the music server.
 export const useVersionSongs = (entries: VersionedSong[]): Record<string, FoundSong> => {
     const serverId = useCurrentServer()?.id || '';
     const favs = useVersions((s) => s.favs);
     const results = useQueries({
         queries: entries.map((entry) => ({
+            ...songQuery(serverId, entry, favs),
             enabled: !!serverId,
-            gcTime: 60 * 60000,
-            queryFn: ({ signal }: { signal: AbortSignal }) =>
-                findSong(
-                    serverId,
-                    entry,
-                    (favs[entry.key] || []).find((f) => !!f.song)?.song ?? null,
-                    signal,
-                ),
-            queryKey: ['sour-library-version-song', serverId, entry.key],
-            retry: 1,
-            staleTime: 30 * 60000,
         })),
     });
     const out: Record<string, FoundSong> = {};
     entries.forEach((entry, i) => {
         const result = results[i];
         out[entry.key] = {
+            failed: !!result && result.isError && !result.data,
             missing: !!result && result.isSuccess && !result.data,
             song: result?.data ?? undefined,
         };
     });
     return out;
 };
+
+// The library songs of entries a page isn't showing yet (Play / Shuffle of a whole list), by entry key. Uses
+// the answers the page already has; one that can't be found or doesn't answer is left out.
+export const fetchVersionSongs = async (
+    client: QueryClient,
+    serverId: string,
+    entries: VersionedSong[],
+): Promise<Record<string, Song>> => {
+    const out: Record<string, Song> = {};
+    if (!serverId) return out;
+    const favs = useVersions.getState().favs;
+    await Promise.all(
+        entries.map(async (entry) => {
+            const song = await client
+                .fetchQuery(songQuery(serverId, entry, favs))
+                .catch(() => null);
+            if (song) out[entry.key] = song;
+        }),
+    );
+    return out;
+};
+
+// The page's refresh button: ask again for the songs that got no answer or weren't found (one may have been
+// added to the library since).
+export const lookAgainForSongs = (client: QueryClient, serverId: string) =>
+    client.refetchQueries({
+        predicate: (query) => !query.state.data,
+        queryKey: [SONG_QUERY, serverId],
+    });
 
 // ---------- playing ----------
 
@@ -181,38 +261,11 @@ export interface PlayRow {
     version?: string;
 }
 
-// Which version each queue item plays is decided per queue item (setPick in versions.ts), and the queue gives
-// its items their ids. So the rows' versions wait here until the new items are in the queue (which can take a
-// moment: the app may first ask whether to replace the queue) and are handed over then, before the player
-// loads them.
-const pickWhenQueued = (rows: PlayRow[]) => {
-    const wanted = new Map<string, string[]>();
-    for (const row of rows) {
-        if (!row.version) continue;
-        wanted.set(row.song.id, [...(wanted.get(row.song.id) || []), row.version]);
-    }
-    if (!wanted.size) return;
-    const before = new Set(usePlayerStoreBase.getState().queue.default);
-    let stop: () => void = () => undefined;
-    const timer = window.setTimeout(() => stop(), 60000);
-    stop = usePlayerStoreBase.subscribe((state) => {
-        let any = false;
-        for (const uid of state.queue.default) {
-            if (before.has(uid)) continue;
-            const item = state.queue.songs[uid];
-            const versions = item && wanted.get(item.id);
-            if (!versions?.length) continue;
-            // the same song twice (two versions of it in the list): one each, in order
-            setPick(uid, versions.length > 1 ? versions.shift()! : versions[0]);
-            before.add(uid);
-            any = true;
-        }
-        if (any) {
-            window.clearTimeout(timer);
-            stop();
-        }
-    });
-};
+// What a row's queue item is told apart by: "<this play>|<the row's place in the list>". The queue copies a
+// song with everything on it, so the mark is still there on the queue item, whatever order the items end up
+// in (shuffle) and whichever were left out (the player's filters).
+const MARK = '_libraryRow';
+let plays = 0;
 
 type AddToQueue = (
     data: Song[],
@@ -221,22 +274,47 @@ type AddToQueue = (
     contextPlaylistId?: null | string,
     skipConfirmation?: boolean,
     noVersionPrompt?: boolean,
+    onAdded?: () => void,
 ) => void;
 
 // Play a list of rows: the whole list (Play, Shuffle, Play next...), or from one row with the rest queued.
-// A row that names a version starts its song in that version, the way the version picker does; a plain
-// library song that has versions asks which one, like in any song list.
+// A row that names a version starts its song in that version; a plain library song that has versions asks
+// which one, like in any song list.
+//
+// Which version a queue item plays is decided per queue item (setPick in versions.ts), and the queue gives
+// its items their ids. So the versions are handed over once the items really are in the queue, right after
+// the add and before the player loads them. Nothing is set up before that: the app may first ask whether to
+// replace the queue, and a "no" must leave no version waiting for the next time the song is played.
 export const playRows = (add: AddToQueue, rows: PlayRow[], how: Play, from?: PlayRow) => {
     if (!rows.length) return;
-    pickWhenQueued(rows);
-    const first = from ?? (how === Play.NOW ? rows[0] : undefined);
-    if (first?.version) startWithVersion(first.song.id, first.version);
+    plays += 1;
+    const mark = `${Date.now().toString(36)}${plays}`;
+    const start = from
+        ? rows.findIndex((row) => row.song.id === from.song.id && row.version === from.version)
+        : -1;
+    const onAdded = () => {
+        const state = usePlayerStoreBase.getState();
+        let startUid: string | undefined;
+        for (const uid of state.queue.default) {
+            const item = state.queue.songs[uid] as undefined | { [MARK]?: string };
+            const [play, at] = (item?.[MARK] || '').split('|');
+            if (play !== mark) continue;
+            const row = rows[Number(at)];
+            if (row?.version) setPick(uid, row.version);
+            if (Number(at) === start) startUid = uid;
+        }
+        // The queue starts the first item with the clicked song's id. When a song is in the list twice (two
+        // versions of it), that can be the other row: start the one that was clicked.
+        if (how === Play.NOW && startUid && state.getCurrentSong()?._uniqueId !== startUid)
+            state.mediaPlay(startUid);
+    };
     add(
-        rows.map((row) => row.song),
+        rows.map((row, i) => ({ ...row.song, [MARK]: `${mark}|${i}` })),
         how,
         from?.song.id,
         null,
         false,
         !from || !!from.version,
+        onAdded,
     );
 };

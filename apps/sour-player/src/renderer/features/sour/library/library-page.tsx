@@ -39,17 +39,20 @@ export const LibraryPage = ({
     usePhoneTitle(title);
     return (
         <AnimatedPage>
-            <SailListFrame
-                display={ListDisplayType.TABLE}
-                header={
-                    <>
-                        <SailListTitle actions={actions} note={note} title={title} />
-                        {toolbar}
-                    </>
-                }
-            >
-                <div className={styles.scroll}>{children}</div>
-            </SailListFrame>
+            {/* (no box of its own: a name for the older looks' few rules in the stylesheet) */}
+            <div className={styles.page}>
+                <SailListFrame
+                    display={ListDisplayType.TABLE}
+                    header={
+                        <>
+                            <SailListTitle actions={actions} note={note} title={title} />
+                            {toolbar}
+                        </>
+                    }
+                >
+                    <div className={styles.scroll}>{children}</div>
+                </SailListFrame>
+            </div>
         </AnimatedPage>
     );
 };

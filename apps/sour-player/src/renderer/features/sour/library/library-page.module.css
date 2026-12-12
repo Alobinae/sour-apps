@@ -6,6 +6,22 @@
  * so there is nothing to hold still for html.sour-calm, and nothing is blurred.
  */
 
+.page {
+    display: contents;
+}
+
+/* The older looks (Bubble, Liquid, v2, Classic) on a computer: the pages are reached from the sidebar there.
+   The frame's header panel is Sail's, so the title and the pills stand on the page as they are: a smaller
+   title, and a line between them and the list. */
+:global(html:not(.sour-sail, .sour-phone, .sour-ios)) .page h1 {
+    font-size: 26px;
+}
+
+:global(html:not(.sour-sail, .sour-phone, .sour-ios)) .page .scroll {
+    padding-top: 12px;
+    border-top: 1px solid var(--s-line);
+}
+
 /* the list scrolls by itself under the title and the pills */
 .scroll {
     padding: 4px 4px 24px;

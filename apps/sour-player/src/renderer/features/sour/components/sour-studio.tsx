@@ -448,60 +448,66 @@ const Icons = () => {
     );
 };
 
-const Extras = () => (
-    <Stack gap="md">
-        <LookSwitch
-            description="Loading spinners become a spinning lemon."
-            id="lemonLoader"
-            label="Lemon loading spinner"
-        />
-        <LookSwitch
-            description="A short lemon splash while Sour Player opens."
-            id="splash"
-            label="Splash screen"
-        />
-        <LookSwitch
-            description="A short jingle when Sour Player opens."
-            id="startupSound"
-            label="Startup sound"
-        />
-        <LookSwitch
-            description="The accent colour changes every day (the same for everyone)."
-            id="dailyTheme"
-            label="Colour of the day"
-        />
-        <LookSwitch
-            description="The accent follows the cover of the song that's playing."
-            id="albumAccent"
-            label="Accent from the album"
-        />
-        <LookSwitch
-            description="A slow gradient in the album colours behind the pages."
-            id="animatedBackground"
-            label="Animated background"
-        />
-        <LookSwitch
-            description="Pop-ups when friends join your group, send you songs and more."
-            id="socialToasts"
-            label="Friend pop-ups"
-        />
-        <LookSwitch
-            description="Hover a cover in Sour Player's own lists for a second to hear a bit of it."
-            id="hoverPreview"
-            label="Hover previews"
-        />
-        <LookSwitch
-            description="When the queue runs out, 10 songs like the last one are added so the music doesn't stop. Off by default; Auto DJ (Settings > Playback) does this too."
-            id="keepPlayingOn"
-            label="Keep playing"
-        />
-        <LookSwitch
-            description="A small pop-up with the next song a few seconds before this one ends."
-            id="upNext"
-            label="Up next heads-up"
-        />
-    </Stack>
-);
+const Extras = () => {
+    // (0.17) Sail has its own app background (Customize): the old drift's switch is for the older looks
+    const sail = useUi() === 'sail';
+    return (
+        <Stack gap="md">
+            <LookSwitch
+                description="Loading spinners become a spinning lemon."
+                id="lemonLoader"
+                label="Lemon loading spinner"
+            />
+            <LookSwitch
+                description="A short lemon splash while Sour Player opens."
+                id="splash"
+                label="Splash screen"
+            />
+            <LookSwitch
+                description="A short jingle when Sour Player opens."
+                id="startupSound"
+                label="Startup sound"
+            />
+            <LookSwitch
+                description="The accent colour changes every day (the same for everyone)."
+                id="dailyTheme"
+                label="Colour of the day"
+            />
+            <LookSwitch
+                description="The accent follows the cover of the song that's playing."
+                id="albumAccent"
+                label="Accent from the album"
+            />
+            {!sail && (
+                <LookSwitch
+                    description="A slow gradient in the album colours behind the pages."
+                    id="animatedBackground"
+                    label="Animated background"
+                />
+            )}
+            <LookSwitch
+                description="Pop-ups when friends join your group, send you songs and more."
+                id="socialToasts"
+                label="Friend pop-ups"
+            />
+            <LookSwitch
+                description="Hover a cover in Sour Player's own lists for a second to hear a bit of it."
+                id="hoverPreview"
+                label="Hover previews"
+            />
+            <LookSwitch
+                description="When the queue runs out, 10 songs like the last one are added so the music doesn't stop. Off by default; Auto DJ (Settings > Playback) does this too."
+                id="keepPlayingOn"
+                label="Keep playing"
+            />
+            <LookSwitch
+                description="A small pop-up with the next song a few seconds before this one ends."
+                id="upNext"
+                label="Up next heads-up"
+            />
+        </Stack>
+    );
+};
 
 // everything you can change in the Studio, for the search box
 const STUDIO_INDEX: [string, string][] = [

@@ -211,17 +211,14 @@
     scroll-padding-block: 44px 16px;
 }
 
-.results {
+.section {
+    margin-top: 8px;
     transition: opacity 160ms var(--sail-ease);
 }
 
-/* the last results while the next ones load */
-.behind {
+/* the last results while the next ones load (they can't be picked: see Section) */
+.section.behind {
     opacity: 0.55;
-}
-
-.section {
-    margin-top: 8px;
 }
 
 .section + .section {
@@ -329,6 +326,11 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+}
+
+/* the last row: the full search page with what is typed */
+.more {
+    margin-top: 18px;
 }
 
 .root .row {

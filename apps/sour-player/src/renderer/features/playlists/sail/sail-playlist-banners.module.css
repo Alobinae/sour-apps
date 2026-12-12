@@ -80,6 +80,25 @@
     outline-offset: 2px;
 }
 
+/* picked with Ctrl or Shift and a click: a ring in the accent colour, there until it is let go */
+.banner[data-picked] {
+    border-color: var(--sail-accent);
+    box-shadow: 0 0 0 2px var(--sail-accent);
+}
+
+.banner[data-picked]:hover,
+.banner[data-picked]:has(:focus-visible) {
+    border-color: var(--sail-accent);
+    box-shadow:
+        0 0 0 2px var(--sail-accent),
+        0 10px 28px rgb(0 0 0 / 22%);
+}
+
+/* while it is being dragged somewhere */
+.dragging {
+    opacity: 0.45;
+}
+
 /* ---------- the picture behind it ---------- */
 .back,
 .tint,

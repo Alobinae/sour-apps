@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { type KeyboardEvent, type MouseEvent, useEffect, useState } from 'react';
 
@@ -20,9 +20,11 @@ import {
     addedAt,
     byText,
     clock,
+    fetchVersionSongs,
     INSTRUMENTAL_SEARCHES,
     isInstrumentalSong,
     isInstrumentalVersion,
+    lookAgainForSongs,
     type PlayRow,
     playRows,
     useVersionedSongs,
@@ -133,11 +135,13 @@ const toPlay = (row: Row): null | PlayRow =>
     row.song ? { song: row.song, version: row.v?.id } : null;
 
 const InstrumentalRow = ({
+    failed,
     missing,
     onPlay,
     row,
     serverId,
 }: {
+    failed: boolean;
     missing: boolean;
     onPlay: (row: Row) => void;
     row: Row;
@@ -200,8 +204,15 @@ const InstrumentalRow = ({
                     {row.artist}
                 </span>
             </span>
-            <span className={clsx(styles.where, missing && styles.missing)} title={row.where}>
-                {missing ? 'Not in the library' : row.where}
+            <span
+                className={clsx(styles.where, (missing || failed) && styles.missing)}
+                title={row.where}
+            >
+                {missing
+                    ? 'Not in the library'
+                    : failed
+                      ? "Couldn't look it up. Try Look again"
+                      : row.where}
             </span>
             <span className={styles.length}>{length}</span>
         </li>
@@ -211,6 +222,7 @@ const InstrumentalRow = ({
 const InstrumentalsRoute = () => {
     const serverId = useCurrentServer()?.id || '';
     const player = usePlayer();
+    const queryClient = useQueryClient();
     const { searchTerm } = useSearchTermFilter();
     const [sort, setSort] = useUrlChoice('sort');
 
@@ -222,7 +234,6 @@ const InstrumentalsRoute = () => {
     const withInstrumental = versioned.filter((entry) =>
         entry.versions.some(isInstrumentalVersion),
     );
-    const found = useVersionSongs(withInstrumental);
 
     // instrumental songs of the library
     const library = useLibraryInstrumentals(serverId);
@@ -243,16 +254,14 @@ const InstrumentalsRoute = () => {
     const versionKeys = new Set<string>();
     for (const entry of withInstrumental) {
         for (const key of entry.keys?.length ? entry.keys : [entry.key]) versionKeys.add(key);
-        const song = found[entry.key]?.song;
         for (const v of entry.versions.filter(isInstrumentalVersion)) {
             const named = v.label.toLowerCase().includes(entry.title.toLowerCase());
             rows.push({
                 added: addedAt(v),
-                artist: song?.artistName || entry.artist,
+                artist: entry.artist,
                 entry,
                 key: `v-${v.id}`,
                 seconds: v.seconds,
-                song,
                 title: named ? v.label : `${entry.title} (${v.label})`,
                 v,
                 where: `Version of ${entry.title}`,
@@ -292,33 +301,69 @@ const InstrumentalsRoute = () => {
           })
         : rows;
     const list = sorted(matching, sort);
-    const playable = list.map(toPlay).filter((row): row is PlayRow => !!row);
 
     const { sentinel, shown } = useShownCount(list.length, `${sort}|${words.join(' ')}`, 150);
+
+    // The library song of a version row (its cover, and what plays) is looked up for the rows that are shown
+    // only: each one is a search on the music server, and a library can have hundreds of these.
+    const shownEntries = [
+        ...new Set(
+            list
+                .slice(0, shown)
+                .map((row) => row.entry)
+                .filter((entry): entry is VersionedSong => !!entry),
+        ),
+    ];
+    const found = useVersionSongs(shownEntries);
+    const withSong = (row: Row, songs?: Record<string, Song>): Row => {
+        if (!row.entry) return row;
+        const song = found[row.entry.key]?.song ?? songs?.[row.entry.key];
+        return song ? { ...row, artist: song.artistName || row.artist, song } : row;
+    };
+    const toPlayAll = (songs?: Record<string, Song>) =>
+        list.map((row) => toPlay(withSong(row, songs))).filter((row): row is PlayRow => !!row);
 
     const playFrom = (row: Row) => {
         const from = toPlay(row);
         if (!from) return;
-        // from here, with the whole list queued (like a song list)
-        playRows(player.addToQueueByData, playable, Play.NOW, from);
+        // from here, with the rest of the list queued (like a song list): what the page knows by now, so the
+        // click plays at once
+        playRows(player.addToQueueByData, toPlayAll(), Play.NOW, from);
+    };
+
+    // Play / Shuffle take the whole list: the songs of the rows further down are looked up first
+    const [gathering, setGathering] = useState(false);
+    const playAll = (how: Play) => {
+        if (gathering) return;
+        const rest = [
+            ...new Set(
+                list
+                    .map((row) => row.entry)
+                    .filter((entry): entry is VersionedSong => !!entry && !found[entry.key]?.song),
+            ),
+        ];
+        if (!rest.length) {
+            playRows(player.addToQueueByData, toPlayAll(), how);
+            return;
+        }
+        setGathering(true);
+        void fetchVersionSongs(queryClient, serverId, rest)
+            .then((songs) => playRows(player.addToQueueByData, toPlayAll(songs), how))
+            .finally(() => setGathering(false));
     };
 
     const lookedAt = asked * PAGE;
-    const note = rows.length
-        ? `${plural(rows.length, 'song')}${searching ? ' so far' : ''}`
-        : searching
-          ? 'Looking…'
-          : undefined;
+    const note = gathering
+        ? 'Getting the list ready…'
+        : rows.length
+          ? `${plural(rows.length, 'song')}${searching ? ' so far' : ''}`
+          : searching
+            ? 'Looking…'
+            : undefined;
 
     return (
         <LibraryPage
-            actions={
-                playable.length > 0 ? (
-                    <SailPlayButtons
-                        onPlay={(how) => playRows(player.addToQueueByData, playable, how)}
-                    />
-                ) : undefined
-            }
+            actions={list.length > 0 ? <SailPlayButtons onPlay={playAll} /> : undefined}
             note={note}
             title="Instrumentals"
             toolbar={
@@ -331,6 +376,7 @@ const InstrumentalsRoute = () => {
                             onClick={() => {
                                 void loadVersions().catch(() => null);
                                 void library.refetch();
+                                void lookAgainForSongs(queryClient, serverId);
                             }}
                         />
                     }
@@ -358,10 +404,11 @@ const InstrumentalsRoute = () => {
                     <ul className={styles.rows}>
                         {list.slice(0, shown).map((row) => (
                             <InstrumentalRow
+                                failed={!!row.entry && !!found[row.entry.key]?.failed}
                                 key={row.key}
                                 missing={!!row.entry && !!found[row.entry.key]?.missing}
                                 onPlay={playFrom}
-                                row={row}
+                                row={withSong(row)}
                                 serverId={serverId}
                             />
                         ))}

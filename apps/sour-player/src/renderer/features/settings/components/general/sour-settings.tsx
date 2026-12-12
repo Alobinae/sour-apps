@@ -13,6 +13,7 @@ import {
     type SourLook,
     useMyProfile,
     useSourStore,
+    useUi,
 } from '/@/renderer/features/sour/store/sour.store';
 import {
     DiscordDisplayType,
@@ -41,6 +42,7 @@ export const SourSettings = memo(() => {
     const hiddenPlaylists = useSourStore((state) => state.hiddenPlaylists) ?? [];
     const setStore = useSourStore((state) => state.set);
     const admin = !!useMyProfile().data?.perks?.includes('admin');
+    const sail = useUi() === 'sail';
 
     const toggle = (key: keyof SourLook, title: string, description: string): SettingOption => ({
         control: (
@@ -151,11 +153,15 @@ export const SourSettings = memo(() => {
             'Accent colour from the album',
             'The app accent follows the cover of the song that is playing.',
         ),
-        toggle(
-            'animatedBackground',
-            'Animated background',
-            'A slow moving gradient in the album colours behind the pages.',
-        ),
+        {
+            ...toggle(
+                'animatedBackground',
+                'Animated background',
+                'A slow moving gradient in the album colours behind the pages.',
+            ),
+            // (0.17) Sail has its own app background (Sour Studio > Customize) in place of this drift
+            isHidden: sail,
+        },
         toggle(
             'seasonal',
             'Seasonal themes',

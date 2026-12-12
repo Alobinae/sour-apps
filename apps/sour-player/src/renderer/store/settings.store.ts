@@ -1066,6 +1066,7 @@ export enum SidebarItem {
     FOLDERS = 'Folders',
     GENRES = 'Genres',
     HOME = 'Home',
+    INSTRUMENTALS = 'Instrumentals',
     NOW_PLAYING = 'Now Playing',
     PLAYLISTS = 'Playlists',
     PODCASTS = 'Podcasts',
@@ -1073,6 +1074,7 @@ export enum SidebarItem {
     SEARCH = 'Search',
     SETTINGS = 'Settings',
     TRACKS = 'Tracks',
+    VERSIONS = 'Versions',
 }
 
 export type DataGridProps = {
@@ -1234,6 +1236,19 @@ export const sidebarItems: SidebarItemType[] = [
         id: 'Tracks',
         label: i18n.t('page.sidebar.tracks'),
         route: AppRoute.LIBRARY_SONGS,
+    },
+    // (0.17) the two pages that took Folders' place; the older looks reach them from here
+    {
+        disabled: false,
+        id: 'Instrumentals',
+        label: 'Instrumentals',
+        route: AppRoute.LIBRARY_INSTRUMENTALS,
+    },
+    {
+        disabled: false,
+        id: 'Versions',
+        label: 'Versions',
+        route: AppRoute.LIBRARY_VERSIONS,
     },
     {
         disabled: false,
@@ -3117,10 +3132,26 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                     );
                 }
 
+                if (version < 42) {
+                    // Sour Player 0.17: Instrumentals and Versions, right after the songs (a saved sidebar
+                    // only shows what it lists, and the older looks have no other way to these pages)
+                    const items = state.general.sidebarItems;
+                    const added = [
+                        { id: 'Instrumentals', route: AppRoute.LIBRARY_INSTRUMENTALS },
+                        { id: 'Versions', route: AppRoute.LIBRARY_VERSIONS },
+                    ].filter((page) => !items.some((item) => item.id === page.id));
+                    const at = items.findIndex((item) => item.id === 'Tracks');
+                    items.splice(
+                        at < 0 ? items.length : at + 1,
+                        0,
+                        ...added.map((page) => ({ ...page, disabled: false, label: page.id })),
+                    );
+                }
+
                 return persistedState;
             },
             name: 'store_settings',
-            version: 41,
+            version: 42,
         },
     ),
 );
