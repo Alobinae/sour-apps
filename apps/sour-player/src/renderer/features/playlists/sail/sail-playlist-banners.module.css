@@ -1,0 +1,427 @@
+/*
+ * (0.17) Playlists in the Sail look on computers: one wide banner per playlist (sail-playlist-banners.tsx).
+ * Behind a banner: the playlist's Theme picture (or a soft copy of its cover) under a wash of the page colour,
+ * so about 40% of the picture shows and the words stay readable in dark and light themes, on any skin.
+ * Only the Sail tokens (docs/sail.md). The banner's height follows the window (App size zooms the whole page).
+ */
+
+/* the list scrolls by itself between the page's header and the floating player */
+.scroller {
+    --pl-h: clamp(120px, 6.9vw, 168px);
+    --pl-pad: 12px;
+    --pl-cover: calc(var(--pl-h) - 2 * var(--pl-pad) - 2px);
+    --pl-play: 44px;
+
+    /* room for the hover lift, the shadow and the focus ring, which the scroll area would cut off */
+    padding: 4px 8px 28px;
+    margin: 0 -8px;
+    container-type: inline-size;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+/* ---------- a banner ---------- */
+.banner,
+.ghost {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    gap: 20px;
+    align-items: center;
+    width: 100%;
+    height: var(--pl-h);
+    contain-intrinsic-size: auto var(--pl-h);
+    padding: var(--pl-pad);
+
+    /* a few hundred banners: the ones far outside the window aren't drawn */
+    content-visibility: auto;
+    overflow: hidden;
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-l, 24px);
+}
+
+.banner {
+    color: var(--sail-fg);
+
+    /* what shows without any picture (and while one loads): the surface with a little of the accent */
+    background:
+        linear-gradient(
+            100deg,
+            color-mix(in srgb, var(--sail-accent) 22%, transparent) 0%,
+            color-mix(in srgb, var(--sail-accent) 6%, transparent) 45%,
+            transparent 75%
+        ),
+        var(--sail-surface);
+    isolation: isolate;
+    transition:
+        transform 200ms var(--sail-ease),
+        box-shadow 200ms var(--sail-ease),
+        border-color 200ms var(--sail-ease);
+}
+
+.banner:hover,
+.banner:has(:focus-visible) {
+    border-color: color-mix(in srgb, var(--sail-fg) 22%, transparent);
+    box-shadow: 0 10px 28px rgb(0 0 0 / 22%);
+    transform: translateY(-2px);
+}
+
+/* keyboard: a ring around the whole banner */
+.banner:has(.open:focus-visible) {
+    outline: 2px solid var(--sail-accent);
+    outline-offset: 2px;
+}
+
+/* ---------- the picture behind it ---------- */
+.back,
+.tint,
+.shade {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    border-radius: inherit;
+}
+
+.back {
+    overflow: hidden;
+}
+
+/* the Theme picture, framed the way its owner framed it (focus point and zoom come from the code) */
+.picture {
+    position: absolute;
+    inset: 0;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+
+/* no Theme picture: the cover, much bigger and out of focus */
+.back .back-cover {
+    position: absolute;
+    inset: -60% -6%;
+    width: auto;
+    height: auto;
+    aspect-ratio: auto;
+    filter: blur(28px) saturate(1.25);
+}
+
+.back .back-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 0;
+}
+
+/* the wash: the page colour over the picture, so roughly 40% of it shows */
+.tint {
+    background: color-mix(in srgb, var(--sail-bg) 55%, transparent);
+    transition: opacity 200ms var(--sail-ease);
+}
+
+/* denser under the words at the left, and a little under the owner's name at the right */
+.shade {
+    background:
+        linear-gradient(
+            90deg,
+            color-mix(in srgb, var(--sail-bg) 42%, transparent) 0%,
+            color-mix(in srgb, var(--sail-bg) 22%, transparent) 40%,
+            transparent 70%
+        ),
+        linear-gradient(
+            270deg,
+            color-mix(in srgb, var(--sail-bg) 30%, transparent) 0%,
+            transparent 24%
+        );
+}
+
+/* hover: a little more of the picture comes through */
+.banner:hover .tint,
+.banner:has(:focus-visible) .tint {
+    opacity: 0.76;
+}
+
+/* ---------- cover, name, owner ---------- */
+.cover {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    width: var(--pl-cover);
+    height: var(--pl-cover);
+    overflow: hidden;
+    background: var(--sail-surface-2);
+    border-radius: var(--sail-r-m, 16px);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 30%);
+}
+
+.cover .cover-box {
+    width: 100%;
+    height: 100%;
+}
+
+.cover .cover-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 0;
+}
+
+.text {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 6px;
+    justify-content: center;
+    min-width: 0;
+}
+
+.name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: clamp(22px, 2.1vw, 34px);
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+    text-shadow: 0 1px 3px color-mix(in srgb, var(--sail-bg) 70%, transparent);
+}
+
+.facts {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    font-weight: 500;
+    color: color-mix(in srgb, var(--sail-fg) 72%, transparent);
+    white-space: nowrap;
+    text-shadow: 0 1px 2px color-mix(in srgb, var(--sail-bg) 70%, transparent);
+}
+
+/* whose playlist it is: their picture over their name, set off by a line */
+.owner {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    width: 128px;
+    height: 100%;
+    padding: 0 12px;
+    border-left: 1px solid var(--sail-line);
+}
+
+.owner-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    text-shadow: 0 1px 2px color-mix(in srgb, var(--sail-bg) 70%, transparent);
+}
+
+/* the whole banner is the way in */
+.open {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    outline: 0;
+    border-radius: inherit;
+}
+
+/* Play, in the cover's corner, on hover or when the keyboard is on the banner */
+.play {
+    position: absolute;
+    bottom: calc(var(--pl-pad) + 8px);
+    left: calc(var(--pl-pad) + var(--pl-cover) - var(--pl-play) - 8px);
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: var(--pl-play);
+    height: var(--pl-play);
+    padding: 0;
+    color: var(--sail-on-accent);
+    cursor: pointer;
+    background: var(--sail-accent);
+    border: 0;
+    border-radius: 50%;
+    box-shadow: 0 6px 16px rgb(0 0 0 / 35%);
+    opacity: 0;
+    transform: translateY(4px) scale(0.94);
+    transition:
+        opacity 180ms var(--sail-ease),
+        transform 180ms var(--sail-ease),
+        background-color 180ms var(--sail-ease);
+}
+
+.banner:hover .play,
+.banner:has(:focus-visible) .play {
+    opacity: 1;
+    transform: none;
+}
+
+.play:hover {
+    background: color-mix(in srgb, var(--sail-accent) 86%, white);
+}
+
+.play:focus-visible {
+    outline: 2px solid var(--sail-fg);
+    outline-offset: 2px;
+}
+
+.play:disabled {
+    cursor: default;
+}
+
+.banner:hover .play:disabled,
+.banner:has(:focus-visible) .play:disabled {
+    opacity: 0.6;
+}
+
+/* a narrow page: the owner is their picture alone */
+@container (width < 720px) {
+    .banner {
+        gap: 14px;
+    }
+
+    .owner {
+        width: auto;
+        padding: 0 8px 0 16px;
+    }
+
+    .owner-name {
+        display: none;
+    }
+}
+
+/* ---------- waiting: banner-shaped placeholders ---------- */
+.ghost {
+    background: var(--sail-surface);
+    animation: pl-breathe 1400ms ease-in-out infinite alternate;
+}
+
+.ghost-cover {
+    flex: none;
+    width: var(--pl-cover);
+    height: var(--pl-cover);
+    background: var(--sail-surface-2);
+    border-radius: var(--sail-r-m, 16px);
+}
+
+.ghost-lines {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.ghost-line {
+    width: min(320px, 46%);
+    height: 24px;
+    background: var(--sail-surface-2);
+    border-radius: 999px;
+}
+
+.ghost-short {
+    width: min(160px, 24%);
+    height: 12px;
+}
+
+@keyframes pl-breathe {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0.55;
+    }
+}
+
+/* ---------- nothing here ---------- */
+.empty {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 24px 15vh;
+    text-align: center;
+}
+
+.empty-line {
+    max-width: 440px;
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--sail-muted);
+}
+
+.empty-button {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    padding: 0 20px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--sail-on-accent);
+    white-space: nowrap;
+    cursor: pointer;
+    background: var(--sail-accent);
+    border: 0;
+    border-radius: var(--sail-r-pill, 999px);
+    transition: background-color 180ms var(--sail-ease);
+}
+
+.empty-button:hover {
+    background: color-mix(in srgb, var(--sail-accent) 86%, white);
+}
+
+.empty-button:focus-visible {
+    outline: 2px solid var(--sail-accent);
+    outline-offset: 2px;
+}
+
+/* ---------- reduced motion or simple mode: fades only, nothing moves ---------- */
+:global(html.sour-calm) .banner {
+    transition:
+        box-shadow 200ms linear,
+        border-color 200ms linear;
+}
+
+:global(html.sour-calm) .banner:hover,
+:global(html.sour-calm) .banner:has(:focus-visible),
+:global(html.sour-calm) .play {
+    transform: none;
+}
+
+:global(html.sour-calm) .play {
+    transition: opacity 180ms linear;
+}
+
+/* ---------- low power: no blur and nothing that keeps moving ---------- */
+:global(html.sour-lowpower) .banner[data-backdrop='cover'] .back,
+:global(html.sour-lowpower) .banner[data-backdrop='cover'] .tint,
+:global(html.sour-lowpower) .banner[data-backdrop='cover'] .shade {
+    display: none;
+}
+
+:global(html.sour-lowpower) .ghost {
+    animation: none;
+}

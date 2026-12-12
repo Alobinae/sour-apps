@@ -23,7 +23,8 @@ import { ItemListKey } from '/@/shared/types/types';
 
 // (0.17) Playlists in the Sail look: the old playlist-list-header.tsx as a Sail title and one row of pills
 // (with New playlist at the end).
-export const SailPlaylistListHeader = () => {
+// banners: the computer page, which has one view only (the banner list), so no view switch and no table settings
+export const SailPlaylistListHeader = ({ banners }: { banners?: boolean }) => {
     const { t } = useTranslation();
     const server = useCurrentServer();
     const { itemCount } = useListContext();
@@ -43,10 +44,12 @@ export const SailPlaylistListHeader = () => {
                             New playlist
                         </SailPill>
                         <SailRefresh listKey={ItemListKey.PLAYLIST} />
-                        <SailViewOptions
-                            listKey={ItemListKey.PLAYLIST}
-                            tableColumnsData={PLAYLIST_TABLE_COLUMNS}
-                        />
+                        {!banners && (
+                            <SailViewOptions
+                                listKey={ItemListKey.PLAYLIST}
+                                tableColumnsData={PLAYLIST_TABLE_COLUMNS}
+                            />
+                        )}
                     </>
                 }
             >
@@ -56,7 +59,7 @@ export const SailPlaylistListHeader = () => {
                     itemType={LibraryItem.PLAYLIST}
                     listKey={ItemListKey.PLAYLIST}
                 />
-                <SailViewSwitch listKey={ItemListKey.PLAYLIST} />
+                {!banners && <SailViewSwitch listKey={ItemListKey.PLAYLIST} />}
                 <SailSearch placeholder="Search playlists" />
             </SailToolbar>
         </>
