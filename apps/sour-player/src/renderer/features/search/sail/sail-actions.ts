@@ -29,10 +29,9 @@ export interface SailAction {
     stay?: boolean;
 }
 
-// The two new Library pages another part of 0.17 adds. Plain paths for now:
-// swap in the AppRoute names once the pages are merged.
-const INSTRUMENTALS_PATH = '/library/instrumentals';
-const VERSIONS_PATH = '/library/versions';
+// The two new Library pages 0.17 adds
+const INSTRUMENTALS_PATH = AppRoute.LIBRARY_INSTRUMENTALS;
+const VERSIONS_PATH = AppRoute.LIBRARY_VERSIONS;
 
 // The app's places, as the mast lists them (Home, the Library and Sour menus, Favorites, Request) plus Settings
 export const useSailPlaces = (): SailAction[] => {
