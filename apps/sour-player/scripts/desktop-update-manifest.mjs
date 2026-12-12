@@ -3,6 +3,7 @@
 //
 //   node scripts/desktop-update-manifest.mjs --version 0.17.0 --out sour-player.json \
 //       --windows <installer address> <installer .sig file> [--linux <AppImage address> <AppImage .sig file>] \
+//       [--mac <.app.tar.gz address> <its .sig file>] \
 //       [--notes "what's new"]
 //
 // The addresses are where the files will be on the release (GitHub's release download links). The .sig files
@@ -10,7 +11,12 @@
 // text goes in, never the private key.
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const PLATFORMS = { '--linux': 'linux-x86_64', '--windows': 'windows-x86_64' };
+// (the Mac app is one file for Apple and Intel Macs)
+const PLATFORMS = {
+    '--linux': ['linux-x86_64'],
+    '--mac': ['darwin-aarch64', 'darwin-x86_64'],
+    '--windows': ['windows-x86_64'],
+};
 
 const args = process.argv.slice(2);
 const manifest = { notes: '', platforms: {}, pub_date: new Date().toISOString(), version: '' };
@@ -34,7 +40,9 @@ for (let i = 0; i < args.length; i += 1) {
         if (!signature) {
             throw new Error(`${sigFile} is empty`);
         }
-        manifest.platforms[PLATFORMS[arg]] = { signature, url };
+        for (const platform of PLATFORMS[arg]) {
+            manifest.platforms[platform] = { signature, url };
+        }
     } else {
         throw new Error(`unknown argument ${arg}`);
     }

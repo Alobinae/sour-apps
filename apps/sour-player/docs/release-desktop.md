@@ -10,6 +10,18 @@ Updates install only when they are signed with the Sour Apps update key. Its pub
 GitHub Actions ("Desktop app (Tauri)") builds unsigned installers on every push. `bundle.createUpdaterArtifacts`
 stays `false` in `tauri.conf.json` so that keeps working. Signing happens on this PC at release time.
 
+## The short way
+
+`sour-tools/release.sh <version>` does all of this by itself: it takes the installers the "Desktop app (Tauri)"
+run of the release commit built (Windows, Linux, Mac), renames them, and runs `sour-tools/prepare-desktop.sh`,
+which signs each one on this PC and writes `sour-player.json` and `citrus-player.json`. `PREPARE=-` skips the
+signing (then the apps of that release never update themselves). The rest of this page is what happens inside,
+for doing it by hand.
+
+Mac: the build is one app for Apple and Intel Macs, signed "ad hoc" (no paid Apple developer account). People
+download the `.dmg` and the first time right-click the app and choose Open. Updates use
+`<App>-mac-universal.app.tar.gz` (the update file lists it for `darwin-aarch64` and `darwin-x86_64`).
+
 ## 1. Build and sign
 
 ### a) Full local build (needs Rust and the MSVC build tools on this PC)

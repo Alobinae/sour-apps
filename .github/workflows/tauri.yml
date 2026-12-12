@@ -33,7 +33,7 @@ jobs:
                     # still needs right-click > Open
                     - name: Mac
                       os: macos-latest
-                      bundles: dmg
+                      bundles: app,dmg
                       target: universal-apple-darwin
         runs-on: ${{ matrix.os }}
         timeout-minutes: 90
@@ -94,6 +94,12 @@ jobs:
                   find src-tauri/target -maxdepth 5 -path '*/release/bundle/*' -type f \
                       \( -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.dmg' \) \
                       -exec mv {} ../../desktop-builds/ \;
+                  # the Mac app packed for the updater (it takes a .tar.gz of the .app, signed at release time)
+                  if [ "$RUNNER_OS" = macOS ]; then
+                      app=$(find src-tauri/target -maxdepth 5 -path '*/release/bundle/macos/*' -name 'Sour*.app' -type d | head -1)
+                      [ -n "$app" ] || { echo "no .app was built"; exit 1; }
+                      tar -czf ../../desktop-builds/Sour-Player-mac-universal.app.tar.gz -C "$(dirname "$app")" "$(basename "$app")"
+                  fi
                   ls -la ../../desktop-builds
 
             # The Rust unit tests (casting: SSDP / DIDL / SOAP / Sonos groups; the tag editor on generated song
@@ -263,6 +269,12 @@ jobs:
                   find src-tauri/target -maxdepth 5 -path '*/release/bundle/*' -type f \
                       \( -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.dmg' \) \
                       -exec mv {} ../../desktop-builds/ \;
+                  # the Mac app packed for the updater (it takes a .tar.gz of the .app, signed at release time)
+                  if [ "$RUNNER_OS" = macOS ]; then
+                      app=$(find src-tauri/target -maxdepth 5 -path '*/release/bundle/macos/*' -name 'Citrus*.app' -type d | head -1)
+                      [ -n "$app" ] || { echo "no .app was built"; exit 1; }
+                      tar -czf ../../desktop-builds/Citrus-Player-mac-universal.app.tar.gz -C "$(dirname "$app")" "$(basename "$app")"
+                  fi
                   ls -la ../../desktop-builds
 
             - name: Upload the installers
