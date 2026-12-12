@@ -3,7 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { create } from 'zustand';
 
+import { useIsSail } from '/@/renderer/features/home/sail/use-sail';
 import { fontFamily, SOUR_FONTS } from '/@/renderer/features/sour/fonts';
+import { BackdropPicker } from '/@/renderer/features/sour/sail/backdrop/backdrop-picker';
+import { type SailBackdropKind } from '/@/renderer/features/sour/sail/backdrop/backdrop-store';
 import {
     setStageMode,
     STAGE_MODES,
@@ -26,10 +29,13 @@ import { toast } from '/@/shared/components/toast/toast';
 
 // Sour Player 0.10 customization: your own theme colours, cursor, click sounds, icon weight, the page
 // it opens on, fonts for headings and lyrics, which side the sidebar sits on, density, your own Sour
-// Stage background and sharing the whole setup as a code.
+// Stage background and sharing the whole setup as a code. (0.17) The Sail look's app background too.
 export interface Custom10 {
     // 0.10.4
     autostart: boolean;
+    // (0.17) Sail's app background (features/sour/sail/backdrop) and how much "Your picture" is dimmed
+    backdrop: SailBackdropKind;
+    backdropDim: number;
     background: string;
     credits: boolean;
     cursor: 'big' | 'default' | 'lemon';
@@ -61,6 +67,8 @@ export interface Custom10 {
 
 export const DEFAULT_CUSTOM: Custom10 = {
     autostart: false,
+    backdrop: 'glow',
+    backdropDim: 75,
     background: '#101014',
     credits: true,
     cursor: 'default',
@@ -224,8 +232,10 @@ export const Customize = () => {
     const [code, setCode] = useState('');
     const bg = useStageBackground();
     const file = useRef<HTMLInputElement>(null);
+    const sail = useIsSail();
     return (
         <Stack gap="md">
+            {sail && <BackdropPicker />}
             <Stack gap={6}>
                 <Switch
                     checked={c.themeOn}

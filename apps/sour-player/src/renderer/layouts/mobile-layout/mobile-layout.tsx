@@ -20,6 +20,7 @@ import {
 } from '/@/renderer/features/sour/mobile/phone-shell';
 import { setNowPlaying } from '/@/renderer/features/sour/mobile/phone-store';
 import { WebOffline } from '/@/renderer/features/sour/mobile/web-offline';
+import { SailBackdrop } from '/@/renderer/features/sour/sail/backdrop/sail-backdrop';
 import { toggleStage } from '/@/renderer/features/sour/stage/sour-stage';
 import { PlayerBar } from '/@/renderer/layouts/default-layout/player-bar';
 import { SailPhoneSpace } from '/@/renderer/layouts/mobile-layout/sail-phone-space';
@@ -84,6 +85,8 @@ export const MobileLayout = ({ shell }: MobileLayoutProps) => {
                 })}
                 id="mobile-layout"
             >
+                {/* (0.17) Sail's app background, behind the page and the floating bars */}
+                {sail && <SailBackdrop phone />}
                 {!shell && <WindowBar />}
                 {shell && sail && isElectron() && (
                     <Suspense fallback={null}>
