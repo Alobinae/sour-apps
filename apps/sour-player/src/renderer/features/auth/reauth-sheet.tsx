@@ -32,11 +32,11 @@ const Sheet = ({ server }: { server: ServerListItemWithCredential }) => {
     const close = useReauthStore((state) => state.close);
     const [password, setPassword] = useState('');
     const [visible, setVisible] = useState(false);
-    const [keep, setKeep] = useState(true);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const inputRef = useRef<HTMLInputElement>(null);
-    const keepShown = canKeepPassword();
+    // (0.17) always kept wherever this device can keep a password: a sign-in never runs out by itself
+    const keep = canKeepPassword();
 
     useEffect(() => {
         inputRef.current?.focus();
@@ -53,7 +53,7 @@ const Sheet = ({ server }: { server: ServerListItemWithCredential }) => {
         setBusy(true);
         setError('');
         try {
-            await signInAgain(server.id, password, keepShown && keep);
+            await signInAgain(server.id, password, keep);
             const fresh = useAuthStore.getState().serverList[server.id];
             if (makeCurrent && fresh) {
                 useAuthStore.getState().actions.setCurrentServer(fresh);
@@ -136,16 +136,6 @@ const Sheet = ({ server }: { server: ServerListItemWithCredential }) => {
                         <Icon icon={visible ? 'visibilityOff' : 'visibility'} />
                     </button>
                 </div>
-                {keepShown && (
-                    <label className={styles.keep}>
-                        <input
-                            checked={keep}
-                            onChange={(e) => setKeep(e.currentTarget.checked)}
-                            type="checkbox"
-                        />
-                        Keep me signed in
-                    </label>
-                )}
                 {error && (
                     <p className={styles.error} role="alert">
                         {error}

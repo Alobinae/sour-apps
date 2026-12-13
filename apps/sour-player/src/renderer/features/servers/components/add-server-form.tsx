@@ -184,7 +184,8 @@ export const AddServerForm = ({ onCancel }: AddServerFormProps) => {
             password: '',
             preferInstantMix: undefined,
             remoteUrl: '',
-            // (0.17) "Keep me signed in", ticked by default wherever this device can keep a password
+            // (0.17) the password is always kept wherever this device can keep one (no choice: a sign-in never runs
+            // out by itself, only Sign out ends it)
             savePassword: canKeepPassword(),
             type:
                 (localSettings
@@ -511,16 +512,6 @@ export const AddServerForm = ({ onCancel }: AddServerFormProps) => {
                                 {...form.getInputProps('password')}
                             />
                         </>
-                    )}
-                    {canKeepPassword() && form.values.type !== ServerType.JELLYFIN && (
-                        <Checkbox
-                            label={t('form.addServer.input', {
-                                context: 'savePassword',
-                            })}
-                            {...form.getInputProps('savePassword', {
-                                type: 'checkbox',
-                            })}
-                        />
                     )}
                     {form.values.type === ServerType.SUBSONIC && (
                         <Checkbox

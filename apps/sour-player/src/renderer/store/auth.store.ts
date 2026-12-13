@@ -130,10 +130,23 @@ export const useAuthStore = createWithEqualityFn<AuthSlice>()(
                     Object.values(state.serverList ?? {}).forEach(withAddresses);
                     if (state.currentServer) withAddresses(state.currentServer);
                 }
+                // v4: no more "Keep me signed in" choice. A login someone kept with it unticked is kept from now on
+                // (the password itself comes the next time it's typed); a signed-out server stays signed out
+                if (version < 4 && state) {
+                    const keep = (
+                        server?: null | { credential?: string; savePassword?: boolean },
+                    ) => {
+                        if (server && server.credential && server.savePassword === false) {
+                            server.savePassword = true;
+                        }
+                    };
+                    Object.values(state.serverList ?? {}).forEach(keep);
+                    keep(state.currentServer);
+                }
                 return state as AuthSlice;
             },
             name: 'store_authentication',
-            version: 3,
+            version: 4,
         },
     ),
 );

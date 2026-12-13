@@ -52,7 +52,7 @@ export const ServerSelectorItems = () => {
     };
 
     // (0.17) a server whose login ran out: sign in quietly with the saved password; without one, the
-    // re-login sheet asks (username kept, "Keep me signed in" ticked)
+    // re-login sheet asks (username kept; the password is kept from then on)
     const handleCredentialsModal = async (server: ServerListItem) => {
         const result = await reloginServer(server.id, { ask: false });
         const fresh = getServerById(server.id);

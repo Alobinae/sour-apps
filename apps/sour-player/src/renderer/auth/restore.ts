@@ -18,7 +18,7 @@ import { ServerListItemWithCredential, ServerType } from '/@/shared/types/domain
 // changes, see vault.ts) and the vault. restoreSession() runs before the app shows anything: when the page's
 // storage has no signed-in server but the vault does, it brings the login back (the server, its tokens and
 // addresses, Hermes Music's address and your Sour profile key). startVaultMirror() keeps the vault up to date.
-// Nothing is restored after an explicit Sign out (forgetSession) or with "Keep me signed in" off.
+// Nothing is restored after an explicit Sign out (forgetSession).
 
 interface AuthIndex {
     current: string;

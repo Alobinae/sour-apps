@@ -56,8 +56,8 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
             password: password || '',
             preferInstantMix: server.preferInstantMix,
             remoteUrl: server?.remoteUrl || '',
-            // (0.17) "Keep me signed in", ticked by default wherever this device can keep a password
-            savePassword: canKeepPassword() ? server.savePassword !== false : false,
+            // (0.17) always kept wherever this device can keep a password (only Sign out ends a sign-in)
+            savePassword: canKeepPassword(),
             type: server?.type,
             url: server?.url,
             username: server?.username,
@@ -251,16 +251,6 @@ export const EditServerForm = ({ isUpdate, onCancel, password, server }: EditSer
                     })}
                     {...form.getInputProps('password')}
                 />
-                {canKeepPassword() && form.values.type !== ServerType.JELLYFIN && (
-                    <Checkbox
-                        label={t('form.addServer.input', {
-                            context: 'savePassword',
-                        })}
-                        {...form.getInputProps('savePassword', {
-                            type: 'checkbox',
-                        })}
-                    />
-                )}
                 {isSubsonic && (
                     <Checkbox
                         label={t('form.addServer.input', {
