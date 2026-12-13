@@ -52,8 +52,18 @@ export interface RingRelease {
 }
 
 const NO_WAIT = /<!--\s*no-wait\s*-->/i;
+// (0.17) <!-- opens: 2026-12-21 --> in the notes: that day (from its start, by this device's clock) instead of the
+// Saturday, never sooner than the release itself (Hermes Music 3.19 reads it too)
+const OPENS_ON = /<!--\s*opens:\s*(\d{4})-(\d{2})-(\d{2})\s*-->/i;
+const opensOn = (r: RingRelease): null | number => {
+    const m = OPENS_ON.exec(r.body || '');
+    if (!m) return null;
+    const at = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+    if (!Number.isFinite(at)) return null;
+    return Math.max(at, new Date(r.published_at).getTime() || 0);
+};
 const ownOpensAt = (r: RingRelease) =>
-    NO_WAIT.test(r.body || '') ? 0 : opensForEveryone(r.published_at);
+    NO_WAIT.test(r.body || '') ? 0 : (opensOn(r) ?? opensForEveryone(r.published_at));
 
 // When this release opens for everyone (0: it isn't held back). `releases` are the ones listed with it (its
 // line's earlier releases decide), `current` is the version the app is.
