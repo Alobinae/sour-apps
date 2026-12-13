@@ -185,7 +185,7 @@ const UPDATE_HERMES = 'in Umbrel: App Store → Hermes Music → Update';
 
 // The Navidrome login the app already uses ("u=..&t=..&s=.."), for Hermes Music and the plugin to know who's asking.
 // Not for Jellyfin (its token isn't a Subsonic login, and Hermes Music can't check it).
-const loginOf = (server?: null | ServerListItemWithCredential) => {
+export const loginOf = (server?: null | ServerListItemWithCredential) => {
     const credential = server?.credential || '';
     if (!server || server.type === ServerType.JELLYFIN || !/(^|&)u=/.test(credential)) return '';
     try {

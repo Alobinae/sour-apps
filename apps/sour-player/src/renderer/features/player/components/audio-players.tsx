@@ -305,11 +305,11 @@ const AudioPlayersContent = ({
         const reverb = createReverb(context);
         compressorNode.connect(reverb.input);
 
-        // Sour Player 0.17: after everything, Even out and Boost, then a limiter (does nothing until a song is
-        // made louder; set by LoudnessHook)
+        // Sour Player 0.17: after everything, Even out and Boost, then a limiter and a safety clip (they do
+        // nothing until a song is made louder; set by LoudnessHook)
         const level = createLevel(context);
         reverb.output.connect(level.gain);
-        level.limiter.connect(context.destination);
+        level.output.connect(context.destination);
 
         setWebAudio?.({
             context,

@@ -20,17 +20,25 @@ import { Text } from '/@/shared/components/text/text';
 export const LOUDNESS_HELP =
     "Makes quiet songs louder. Boost makes every song louder; very loud songs are held back so they don't crackle.";
 export const LOUDNESS_NEEDS = 'Needs Hermes Music 3.19 or newer';
+export const LOUDNESS_NO_MUSIC = "Hermes Music can't see its music folder";
 
-// On iPhones the louder songs are copies Hermes Music makes: without Hermes (or with an older one) the choices
-// can't do anything, so they show greyed out. Elsewhere the player does it itself.
+// why Even out can't work here (an older Hermes Music, or one without its music folder), or null
+export const useLoudnessNote = () => {
+    const hermes = useHermesUrl();
+    const why = useLoudness((s) => s.why);
+    useEffect(() => {
+        if (hermes) checkLoudSupport();
+    }, [hermes]);
+    if (!hermes) return isIphoneBrowser() ? LOUDNESS_NEEDS : null;
+    return why === 'music' ? LOUDNESS_NO_MUSIC : why === 'old' ? LOUDNESS_NEEDS : null;
+};
+
+// On iPhones the louder songs are copies Hermes Music makes: without Hermes (or with an older one, or one that
+// can't see its music) the choices can't do anything, so they show greyed out. Elsewhere the player does it itself.
 export const useLoudnessOff = () => {
     const hermes = useHermesUrl();
     const supported = useLoudness((s) => s.supported);
-    const iphone = isIphoneBrowser();
-    useEffect(() => {
-        if (iphone && hermes) checkLoudSupport();
-    }, [iphone, hermes]);
-    return iphone && (!hermes || supported === false);
+    return isIphoneBrowser() && (!hermes || supported === false);
 };
 
 export const useLoudnessSettings = () => {
@@ -74,7 +82,7 @@ export const BoostControl = () => {
 
 // the two as rows (the phone settings)
 export const LoudnessRows = () => {
-    const off = useLoudnessOff();
+    const note = useLoudnessNote();
     return (
         <Stack gap="xs">
             <EvenOutSwitch label="Even out quiet songs" />
@@ -85,7 +93,7 @@ export const LoudnessRows = () => {
                 <BoostControl />
             </div>
             <Text isMuted size="xs">
-                {off ? LOUDNESS_NEEDS : LOUDNESS_HELP}
+                {note ?? LOUDNESS_HELP}
             </Text>
         </Stack>
     );

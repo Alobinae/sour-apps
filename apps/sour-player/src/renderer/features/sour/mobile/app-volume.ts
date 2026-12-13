@@ -1,5 +1,5 @@
-import { isNativeApp } from '/@/renderer/features/sour/mobile/android';
-import { usePlayerVolume } from '/@/renderer/store';
+import { isAndroidApp, isNativeApp, sourMedia } from '/@/renderer/features/sour/mobile/android';
+import { usePlayerStoreBase, usePlayerVolume } from '/@/renderer/store';
 import { useSleepTimerStore } from '/@/renderer/store/sleep-timer.store';
 
 // (0.17) The phone apps: the phone's own volume is the one people move (the Now Playing slider and the side
@@ -14,4 +14,48 @@ export const usePlayingVolume = () => {
     const volume = usePlayerVolume();
     const fading = useSleepTimerStore((s) => s.fading);
     return heldVolume(volume, fading);
+};
+
+// (0.17) Android, once: someone who had the app's volume at 30 would hear songs about 21 dB louder now that it
+// plays at full, so the first start of this version lowers the phone's media volume by as much (never to nothing).
+// Not on a new install (nothing to match), not on iPhones (iOS ignored the app's volume anyway).
+const MATCHED = 'sour-017-phone-volume';
+// (an app that ran before has its version saved: read before this start saves it, see release-notes-modal)
+const ranBefore = typeof localStorage !== 'undefined' && localStorage.getItem('version') !== null;
+
+export const matchPhoneVolumeOnce = () => {
+    if (!isAndroidApp()) return;
+    try {
+        if (localStorage.getItem(MATCHED)) return;
+        localStorage.setItem(MATCHED, '1');
+    } catch {
+        return;
+    }
+    if (!ranBefore) return;
+    const match = () => {
+        const v = usePlayerStoreBase.getState().player.volume;
+        if (!(v >= 0 && v < 100)) return;
+        sourMedia('volume')
+            .then((r: { steps?: number; value?: number }) => {
+                const now = Number(r?.value);
+                if (!Number.isFinite(now) || now <= 0) return;
+                // (the phone's own steps; an older app doesn't say, most phones have 15)
+                const steps = Number(r?.steps) > 0 ? Number(r.steps) : 15;
+                const at = Math.round(now * steps);
+                const to = Math.max(1, Math.round(at * (v / 100) ** 2));
+                if (to < at) return sourMedia('setVolume', { value: to / steps });
+                return undefined;
+            })
+            .catch(() => undefined);
+    };
+    // (the player's saved volume is read in a moment after start)
+    if (usePlayerStoreBase.getState().hydrated) return match();
+    const off = usePlayerStoreBase.subscribe(
+        (s) => s.hydrated,
+        (hydrated) => {
+            if (!hydrated) return;
+            off();
+            match();
+        },
+    );
 };

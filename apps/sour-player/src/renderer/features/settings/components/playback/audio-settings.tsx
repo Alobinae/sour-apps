@@ -13,6 +13,7 @@ import {
     BoostControl,
     EvenOutSwitch,
     LOUDNESS_HELP,
+    useLoudnessNote,
 } from '/@/renderer/features/sour/loudness/loudness-settings';
 import { useCurrentServer, useMpvInitialized, usePlayerStatus } from '/@/renderer/store';
 import {
@@ -112,6 +113,7 @@ export const AudioSettings = memo(() => {
     const { t } = useTranslation();
     const settings = usePlaybackSettings();
     const { setSettings } = useSettingsStoreActions();
+    const loudNote = useLoudnessNote();
     const status = usePlayerStatus();
     const playbackType = usePlaybackType();
     const { mediaStop } = usePlayer();
@@ -247,7 +249,7 @@ export const AudioSettings = memo(() => {
             control: <EvenOutSwitch />,
             description: LOUDNESS_HELP,
             isHidden: settings.type !== PlayerType.WEB,
-            note: settings.webAudio ? undefined : 'Needs Web Audio (above)',
+            note: settings.webAudio ? (loudNote ?? undefined) : 'Needs Web Audio (above)',
             title: 'Even out quiet songs',
         },
         {

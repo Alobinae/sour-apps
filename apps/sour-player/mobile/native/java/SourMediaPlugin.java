@@ -90,6 +90,8 @@ public class SourMediaPlugin extends Plugin {
     public void volume(PluginCall call) {
         JSObject r = new JSObject();
         r.put("value", mediaVolume());
+        // (0.17) how many steps the phone's media volume has
+        r.put("steps", audio().getStreamMaxVolume(AudioManager.STREAM_MUSIC));
         call.resolve(r);
     }
 

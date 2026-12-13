@@ -12,6 +12,7 @@ import {
     onSourMedia,
     sourMedia,
 } from '/@/renderer/features/sour/mobile/android';
+import { matchPhoneVolumeOnce } from '/@/renderer/features/sour/mobile/app-volume';
 import { PhoneFeatures } from '/@/renderer/features/sour/mobile/phone-features';
 import { DrivingMode } from '/@/renderer/features/sour/mobile/phone-panels';
 import { usePhoneStore } from '/@/renderer/features/sour/mobile/phone-store';
@@ -44,6 +45,8 @@ const AndroidMediaInner = () => {
     // iPhone: the cleaner iOS look (system font, see-through bars) - see sour.css
     useEffect(() => {
         if (isIosApp()) document.documentElement.classList.add('sour-ios');
+        // (0.17) the phone's volume matched once to where the app's own was (see app-volume)
+        matchPhoneVolumeOnce();
     }, []);
     // the line being sung (lock screen lyrics) and what friends play (the widget)
     const song = usePlayerSong();

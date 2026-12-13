@@ -13,6 +13,7 @@ import {
     useLoudness,
     wantLoudness,
 } from '/@/renderer/features/sour/loudness/loudness';
+import { ORIGINAL, useLoaded } from '/@/renderer/features/sour/versions/versions';
 import { usePlayerSong, usePlayerStoreBase } from '/@/renderer/store/player.store';
 import { useSettingsStore } from '/@/renderer/store/settings.store';
 import { QueueSong } from '/@/shared/types/domain-types';
@@ -28,6 +29,27 @@ const comingUp = (): QueueSong[] => {
     return [currentSong, nextSong, ...after].filter((s): s is QueueSong => !!s);
 };
 
+// a song's loudness that arrives this long after it started isn't used until the next time it starts (the level
+// never jumps in the middle of a song)
+const SETTLE_MS = 5000;
+// per queue item: when it started and the even-out it plays with (settled: no longer changes)
+const held = new Map<string, { at: number; even: number | undefined; settled: boolean }>();
+
+const evenWhilePlaying = (song: QueueSong) => {
+    const uid = song._uniqueId;
+    let hit = held.get(uid);
+    if (!hit) {
+        hit = { at: Date.now(), even: undefined, settled: false };
+        held.set(uid, hit);
+        if (held.size > 200) held.delete(held.keys().next().value as string);
+    }
+    if (!hit.settled) {
+        hit.even = gainFor(song);
+        hit.settled = hit.even !== undefined || Date.now() - hit.at >= SETTLE_MS;
+    }
+    return hit.even;
+};
+
 // Sour Player 0.17: Even out and Boost. Looks up how loud the coming songs are (all players that use them: the
 // web player's level below, and the iPhone's louder copies), and sets the web player's level for the song playing.
 export const LoudnessHook = () => {
@@ -41,24 +63,28 @@ export const LoudnessHook = () => {
     const song = usePlayerSong();
     const nextUid = usePlayerStoreBase((s) => s.getPlayerData().nextSong?._uniqueId);
     const radio = useIsRadioActive();
+    const uid = song?._uniqueId;
+    // (a version of the song is louder or quieter in its own way: only the boost while one plays)
+    const version = useLoaded((s) => (uid ? s.v[uid] : undefined)) ?? ORIGINAL;
     // (redraws when an answer arrives)
     useLoudness((s) => s.n);
 
     const level = webAudio?.level;
     // only where something plays it: the web player's level, or an iPhone's louder copies
     const used = web && (!!level || isIphoneBrowser());
-    const uid = song?._uniqueId;
-    // (an iPhone asks once whether this Hermes Music makes louder copies at all)
+    // (whether this Hermes Music measures songs at all: for the players and the settings)
     useEffect(() => {
-        if (web && hermes && isIphoneBrowser()) checkLoudSupport();
+        if (web && hermes) checkLoudSupport();
     }, [web, hermes]);
     useEffect(() => {
         if (!used || !evenOut || !hermes || radio) return;
         wantLoudness(comingUp());
     }, [used, evenOut, hermes, radio, uid, nextUid]);
 
-    // the even-out part only for library songs (not the radio, podcasts or files on this device); the boost for all
-    const even = !radio && isLibrarySong(song) ? gainFor(song.id) : undefined;
+    // the even-out part only for library songs in their original (not the radio, podcasts, files on this device or
+    // a version), held for the whole song; the boost for all, and it follows the setting at once
+    const even =
+        !radio && isLibrarySong(song) && version === ORIGINAL ? evenWhilePlaying(song) : undefined;
     const db = totalDb(even, evenOut, boost);
     useEffect(() => {
         if (!webAudio || !level) return;

@@ -9,7 +9,7 @@ import { useSetRating } from '/@/renderer/features/shared/hooks/use-set-rating';
 import { BOOSTS } from '/@/renderer/features/sour/loudness/loudness';
 import {
     LOUDNESS_HELP,
-    LOUDNESS_NEEDS,
+    useLoudnessNote,
     useLoudnessOff,
     useLoudnessSettings,
 } from '/@/renderer/features/sour/loudness/loudness-settings';
@@ -182,10 +182,11 @@ const SleepChips = () => {
 };
 
 // (0.17) under the volume: Even out quiet songs and Boost. On iPhones Hermes Music makes the louder copies, so an
-// older Hermes (or none) can't: the choices show greyed out with what they need
+// older Hermes (or none, or one that can't see its music) can't: the choices show greyed out with what they need
 const LoudnessChips = () => {
     const { boost, evenOut, setBoost, setEvenOut } = useLoudnessSettings();
     const off = useLoudnessOff();
+    const note = useLoudnessNote();
     return (
         <>
             <div className={styles.chips}>
@@ -206,7 +207,7 @@ const LoudnessChips = () => {
                     </Chip>
                 ))}
             </div>
-            <p className={styles.levelNote}>{off ? LOUDNESS_NEEDS : LOUDNESS_HELP}</p>
+            <p className={styles.levelNote}>{note ?? LOUDNESS_HELP}</p>
         </>
     );
 };
