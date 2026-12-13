@@ -44,8 +44,12 @@ const evenWhilePlaying = (song: QueueSong) => {
         if (held.size > 200) held.delete(held.keys().next().value as string);
     }
     if (!hit.settled) {
-        hit.even = gainFor(song);
-        hit.settled = hit.even !== undefined || Date.now() - hit.at >= SETTLE_MS;
+        // (the time first: an answer that comes later than that waits for the next start of the song)
+        if (Date.now() - hit.at >= SETTLE_MS) hit.settled = true;
+        else {
+            hit.even = gainFor(song);
+            hit.settled = hit.even !== undefined;
+        }
     }
     return hit.even;
 };

@@ -101,7 +101,14 @@ export const noteHermesDown = () => {
     downAt = Date.now();
 };
 
+// (a Hermes that couldn't see its music folder is asked again after a while: the folder may come back)
+let musicAt = 0;
+const MUSIC_AGAIN_MS = 5 * 60 * 1000;
 const sameHermes = (base: string) => {
+    const { supported, why } = useLoudness.getState();
+    if (supported === false && why === 'music' && Date.now() - musicAt > MUSIC_AGAIN_MS) {
+        useLoudness.setState({ supported: null, why: null });
+    }
     if (base === from) return;
     from = base;
     known.clear();
@@ -189,6 +196,7 @@ const askServer = async (base: string, server: string, ids: string[]) => {
         const body = (await res.json()) as { music?: unknown; songs?: Record<string, unknown> };
         if (base !== hermesBase()) return;
         if (body?.music === false) {
+            musicAt = Date.now();
             useLoudness.setState({ supported: false, why: 'music' });
             return;
         }

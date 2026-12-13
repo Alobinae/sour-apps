@@ -23,6 +23,23 @@ const MATCHED = 'sour-017-phone-volume';
 // (an app that ran before has its version saved: read before this start saves it, see release-notes-modal)
 const ranBefore = typeof localStorage !== 'undefined' && localStorage.getItem('version') !== null;
 
+// Android's media volume steps aren't even: roughly its standard curve, from a step to dB (step 0 is silence)
+const CURVE: [number, number][] = [
+    [1, -58],
+    [20, -40],
+    [60, -17],
+    [100, 0],
+];
+const dbOfStep = (step: number, steps: number) => {
+    const at = Math.max(1, Math.min(100, (step / steps) * 100));
+    for (let i = 1; i < CURVE.length; i++) {
+        const [x1, y1] = CURVE[i - 1];
+        const [x2, y2] = CURVE[i];
+        if (at <= x2) return y1 + ((at - x1) / (x2 - x1)) * (y2 - y1);
+    }
+    return 0;
+};
+
 export const matchPhoneVolumeOnce = () => {
     if (!isAndroidApp()) return;
     try {
@@ -42,7 +59,13 @@ export const matchPhoneVolumeOnce = () => {
                 // (the phone's own steps; an older app doesn't say, most phones have 15)
                 const steps = Number(r?.steps) > 0 ? Number(r.steps) : 15;
                 const at = Math.round(now * steps);
-                const to = Math.max(1, Math.round(at * (v / 100) ** 2));
+                // the app played (v/100)^2 as loud: that many dB lower, on the phone's own curve
+                const want = dbOfStep(at, steps) + 40 * Math.log10(Math.max(v, 1) / 100);
+                let to = 1;
+                for (let s = 1; s <= at; s++) {
+                    if (Math.abs(dbOfStep(s, steps) - want) < Math.abs(dbOfStep(to, steps) - want))
+                        to = s;
+                }
                 if (to < at) return sourMedia('setVolume', { value: to / steps });
                 return undefined;
             })
