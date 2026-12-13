@@ -344,7 +344,16 @@ export const IosUpdateNotice = () => {
             <span className={styles.noticeText}>
                 {`Sour Player ${newest} is out: update in SideStore`}
             </span>
-            <button aria-label="Close" className={styles.noticeClose} onClick={close} type="button">
+            {/* (closed as the finger lifts, too: a tap iOS takes for the end of a scroll gives no click) */}
+            <button
+                aria-label="Close"
+                className={styles.noticeClose}
+                onClick={close}
+                onPointerUp={(event) => {
+                    if (event.pointerType !== 'mouse') close();
+                }}
+                type="button"
+            >
                 <Icon icon="x" size={14} />
             </button>
         </div>

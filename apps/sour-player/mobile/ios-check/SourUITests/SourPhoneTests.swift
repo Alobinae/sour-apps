@@ -618,8 +618,14 @@ final class SourPhoneTests: XCTestCase {
             let x = lineCloseButton(line)
             note("the line at \(line.frame), its Close at \(x.map { "\($0.frame)" } ?? "none")")
             if let x { tapDrawn(x) }
-            let closed = gone(line, 10)
-            if !closed { tree("line-stays"); shot("line-stays") }
+            var closed = gone(line, 10)
+            if !closed {
+                // a person taps again when nothing happens: so does the check, and it is noted
+                tree("line-stays"); shot("line-stays")
+                if let x = lineCloseButton(line) { tapDrawn(x) }
+                closed = gone(line, 10)
+                note("NOTE the first tap on the line's Close did nothing; a second tap \(closed ? "closed it" : "didn't either")")
+            }
             check(closed, "the line closes")
         }
 

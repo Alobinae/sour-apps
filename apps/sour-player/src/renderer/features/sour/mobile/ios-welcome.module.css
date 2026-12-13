@@ -180,6 +180,8 @@
     height: 28px;
     padding: 0;
     color: inherit;
+    touch-action: manipulation;
+    cursor: pointer;
     background: color-mix(in srgb, var(--theme-colors-foreground, #fff) 10%, transparent);
     border: none;
     border-radius: 50%;
