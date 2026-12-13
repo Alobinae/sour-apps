@@ -338,7 +338,8 @@ const InstrumentalsRoute = () => {
     type Gather = { how: Play; key: string; stop: AbortController };
     const gather = useRef<Gather | null>(null);
     const [shownGather, setShownGather] = useState<Gather | null>(null);
-    const gathering = shownGather?.key === listKey;
+    // (a gathering that was called off shows nothing, also while its last lookups are still finishing)
+    const gathering = shownGather?.key === listKey && !shownGather.stop.signal.aborted;
     useEffect(
         () => () => {
             gather.current?.stop.abort();

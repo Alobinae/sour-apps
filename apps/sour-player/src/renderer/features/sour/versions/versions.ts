@@ -578,6 +578,11 @@ export const startWithVersion = (songId: string, version: string) => {
     pending = { at: Date.now(), songId, version };
 };
 export const setPick = (uniqueId: string, version: string) => picks.set(uniqueId, version);
+// a list whose songs say their own version (Library rows) is about to start: a pick still waiting from
+// somewhere else (a "replace the queue?" answered with no) must not be applied to it
+export const dropWaitingPick = () => {
+    pending = null;
+};
 
 // (0.17) A row of Library > Instrumentals / Versions plays its song in one version. That version rides on the
 // song itself, under this name, so it is already there when the queue hands the item to the player: a speaker

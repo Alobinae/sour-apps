@@ -89,7 +89,6 @@ const Sheet = ({ close }: { close: () => void }) => {
     const [value, setValue] = useState('');
     const [servers, setServers] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
-    const listRef = useRef<HTMLDivElement>(null);
     // Who put the selection where it is. cmdk re-selects a row by itself on every keystroke, so the
     // results only keep a selection the person made: with the arrows, or by moving the pointer.
     // Typing or another chip starts over.
@@ -98,6 +97,15 @@ const Sheet = ({ close }: { close: () => void }) => {
     const steppingRef = useRef(false);
     // where the pointer last was over the list (rows sliding under a still pointer are not a choice)
     const pointerRef = useRef<null | { x: number; y: number }>(null);
+    // where the pointer was before its newest move, anywhere in the window: a pointer coming in from outside
+    // the list counts at once, a first "move" that is only rows appearing under a resting pointer does not
+    const beforeRef = useRef<{
+        now: null | { x: number; y: number };
+        was: null | { x: number; y: number };
+    }>({
+        now: null,
+        was: null,
+    });
     const hotkey = useHotkeySettings().bindings.globalSearch?.hotkey;
 
     const q = typed.trim();
@@ -187,10 +195,18 @@ const Sheet = ({ close }: { close: () => void }) => {
         window.addEventListener('keydown', onKey, true);
         window.addEventListener('keyup', onKeyUp, true);
         window.addEventListener('blur', onKeyUp);
+        const onPointer = (event: PointerEvent) => {
+            beforeRef.current = {
+                now: { x: event.clientX, y: event.clientY },
+                was: beforeRef.current.now,
+            };
+        };
+        window.addEventListener('pointermove', onPointer, true);
         return () => {
             window.removeEventListener('keydown', onKey, true);
             window.removeEventListener('keyup', onKeyUp, true);
             window.removeEventListener('blur', onKeyUp);
+            window.removeEventListener('pointermove', onPointer, true);
         };
     }, [close, hotkey, servers]);
 
@@ -280,9 +296,9 @@ const Sheet = ({ close }: { close: () => void }) => {
                 }}
                 onPointerMoveCapture={(event) => {
                     // only a pointer that really moved onto a row chooses it
-                    const last = pointerRef.current;
+                    const last = pointerRef.current ?? beforeRef.current.was;
                     pointerRef.current = { x: event.clientX, y: event.clientY };
-                    if (last && last.x === event.clientX && last.y === event.clientY) {
+                    if (!last || (last.x === event.clientX && last.y === event.clientY)) {
                         // rows that slid under a still pointer (some engines report that as a move): kept
                         // from cmdk, which would select the row
                         event.stopPropagation();
@@ -293,7 +309,6 @@ const Sheet = ({ close }: { close: () => void }) => {
                         movedRef.current = true;
                     }
                 }}
-                ref={listRef}
             >
                 {servers ? (
                     <Servers close={close} q={q} />
@@ -302,7 +317,6 @@ const Sheet = ({ close }: { close: () => void }) => {
                         act={act}
                         close={close}
                         commands={commands}
-                        listRef={listRef}
                         movedRef={movedRef}
                         places={places}
                         q={q}

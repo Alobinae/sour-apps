@@ -3,6 +3,7 @@ import { isCancelledError, type QueryClient, useQueries } from '@tanstack/react-
 import { api } from '/@/renderer/api';
 import { songKeysFor } from '/@/renderer/features/sour/versions/version-keys';
 import {
+    dropWaitingPick,
     ROW_VERSION,
     setPick,
     type SongVersion,
@@ -332,6 +333,7 @@ export const playRows = (add: AddToQueue, rows: PlayRow[], how: Play, from?: Pla
         if (how === Play.NOW && startUid && state.getCurrentSong()?._uniqueId !== startUid)
             state.mediaPlay(startUid);
     };
+    dropWaitingPick();
     add(
         rows.map((row, i) => ({
             ...row.song,

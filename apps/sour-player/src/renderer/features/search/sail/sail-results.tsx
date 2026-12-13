@@ -62,7 +62,6 @@ interface SailResultsProps {
     act: (action: SailAction) => void;
     close: () => void;
     commands: SailAction[];
-    listRef: RefObject<HTMLDivElement | null>;
     // true once the person moved the selection themselves (arrows, pointer) for the text on show
     movedRef: RefObject<boolean>;
     places: SailAction[];
@@ -89,7 +88,6 @@ export const SailResults = ({
     act,
     close,
     commands,
-    listRef,
     movedRef,
     places,
     q,
@@ -164,7 +162,10 @@ export const SailResults = ({
     const shown = useMemo(() => ({}), [data, listsData, q, scope, settled, stale]);
     const shownRef = useRef<null | object>(null);
     useLayoutEffect(() => {
-        const list = listRef.current;
+        // (looked up on the page, not through a ref from the sheet: that ref is empty for a moment whenever
+        // the sheet itself renders again - cmdk hands React a new ref function each time, and this runs
+        // between the old one being let go and the new one set. That is every keystroke)
+        const list = document.querySelector<HTMLElement>('[cmdk-list][aria-label="Results"]');
         if (!list) return;
         const rows = Array.from(
             list.querySelectorAll<HTMLElement>('[cmdk-item]:not([data-disabled="true"])'),
@@ -179,8 +180,12 @@ export const SailResults = ({
             shownRef.current = shown;
             list.scrollTop = 0;
         }
-        if (valueOf(wanted) !== selected) select(valueOf(wanted));
-    }, [listRef, movedRef, select, selected, settled, shown]);
+        if (valueOf(wanted) !== selected) {
+            // (cmdk scrolled to the row it jumped from: the list goes back up with the selection)
+            list.scrollTop = 0;
+            select(valueOf(wanted));
+        }
+    }, [movedRef, select, selected, settled, shown]);
 
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const named = (name: string) => words.every((word) => name.toLowerCase().includes(word));
