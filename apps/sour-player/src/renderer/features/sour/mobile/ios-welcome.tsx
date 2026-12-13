@@ -270,19 +270,26 @@ const isNewer = (a: string, b: string) => {
     return false;
 };
 
-const newestBuild = async (hermes: string): Promise<string> => {
-    // an older app shows Hermes Music's own page: same address, so the page can ask itself
+// (Hermes Music 3.19 answers with the version this person may have: a brand-new line goes to admins first, and
+// `early` then says it isn't in the SideStore source yet, which lists it from its Saturday on)
+const newestBuild = async (hermes: string): Promise<{ early: boolean; version: string }> => {
+    const none = { early: false, version: '' };
+    // an older app shows Hermes Music's own page: same address, so the page can ask itself (with the admins'
+    // sour_early cookie)
     if (!BUNDLED && /^https?:$/.test(window.location.protocol)) {
         const res = await fetch(`${window.location.origin}/api/iphone.ipa?info=1`, {
             cache: 'no-store',
+            credentials: 'same-origin',
         });
-        if (!res.ok) return '';
+        if (!res.ok) return none;
         const json = await res.json();
-        return typeof json?.version === 'string' ? json.version : '';
+        return typeof json?.version === 'string'
+            ? { early: json.early === true, version: json.version }
+            : none;
     }
-    if (!hermes) return '';
+    if (!hermes) return none;
     const res = await sourMedia('newestApp', { hermes });
-    return typeof res?.version === 'string' ? res.version : '';
+    return typeof res?.version === 'string' ? { early: false, version: res.version } : none;
 };
 
 const readSeen = () => {
@@ -296,6 +303,7 @@ const readSeen = () => {
 export const IosUpdateNotice = () => {
     const url = useHermesUrl();
     const [newest, setNewest] = useState('');
+    const [early, setEarly] = useState(false);
     const [seen, setSeen] = useState(readSeen);
 
     useEffect(() => {
@@ -305,7 +313,10 @@ export const IosUpdateNotice = () => {
             try {
                 const [info, latest] = await Promise.all([sourMedia('info'), newestBuild(url)]);
                 const mine = typeof info?.version === 'string' ? info.version : '';
-                if (alive && latest && mine && isNewer(latest, mine)) setNewest(latest);
+                if (alive && latest.version && mine && isNewer(latest.version, mine)) {
+                    setNewest(latest.version);
+                    setEarly(latest.early);
+                }
             } catch {
                 // no answer: no line
             }
@@ -342,7 +353,9 @@ export const IosUpdateNotice = () => {
     return (
         <div className={styles.notice} role="status">
             <span className={styles.noticeText}>
-                {`Sour Player ${newest} is out: update in SideStore`}
+                {early
+                    ? `Sour Player ${newest} is out early for admins: get it on your Hermes Music page`
+                    : `Sour Player ${newest} is out: update in SideStore`}
             </span>
             {/* (closed as the finger lifts, too: a tap iOS takes for the end of a scroll gives no click) */}
             <button
