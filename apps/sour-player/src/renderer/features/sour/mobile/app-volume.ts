@@ -1,3 +1,5 @@
+import { create } from 'zustand';
+
 import { isAndroidApp, isNativeApp, sourMedia } from '/@/renderer/features/sour/mobile/android';
 import { usePlayerStoreBase, usePlayerVolume } from '/@/renderer/store';
 import { useSleepTimerStore } from '/@/renderer/store/sleep-timer.store';
@@ -6,14 +8,20 @@ import { useSleepTimerStore } from '/@/renderer/store/sleep-timer.store';
 // buttons both move it), so the app's own volume stays at full. It used to start at 30, and the player squares
 // it on the way to the speaker (30 -> 9%), so songs were far too quiet even with the phone at its loudest.
 // Only the sleep timer's fade in its last 20 seconds still turns it down. Computers keep their own volume.
-export const heldVolume = (volume: number, fading = useSleepTimerStore.getState().fading) =>
-    isNativeApp() && !fading ? 100 : volume;
+// Karaoke turns the song down by itself (the instrumental takes over): while it does, the app's volume counts
+export const useVolumeFree = create<{ on: boolean }>(() => ({ on: false }));
+export const heldVolume = (
+    volume: number,
+    fading = useSleepTimerStore.getState().fading,
+    free = useVolumeFree.getState().on,
+) => (isNativeApp() && !fading && !free ? 100 : volume);
 
 // the volume the player plays at (the app's own, or full on the phone apps)
 export const usePlayingVolume = () => {
     const volume = usePlayerVolume();
     const fading = useSleepTimerStore((s) => s.fading);
-    return heldVolume(volume, fading);
+    const free = useVolumeFree((s) => s.on);
+    return heldVolume(volume, fading, free);
 };
 
 // (0.17) Android, once: someone who had the app's volume at 30 would hear songs about 21 dB louder now that it

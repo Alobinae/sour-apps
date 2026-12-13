@@ -110,6 +110,13 @@ const decided = new Map<string, Given>();
 // per queue item: what was offered while it was next (the element can take that one by itself as the last ends)
 const offered = new Map<string, Given>();
 
+// a queue item that stopped playing decides again the next time it starts (Boost or Even out may have changed)
+export const forgetLoud = (uid: string | undefined) => {
+    if (!uid) return;
+    decided.delete(uid);
+    offered.delete(uid);
+};
+
 const remember = <T>(map: Map<string, T>, uid: string, entry: T) => {
     map.set(uid, entry);
     if (map.size > 200) map.delete(map.keys().next().value as string);

@@ -2,10 +2,11 @@
 // limiter and a last safety clip, so a song made louder has its very loudest moments held just under full scale
 // instead of crackling.
 
-// the limiter while something is raised. A compressor adds some loudness of its own (makeup gain, about +0.85 dB
-// here) and lets the first moment of a hit through, so it holds at -3 dB and the trim after it takes 1 dB off
+// the limiter while something is raised. A compressor adds some loudness of its own (makeup gain: in Chromium
+// 0.6 x what it takes off at full scale, 0.6 x 3 x (1 - 1/20) = about 1.7 dB here) and lets the first moment of a
+// hit through, so it holds at -3 dB and the trim after it takes that makeup back off
 export const LIMITER = { attack: 0.002, knee: 0, ratio: 20, release: 0.12, threshold: -3 };
-export const TRIM_DB = -1;
+export const TRIM_DB = -0.6 * -LIMITER.threshold * (1 - 1 / LIMITER.ratio);
 // and while nothing is: it does nothing at all (playback is exactly as without it)
 export const LIMITER_OFF = { ratio: 1, threshold: 0 };
 // what still gets past the limiter is clipped here (about -0.3 dBFS), only while something is raised

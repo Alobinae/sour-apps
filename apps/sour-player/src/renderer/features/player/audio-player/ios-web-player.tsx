@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { usePlayerEvents } from '/@/renderer/features/player/audio-player/hooks/use-player-events';
 import { useSongUrl } from '/@/renderer/features/player/audio-player/hooks/use-stream-url';
 import { setPlayerElement } from '/@/renderer/features/player/audio-player/player-elements';
-import { loudFallback, useLoudUrl } from '/@/renderer/features/sour/loudness/loud-copy';
+import { forgetLoud, loudFallback, useLoudUrl } from '/@/renderer/features/sour/loudness/loud-copy';
 import {
     inStep,
     loadedVersion,
@@ -173,6 +173,7 @@ export function IosWebPlayer() {
         // the song the element already holds (Play on an album whose first song was the one loaded, the same
         // song twice in a row): its address isn't loaded again, so it is put at its start by hand
         const sameSong = !taken && !!a.src && !!songId && songId === lastSong.current;
+        forgetLoud(lastUid.current);
         lastUid.current = uid;
         // (asked for this item before the element was given it: an older mark is another item's, or an earlier
         // turn of this one)

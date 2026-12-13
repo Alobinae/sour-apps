@@ -15,6 +15,7 @@ import {
     ShareCardButton,
 } from '/@/renderer/features/sour/components/extras104';
 import { HotTake } from '/@/renderer/features/sour/components/social10';
+import { heldVolume, useVolumeFree } from '/@/renderer/features/sour/mobile/app-volume';
 import { setKaraokeOff } from '/@/renderer/features/sour/stage/karaoke-off';
 import {
     myLanguage,
@@ -362,7 +363,10 @@ const KaraokeBacking = ({
         audio.preload = 'auto';
         audio.volume = 0;
         const player = () => usePlayerStoreBase.getState();
-        const original = player().player.volume;
+        // (the phone apps play at full whatever the app's volume says: karaoke starts from what is heard, and
+        // the app's volume counts while it runs)
+        const original = heldVolume(player().player.volume);
+        useVolumeFree.setState({ on: true });
         try {
             if (localStorage.getItem(SAVED_VOLUME) === null) {
                 localStorage.setItem(SAVED_VOLUME, String(original));
@@ -421,6 +425,7 @@ const KaraokeBacking = ({
             audio.removeAttribute('src');
             // the song comes straight back
             player().setVolume(original);
+            useVolumeFree.setState({ on: false });
             try {
                 localStorage.removeItem(SAVED_VOLUME);
             } catch {

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import { isIphoneBrowser } from '/@/renderer/features/player/audio-player/ios-web-player';
@@ -68,6 +68,12 @@ export const LoudnessHook = () => {
     const nextUid = usePlayerStoreBase((s) => s.getPlayerData().nextSong?._uniqueId);
     const radio = useIsRadioActive();
     const uid = song?._uniqueId;
+    // (an item that starts again, by repeat or Previous, takes a measurement that came while it was away)
+    const lastUid = useRef(uid);
+    if (uid !== lastUid.current) {
+        if (uid) held.delete(uid);
+        lastUid.current = uid;
+    }
     // (a version of the song is louder or quieter in its own way: only the boost while one plays)
     const version = useLoaded((s) => (uid ? s.v[uid] : undefined)) ?? ORIGINAL;
     // (redraws when an answer arrives)
