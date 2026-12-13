@@ -9,6 +9,11 @@ import {
     SettingOption,
     SettingsSection,
 } from '/@/renderer/features/settings/components/settings-section';
+import {
+    BoostControl,
+    EvenOutSwitch,
+    LOUDNESS_HELP,
+} from '/@/renderer/features/sour/loudness/loudness-settings';
 import { useCurrentServer, useMpvInitialized, usePlayerStatus } from '/@/renderer/store';
 import {
     usePlaybackSettings,
@@ -236,6 +241,21 @@ export const AudioSettings = memo(() => {
             ),
             description: t('setting.audioFadeOnStatusChange', { context: 'description' }),
             title: t('setting.audioFadeOnStatusChange'),
+        },
+        // Sour Player 0.17: done at the end of the web player's sound (not by mpv)
+        {
+            control: <EvenOutSwitch />,
+            description: LOUDNESS_HELP,
+            isHidden: settings.type !== PlayerType.WEB,
+            note: settings.webAudio ? undefined : 'Needs Web Audio (above)',
+            title: 'Even out quiet songs',
+        },
+        {
+            control: <BoostControl />,
+            description: 'Every song louder by this much.',
+            isHidden: settings.type !== PlayerType.WEB,
+            note: settings.webAudio ? undefined : 'Needs Web Audio (above)',
+            title: 'Boost',
         },
     ];
 

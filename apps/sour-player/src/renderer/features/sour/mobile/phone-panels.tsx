@@ -8,6 +8,7 @@ import { api } from '/@/renderer/api';
 import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import { useGroupPlayStore } from '/@/renderer/features/group-play/store/group-play.store';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
+import { LoudnessRows } from '/@/renderer/features/sour/loudness/loudness-settings';
 import { sourMedia } from '/@/renderer/features/sour/mobile/android';
 import { IosAddressSetting } from '/@/renderer/features/sour/mobile/ios-welcome';
 import {
@@ -295,6 +296,8 @@ const PhoneSettingsPanel = () => {
                 'Data saver',
                 'Smaller files (128 kbps) on mobile data, full quality on Wi-Fi.',
             )}
+            {/* (0.17) the same two as in Now Playing > More */}
+            <LoudnessRows />
             {row(
                 'lockLyrics',
                 'Lyrics on the lock screen',

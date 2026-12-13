@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { api } from '/@/renderer/api';
+import { isNativeApp } from '/@/renderer/features/sour/mobile/android';
 import { isBlockedSong, useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { getServerById, useAuthStore } from '/@/renderer/store';
 import { addToQueueByData, usePlayerStoreBase } from '/@/renderer/store/player.store';
@@ -167,7 +168,9 @@ export const PlaybackWatcher = () => {
             if (abLoop && song && abLoop.id === song.id && abLoop.b > abLoop.a && ts >= abLoop.b) {
                 p.mediaSeekToTimestamp(abLoop.a);
             }
-            if (!volumeMemory || !song) return;
+            // (0.17) not on the phone apps: they play at full and the phone's own volume is the one that moves
+            // (see app-volume)
+            if (!volumeMemory || !song || isNativeApp()) return;
             if (song.id !== lastSong) {
                 lastSong = song.id;
                 const v = songVolumes?.[song.id];

@@ -10,6 +10,7 @@ import { convertToLogVolume } from '/@/renderer/features/player/audio-player/uti
 import { useWebAudio } from '/@/renderer/features/player/hooks/use-webaudio';
 import { useRadioStore } from '/@/renderer/features/radio/hooks/use-radio-player';
 import { isNativeApp } from '/@/renderer/features/sour/mobile/android';
+import { heldVolume } from '/@/renderer/features/sour/mobile/app-volume';
 import { offlineUrl } from '/@/renderer/features/sour/mobile/offline';
 import { phoneTranscode } from '/@/renderer/features/sour/mobile/phone-store';
 import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
@@ -223,7 +224,7 @@ const follow = (voice: Voice, target: number, playing: boolean, tight: boolean) 
         media.webkitPreservesPitch = pitch;
     }
     if (!isIphoneBrowser())
-        el.volume = convertToLogVolume(Math.max(0, Math.min(100, volume)) / 100);
+        el.volume = convertToLogVolume(Math.max(0, Math.min(100, heldVolume(volume))) / 100);
     el.muted = muted;
     if (!playing || target < 0 || (el.duration > 0 && target > el.duration - 0.05)) {
         if (!el.paused) el.pause();

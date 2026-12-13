@@ -702,6 +702,22 @@ button.from-name {
     opacity: 0.45;
 }
 
+/* (0.17) a row's name in front of its chips (Boost) */
+.chips-label {
+    align-self: center;
+    margin-right: 2px;
+    font-size: 14px;
+    font-weight: 650;
+    color: var(--sail-muted);
+}
+
+.level-note {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--sail-muted);
+}
+
 .chip:focus-visible,
 .tile:focus-visible {
     outline: 2px solid var(--sail-accent);

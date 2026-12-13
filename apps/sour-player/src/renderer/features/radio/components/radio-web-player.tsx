@@ -13,7 +13,8 @@ import {
     useRadioPlayer,
     useRadioStore,
 } from '/@/renderer/features/radio/hooks/use-radio-player';
-import { usePlaybackSettings, usePlayerMuted, usePlayerVolume } from '/@/renderer/store';
+import { heldVolume, usePlayingVolume } from '/@/renderer/features/sour/mobile/app-volume';
+import { usePlaybackSettings, usePlayerMuted } from '/@/renderer/store';
 import { toast } from '/@/shared/components/toast/toast';
 import { PlayerStatus } from '/@/shared/types/types';
 
@@ -24,7 +25,8 @@ export function RadioWebPlayer() {
     const { setCurrentStreamUrl, setIsPlaying, setStationName } = actions;
     const isRadioActive = useIsRadioActive();
     const isMuted = usePlayerMuted();
-    const volume = usePlayerVolume();
+    // (full on the phone apps, see app-volume)
+    const volume = usePlayingVolume();
     const { preservePitch } = usePlaybackSettings();
     const { webAudio } = useWebAudio();
 
@@ -38,7 +40,7 @@ export function RadioWebPlayer() {
     usePlayerEvents(
         {
             onPlayerVolume: (properties) => {
-                const volume = properties.volume;
+                const volume = heldVolume(properties.volume);
                 playerRef.current?.setVolume(volume);
             },
         },

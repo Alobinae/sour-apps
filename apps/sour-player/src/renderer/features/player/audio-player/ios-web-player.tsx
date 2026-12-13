@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { usePlayerEvents } from '/@/renderer/features/player/audio-player/hooks/use-player-events';
 import { useSongUrl } from '/@/renderer/features/player/audio-player/hooks/use-stream-url';
 import { setPlayerElement } from '/@/renderer/features/player/audio-player/player-elements';
+import { loudFallback, useLoudUrl } from '/@/renderer/features/sour/loudness/loud-copy';
 import {
     inStep,
     loadedVersion,
@@ -77,11 +78,12 @@ export function IosWebPlayer() {
     const song = num === 1 ? player1 : player2;
     const { mediaAutoNext, setTimestamp } = usePlayerActions();
     const { transcode } = usePlaybackSettings();
-    const url = useSongUrl(song, true, transcode);
+    // (0.17) Even out and Boost: Hermes Music's louder copy where that applies, else the stream as before
+    const url = useLoudUrl(song, useSongUrl(song, true, transcode), true);
     // (0.16) the next song's address, ready before this one ends: iOS only lets the next song start by
     // itself (screen off, app in the background) in the very moment the last one ends
     const upcoming = nextSong && nextSong._uniqueId !== song?._uniqueId ? nextSong : undefined;
-    const nextUrl = useSongUrl(upcoming, false, transcode);
+    const nextUrl = useLoudUrl(upcoming, useSongUrl(upcoming, false, transcode), false);
     const repeat = usePlayerRepeat();
     const volume = usePlayerVolume();
     const muted = usePlayerMuted();
@@ -380,6 +382,25 @@ export function IosWebPlayer() {
         [],
     );
 
+    // (0.17) Hermes Music's louder copy broke off (or won't load): the usual stream from the same moment, once
+    // for this queue item. True when that was it.
+    const fallBack = () => {
+        const a = audio.current;
+        if (!a) return false;
+        const stream = loudFallback(lastUid.current, a.src);
+        if (!stream) return false;
+        // (where it was, or was still heading: a version switch back to the original, the last session's place)
+        const at = carry.current?.at ?? landing.current?.at ?? a.currentTime;
+        ours.current = Date.now();
+        dropCarry(carry);
+        a.src = stream;
+        a.load();
+        heard.current = false;
+        if (at > 0.5) land(a, at);
+        if (latest.current.status === PlayerStatus.PLAYING) playRef.current(a);
+        return true;
+    };
+
     // (0.16) a song that breaks off (the phone changed networks, the server hiccuped): picked up again from
     // the same moment a few times, then the next song - instead of silence in the middle of a playlist
     const recover = () => {
@@ -480,7 +501,9 @@ export function IosWebPlayer() {
                     playRef.current(a);
                 }
             }}
-            onError={recover}
+            onError={() => {
+                if (!fallBack()) recover();
+            }}
             onPause={() => {
                 // iOS paused it (a call, Siri, headphones pulled out, another app's sound): the app says so
                 // too. Without this the button still showed "pause" and took two taps to play again

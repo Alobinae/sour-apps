@@ -17,6 +17,9 @@ interface SleepTimerActions {
 interface SleepTimerState {
     /** Whether the timer is currently active */
     active: boolean;
+    /** (Sour Player 0.17) the timer is fading the volume out (its last 20 seconds): the phone apps, which
+     * otherwise hold their own volume at full, let it fade */
+    fading: boolean;
     /** The mode of the timer */
     mode: SleepTimerMode;
     /** Remaining seconds (only ticks while playing) */
@@ -37,6 +40,7 @@ export const useSleepTimerStore = createWithEqualityFn<SleepTimerActions & Sleep
                 targetAlbumId: null,
             });
         },
+        fading: false,
         mode: 'timed',
         remaining: 0,
 

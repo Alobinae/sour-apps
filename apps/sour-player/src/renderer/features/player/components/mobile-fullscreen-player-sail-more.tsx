@@ -6,6 +6,13 @@ import styles from './mobile-fullscreen-player-sail.module.css';
 import { useGroupPlayStore } from '/@/renderer/features/group-play/store/group-play.store';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { useSetRating } from '/@/renderer/features/shared/hooks/use-set-rating';
+import { BOOSTS } from '/@/renderer/features/sour/loudness/loudness';
+import {
+    LOUDNESS_HELP,
+    LOUDNESS_NEEDS,
+    useLoudnessOff,
+    useLoudnessSettings,
+} from '/@/renderer/features/sour/loudness/loudness-settings';
 import { setNowPlaying } from '/@/renderer/features/sour/mobile/phone-store';
 import { PhoneVolume } from '/@/renderer/features/sour/mobile/phone-tabs';
 import { isPodcast } from '/@/renderer/features/sour/podcasts/podcast-id';
@@ -174,6 +181,36 @@ const SleepChips = () => {
     );
 };
 
+// (0.17) under the volume: Even out quiet songs and Boost. On iPhones Hermes Music makes the louder copies, so an
+// older Hermes (or none) can't: the choices show greyed out with what they need
+const LoudnessChips = () => {
+    const { boost, evenOut, setBoost, setEvenOut } = useLoudnessSettings();
+    const off = useLoudnessOff();
+    return (
+        <>
+            <div className={styles.chips}>
+                <Chip disabled={off} on={evenOut && !off} onClick={() => setEvenOut(!evenOut)}>
+                    Even out quiet songs
+                </Chip>
+            </div>
+            <div className={styles.chips}>
+                <span className={styles.chipsLabel}>Boost</span>
+                {BOOSTS.map((db) => (
+                    <Chip
+                        disabled={off}
+                        key={db}
+                        on={boost === db && !off}
+                        onClick={() => setBoost(db)}
+                    >
+                        {db ? `+${db}` : 'Off'}
+                    </Chip>
+                ))}
+            </div>
+            <p className={styles.levelNote}>{off ? LOUDNESS_NEEDS : LOUDNESS_HELP}</p>
+        </>
+    );
+};
+
 // simple mode (Look > Simple): the same sheet without speed and ratings
 export const MoreSheet = ({
     onClose,
@@ -312,6 +349,7 @@ export const MoreSheet = ({
                     <div className={styles.volume}>
                         <PhoneVolume />
                     </div>
+                    <LoudnessChips />
                 </Section>
 
                 {showRatings && !podcast && !simple && <PhoneRating />}

@@ -301,6 +301,9 @@ export type WebAudio = {
     // Sour Player 0.15: per player, a volume the version switch fades and a left/right for split ears
     ducks?: GainNode[];
     gains: GainNode[];
+    // Sour Player 0.17: at the very end, Even out quiet songs and Boost (a gain), and a limiter so a song made
+    // louder never clips (see features/sour/loudness)
+    level?: { gain: GainNode; limiter: DynamicsCompressorNode };
     pans?: StereoPannerNode[];
     visualizerInputs?: AudioNode[];
 };

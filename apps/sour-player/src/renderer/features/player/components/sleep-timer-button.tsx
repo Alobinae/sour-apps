@@ -5,6 +5,7 @@ import styles from './sleep-timer-button.module.css';
 
 import { usePlayerEvents } from '/@/renderer/features/player/audio-player/hooks/use-player-events';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
+import { isNativeApp } from '/@/renderer/features/sour/mobile/android';
 import {
     usePlayerShuffle,
     usePlayerStatus,
@@ -133,7 +134,10 @@ const useSleepTimer = () => {
                 if (fadeFrom.current !== null) {
                     const volume = fadeFrom.current;
                     fadeFrom.current = null;
-                    window.setTimeout(() => usePlayerStoreBase.getState().setVolume(volume), 800);
+                    window.setTimeout(() => {
+                        usePlayerStoreBase.getState().setVolume(volume);
+                        useSleepTimerStore.setState({ fading: false });
+                    }, 800);
                 }
             } else {
                 const left = remaining - elapsedSeconds;
@@ -141,7 +145,14 @@ const useSleepTimer = () => {
                 // fade out over the last 20 seconds instead of stopping mid-song
                 if (left <= 20) {
                     const store = usePlayerStoreBase.getState();
-                    if (fadeFrom.current === null) fadeFrom.current = store.player.volume;
+                    if (fadeFrom.current === null) {
+                        // (0.17) the phone apps play at full (see app-volume): the fade starts from there,
+                        // and the app's own volume is let go of until it has ended
+                        if (isNativeApp()) {
+                            fadeFrom.current = 100;
+                            useSleepTimerStore.setState({ fading: true });
+                        } else fadeFrom.current = store.player.volume;
+                    }
                     store.setVolume(Math.round((fadeFrom.current * left) / 20));
                 }
             }
@@ -149,6 +160,18 @@ const useSleepTimer = () => {
 
         return () => window.clearInterval(interval);
     }, [active, cancelTimer, mode, setRemaining, status]);
+
+    // (0.17) the phone apps: a timer called off in its last 20 seconds gives the volume back at full at once
+    // (this runs when the timer stops; one that ran out does so a moment after the pause, above)
+    useEffect(() => {
+        const fade = fadeFrom;
+        return () => {
+            if (fade.current === null || !isNativeApp()) return;
+            fade.current = null;
+            usePlayerStoreBase.getState().setVolume(100);
+            useSleepTimerStore.setState({ fading: false });
+        };
+    }, []);
 
     usePlayerEvents(
         {

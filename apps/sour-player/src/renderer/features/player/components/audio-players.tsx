@@ -41,6 +41,8 @@ import { RemoteQueuePushHook } from '/@/renderer/features/remote/hooks/use-remot
 import { RemoteRadioPushHook } from '/@/renderer/features/remote/hooks/use-remote-radio-push';
 import { RemoteSettingsPushHook } from '/@/renderer/features/remote/hooks/use-remote-settings-push';
 import { ComponentErrorBoundary } from '/@/renderer/features/shared/components/component-error-boundary';
+import { createLevel } from '/@/renderer/features/sour/loudness/level';
+import { LoudnessHook } from '/@/renderer/features/sour/loudness/loudness-hook';
 import { AndroidMediaHook } from '/@/renderer/features/sour/mobile/android-media';
 import { isIphone } from '/@/renderer/features/sour/mobile/ios-look';
 import { createReverb } from '/@/renderer/features/sour/stage/reverb';
@@ -162,6 +164,7 @@ export const AudioPlayers = () => {
             <RadioMetadataHook />
             <VisualizerSystemAudioBridgeHook />
             <AutosaveHook />
+            <LoudnessHook />
             <AudioPlayersContent
                 audioContext={audioContext}
                 audioDeviceId={audioDeviceId}
@@ -301,13 +304,19 @@ const AudioPlayersContent = ({
         // Sour Player 0.13: reverb at the very end (off unless picked in the Stage)
         const reverb = createReverb(context);
         compressorNode.connect(reverb.input);
-        reverb.output.connect(context.destination);
+
+        // Sour Player 0.17: after everything, Even out and Boost, then a limiter (does nothing until a song is
+        // made louder; set by LoudnessHook)
+        const level = createLevel(context);
+        reverb.output.connect(level.gain);
+        level.limiter.connect(context.destination);
 
         setWebAudio?.({
             context,
             dsp: { compressor: compressorNode, eqFilters, preampGain },
             ducks,
             gains,
+            level,
             pans,
         });
 

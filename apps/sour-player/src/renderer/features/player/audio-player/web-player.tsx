@@ -17,6 +17,7 @@ import { setPlayerElement } from '/@/renderer/features/player/audio-player/playe
 import { PlayerOnProgressProps } from '/@/renderer/features/player/audio-player/types';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { useWebAudio } from '/@/renderer/features/player/hooks/use-webaudio';
+import { heldVolume, usePlayingVolume } from '/@/renderer/features/sour/mobile/app-volume';
 import { takeReloadSeek } from '/@/renderer/features/sour/versions/versions';
 import {
     useMpvSettings,
@@ -27,7 +28,6 @@ import {
     usePlayerProperties,
     usePlayerRepeat,
     usePlayerStoreBase,
-    usePlayerVolume,
 } from '/@/renderer/store';
 import { toast } from '/@/shared/components/toast/toast';
 import { QueueSong } from '/@/shared/types/domain-types';
@@ -51,7 +51,8 @@ export function WebPlayer() {
 
     const { crossfadeDuration, crossfadeStyle, speed, transitionType } = usePlayerProperties();
     const isMuted = usePlayerMuted();
-    const volume = usePlayerVolume();
+    // (full on the phone apps: there the phone's own volume is the one people move, see app-volume)
+    const volume = usePlayingVolume();
     const { audioFadeOnStatusChange, preservePitch, transcode } = usePlaybackSettings();
 
     const pendingLocalSeekRef = useRef(-1);
@@ -385,7 +386,7 @@ export function WebPlayer() {
                 }
             },
             onPlayerVolume: (properties) => {
-                const volume = properties.volume;
+                const volume = heldVolume(properties.volume);
                 playerRef.current?.setVolume(volume);
             },
             onQueueCleared: () => {

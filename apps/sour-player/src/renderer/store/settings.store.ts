@@ -733,8 +733,12 @@ const PlayerFilterSchema = z.object({
 const PlaybackSettingsSchema = z.object({
     audioDeviceId: z.string().nullable().optional(),
     audioFadeOnStatusChange: z.boolean(),
+    // Sour Player 0.17: every song louder by this many dB (very loud parts are held back so they don't crackle)
+    boostDb: z.union([z.literal(0), z.literal(3), z.literal(6), z.literal(9)]),
     compressor: CompressorSettingsSchema,
     equalizer: EqSettingsSchema,
+    // Sour Player 0.17: quiet songs played louder, as loud as the rest (Hermes Music measures them)
+    evenOut: z.boolean(),
     filters: z.array(PlayerFilterSchema),
     mediaSession: z.boolean(),
     mpvAudioDeviceId: z.string().nullable().optional(),
@@ -2141,6 +2145,7 @@ const initialState: SettingsState = {
     playback: {
         audioDeviceId: undefined,
         audioFadeOnStatusChange: true,
+        boostDb: 0,
         compressor: {
             attack: 20,
             enabled: false,
@@ -2168,6 +2173,7 @@ const initialState: SettingsState = {
             enabled: false,
             preamp: 0,
         },
+        evenOut: true,
         filters: [],
         mediaSession: false,
         mpvAudioDeviceId: undefined,
@@ -3148,10 +3154,17 @@ export const useSettingsStore = createWithEqualityFn<SettingsSlice>()(
                     );
                 }
 
+                if (version < 43 && state.playback) {
+                    // Sour Player 0.17: Even out quiet songs (on) and Boost (off), also in settings saved to a file
+                    // before (a loaded file is checked against the list of settings)
+                    state.playback.evenOut ??= true;
+                    state.playback.boostDb ??= 0;
+                }
+
                 return persistedState;
             },
             name: 'store_settings',
-            version: 42,
+            version: 43,
         },
     ),
 );
