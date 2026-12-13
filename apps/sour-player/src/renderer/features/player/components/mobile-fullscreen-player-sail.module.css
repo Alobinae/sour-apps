@@ -697,6 +697,12 @@ button.from-name {
     fill: currentcolor;
 }
 
+/* the chosen one (.on comes earlier in this file, so .chip's own background would hide it) */
+.chip.on {
+    color: var(--sail-on-accent);
+    background: var(--sail-accent);
+}
+
 .chip:disabled {
     cursor: default;
     opacity: 0.45;

@@ -29,8 +29,13 @@ export const useLoudnessNote = () => {
     useEffect(() => {
         if (hermes) checkLoudSupport();
     }, [hermes]);
+    // (away from iPhones Boost works without Hermes: only Even out needs it)
+    const what = isIphoneBrowser() ? '' : 'Even out: ';
     if (!hermes) return isIphoneBrowser() ? LOUDNESS_NEEDS : null;
-    return why === 'music' ? LOUDNESS_NO_MUSIC : why === 'old' ? LOUDNESS_NEEDS : null;
+    if (why === 'music') return `${what}${LOUDNESS_NO_MUSIC}`;
+    return why === 'old'
+        ? `${isIphoneBrowser() ? 'Needs' : 'Even out needs'} Hermes Music 3.19 or newer`
+        : null;
 };
 
 // On iPhones the louder songs are copies Hermes Music makes: without Hermes (or with an older one, or one that
