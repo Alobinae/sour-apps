@@ -122,11 +122,12 @@ const ParticleCanvas = ({ kind }: { kind: Particles }) => {
         };
         fit();
         window.addEventListener('resize', fit);
-        let bits = Array.from({ length: COUNT[kind] }, () => spawn(kind, w, h, true));
+        const bits = Array.from({ length: COUNT[kind] }, () => spawn(kind, w, h, true));
         let sparks: { hue: number; life: number; vx: number; vy: number; x: number; y: number }[] =
             [];
         let nextBurst = 0;
         let frame = 0;
+        let wait: ReturnType<typeof setTimeout> | undefined;
         let last = performance.now();
         // the app's panels: holiday bits keep to the empty space around them
         let zones: DOMRect[] = [];
@@ -136,6 +137,13 @@ const ParticleCanvas = ({ kind }: { kind: Particles }) => {
                 (r) => x > r.left - 12 && x < r.right + 12 && y > r.top - 12 && y < r.bottom + 12,
             );
         const draw = (now: number) => {
+            // phones hide the canvas (sour-phone.css): don't draw there, just look again in a second
+            if (document.documentElement.classList.contains('sour-phone')) {
+                wait = setTimeout(() => {
+                    frame = requestAnimationFrame(draw);
+                }, 1000);
+                return;
+            }
             frame = requestAnimationFrame(draw);
             // about 30 frames a second is plenty for drifting decorations
             if (document.hidden || now - last < 31) return;
@@ -174,13 +182,15 @@ const ParticleCanvas = ({ kind }: { kind: Particles }) => {
                 }
                 return;
             }
-            bits = bits.map((b) => {
+            // moved in place (no new array every frame)
+            for (let i = 0; i < bits.length; i++) {
+                const b = bits[i];
                 b.a += b.spin * dt;
                 b.x += (b.vx + Math.sin(now / 1400 + b.hue) * 0.25) * dt;
                 b.y += b.vy * dt;
                 const gone = b.y > h + 40 || b.y < -60 || b.x > w + 60 || b.x < -80;
-                return gone ? spawn(kind, w, h, false) : b;
-            });
+                if (gone) bits[i] = spawn(kind, w, h, false);
+            }
             if (now - zonesAt > 1000) {
                 zonesAt = now;
                 zones = [
@@ -194,13 +204,19 @@ const ParticleCanvas = ({ kind }: { kind: Particles }) => {
                     .map((sel) => document.querySelector(sel)?.getBoundingClientRect())
                     .filter((r): r is DOMRect => !!r && r.width > 0);
             }
-            for (const b of bits) {
-                if (kind === 'snow') {
-                    ctx.fillStyle = 'rgb(255 255 255 / 75%)';
-                    ctx.beginPath();
+            if (kind === 'snow') {
+                // all the flakes in one path and one fill
+                ctx.fillStyle = 'rgb(255 255 255 / 75%)';
+                ctx.beginPath();
+                for (const b of bits) {
+                    ctx.moveTo(b.x + b.size, b.y);
                     ctx.arc(b.x, b.y, b.size, 0, Math.PI * 2);
-                    ctx.fill();
-                } else if (kind === 'confetti') {
+                }
+                ctx.fill();
+                return;
+            }
+            for (const b of bits) {
+                if (kind === 'confetti') {
                     ctx.save();
                     ctx.translate(b.x, b.y);
                     ctx.rotate(b.a);
@@ -222,6 +238,7 @@ const ParticleCanvas = ({ kind }: { kind: Particles }) => {
         frame = requestAnimationFrame(draw);
         return () => {
             cancelAnimationFrame(frame);
+            clearTimeout(wait);
             window.removeEventListener('resize', fit);
         };
     }, [kind]);
