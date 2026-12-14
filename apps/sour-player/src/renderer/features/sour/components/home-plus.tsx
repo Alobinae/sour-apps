@@ -58,6 +58,7 @@ const usePlayRandom = () => {
                     query: { limit: 40, played: Played.All, ...query },
                     serverId,
                 }),
+                gcTime: 0, // a one-off list: not kept
                 queryKey: ['sour-random-mix', Date.now(), query],
             });
             let items: Song[] = res.items;
@@ -69,6 +70,7 @@ const usePlayRandom = () => {
                             query: { limit: 40, played: Played.All },
                             serverId,
                         }),
+                        gcTime: 0, // a one-off list: not kept
                         queryKey: ['sour-random-mix', Date.now()],
                     })
                 ).items;
@@ -708,6 +710,7 @@ export const SongRoulette = () => {
         if (!serverId) return [];
         const res = await qc.fetchQuery({
             ...songsQueries.random({ query: { limit: 8, played: Played.All }, serverId }),
+            gcTime: 0, // a one-off list: not kept
             queryKey: ['sour-roulette', Date.now()],
         });
         setSongs(res.items);

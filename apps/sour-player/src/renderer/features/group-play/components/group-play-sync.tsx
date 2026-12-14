@@ -380,6 +380,7 @@ export const GroupPlaySync = () => {
                     query: { limit: 10, played: Played.All, ...extra },
                     serverId,
                 }),
+                gcTime: 0, // a one-off list: not kept
                 queryKey: ['group-radio-fill', Date.now(), extra],
             });
         const fill = async () => {

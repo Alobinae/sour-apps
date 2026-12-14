@@ -437,6 +437,7 @@ const SmartPlaylists = () => {
         if (!serverId) return;
         const res = await queryClient.fetchQuery({
             ...songsQueries.random({ query: { limit: 100, played: Played.All }, serverId }),
+            gcTime: 0, // a one-off list: not kept
             queryKey: ['never-played', Date.now()],
         });
         const fresh = res.items.filter((s) => !plays[s.id]).slice(0, 30);
