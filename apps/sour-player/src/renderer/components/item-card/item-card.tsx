@@ -69,6 +69,7 @@ export interface ItemCardProps {
     data: Album | AlbumArtist | Artist | Genre | Playlist | Song | undefined;
     enableDrag?: boolean;
     enableExpansion?: boolean;
+    enableImageViewport?: boolean;
     enableMultiSelect?: boolean;
     enableNavigation?: boolean;
     imageAsLink?: boolean;
@@ -86,6 +87,7 @@ export const ItemCard = ({
     data,
     enableDrag,
     enableExpansion,
+    enableImageViewport,
     enableMultiSelect,
     enableNavigation = true,
     imageAsLink,
@@ -115,6 +117,7 @@ export const ItemCard = ({
                     data={data}
                     enableDrag={enableDrag}
                     enableExpansion={enableExpansion}
+                    enableImageViewport={enableImageViewport}
                     enableMultiSelect={enableMultiSelect}
                     enableNavigation={enableNavigation}
                     imageAsLink={imageAsLink}
@@ -138,6 +141,7 @@ export const ItemCard = ({
                     data={data}
                     enableDrag={enableDrag}
                     enableExpansion={enableExpansion}
+                    enableImageViewport={enableImageViewport}
                     enableMultiSelect={enableMultiSelect}
                     enableNavigation={enableNavigation}
                     imageAsLink={imageAsLink}
@@ -162,6 +166,7 @@ export const ItemCard = ({
                     data={data}
                     enableDrag={enableDrag}
                     enableExpansion={enableExpansion}
+                    enableImageViewport={enableImageViewport}
                     enableNavigation={enableNavigation}
                     imageAsLink={imageAsLink}
                     imageFetchPriority={imageFetchPriority}
@@ -499,6 +504,7 @@ const CompactItemCard = ({
     data,
     enableDrag,
     enableExpansion,
+    enableImageViewport,
     enableMultiSelect,
     enableNavigation,
     imageAsLink,
@@ -661,6 +667,7 @@ const CompactItemCard = ({
                     data={data}
                     dragRef={ref}
                     enableExpansion={enableExpansion}
+                    enableViewport={enableImageViewport}
                     imageFetchPriority={imageFetchPriority}
                     internalState={internalState}
                     isDragging={isDragging}
@@ -762,6 +769,7 @@ const DefaultItemCard = ({
     controls,
     data,
     enableExpansion,
+    enableImageViewport,
     enableNavigation,
     imageAsLink,
     imageFetchPriority,
@@ -856,6 +864,7 @@ const DefaultItemCard = ({
                     controls={controls}
                     data={data}
                     enableExpansion={enableExpansion}
+                    enableViewport={enableImageViewport}
                     imageFetchPriority={imageFetchPriority}
                     internalState={internalState}
                     isRound={isRound}
@@ -969,6 +978,7 @@ const PosterItemCard = ({
     data,
     enableDrag,
     enableExpansion,
+    enableImageViewport,
     enableMultiSelect,
     enableNavigation,
     imageAsLink,
@@ -1130,6 +1140,7 @@ const PosterItemCard = ({
                     data={data}
                     dragRef={ref}
                     enableExpansion={enableExpansion}
+                    enableViewport={enableImageViewport}
                     imageFetchPriority={imageFetchPriority}
                     internalState={internalState}
                     isDragging={isDragging}
@@ -1168,6 +1179,7 @@ const PosterItemCard = ({
                     controls={controls}
                     data={data}
                     enableExpansion={enableExpansion}
+                    enableImageViewport={enableImageViewport}
                     enableNavigation={enableNavigation}
                     handleContextMenu={handleContextMenu}
                     handleImageClick={handleImageClick}
