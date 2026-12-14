@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client';
 import { loadLanguage } from '/@/i18n/i18n';
 import { App } from '/@/renderer/app';
 import { RestoreGate } from '/@/renderer/auth/restore-gate';
+import { uiOf } from '/@/renderer/features/sour/skins/look-kind';
 import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { queryClient } from '/@/renderer/lib/react-query';
 import { useSettingsStore } from '/@/renderer/store/settings.store';
@@ -85,7 +86,7 @@ if (isElectron()) document.documentElement.classList.add('sour-desktop-app');
 
 // Start fetching the Sail look (the default) now, alongside the login restore, instead of after it
 // (same path as the lazy() in default-layout.tsx, so it's the same part)
-if (useSourStore.getState().look.ui === 'sail') {
+if (uiOf(useSourStore.getState().look) === 'sail') {
     import('/@/renderer/features/sour/sail/sail-layout').catch(() => {});
 }
 
