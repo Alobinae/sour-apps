@@ -183,12 +183,24 @@ export const SocialWatchers = () => {
                 .catch(() => {});
         check();
         const poll = setInterval(check, 120000);
-        const tick = setInterval(() => setNow(Date.now()), 1000);
-        return () => {
-            clearInterval(poll);
-            clearInterval(tick);
-        };
+        return () => clearInterval(poll);
     }, [url]);
+    // the clock only ticks every second in the last hour before a recap night (the countdown),
+    // until just after it starts; before that one timer waits for that hour
+    useEffect(() => {
+        const at = night.at;
+        if (!at) return undefined;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const step = () => {
+            const t = Date.now();
+            setNow(t);
+            if (t > at + 5000) return;
+            const untilHour = at - 3600000 - t;
+            timer = setTimeout(step, untilHour > 1000 ? Math.min(untilHour, 2 ** 31 - 1) : 1000);
+        };
+        step();
+        return () => clearTimeout(timer);
+    }, [night.at]);
     useEffect(() => {
         if (
             night.at &&
