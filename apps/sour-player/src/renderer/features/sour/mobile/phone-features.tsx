@@ -271,6 +271,7 @@ export const PhoneFeatures = () => {
                 const list = (await queryClient.fetchQuery({
                     queryFn: () => fetchRequests(base),
                     queryKey: requestsKey(base),
+                    retry: false,
                     staleTime: 25000,
                 })) as unknown as {
                     artist?: string;
@@ -303,6 +304,7 @@ export const PhoneFeatures = () => {
                 const people = await queryClient.fetchQuery({
                     queryFn: () => sourApi.list(base),
                     queryKey: ['sour-profiles', base],
+                    retry: false,
                     staleTime: 15000,
                 });
                 for (const p of people as {

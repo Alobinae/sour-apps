@@ -154,6 +154,7 @@ export const SourPresence = () => {
                 .fetchQuery({
                     queryFn: () => sourApi.me(url, me),
                     queryKey: ['sour-me', url, me.id],
+                    retry: false,
                     staleTime: 60000,
                 })
                 .then((p) => {

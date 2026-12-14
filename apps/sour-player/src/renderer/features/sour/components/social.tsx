@@ -655,6 +655,7 @@ export const SocialWatcher = () => {
                 .fetchQuery({
                     queryFn: () => fetchRequests(url),
                     queryKey: requestsKey(url),
+                    retry: false,
                     staleTime: 25000,
                 })
                 .then((rows) => {
