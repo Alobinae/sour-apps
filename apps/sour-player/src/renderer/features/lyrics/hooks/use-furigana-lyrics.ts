@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 
-import * as lyricsApi from '/@/lyrics-conversion-api';
 import {
     alignFuriganaToWordCues,
     alignRomajiTokensToWordCues,
@@ -10,9 +9,14 @@ import {
 import { normalizeLyrics } from '/@/renderer/features/lyrics/api/lyrics-utils';
 import { LyricsResponse, SyncedCueLine, SynchronizedLyrics } from '/@/shared/types/domain-types';
 
+// The Japanese converter (kuroshiro + kuromoji) is big and rarely used: load it only when needed
+// (same path as tauri-api.ts, so it's one shared part)
+const loadLyricsApi = () => import('/@/lyrics-conversion-api');
+
 const convertSyncedLyricsFurigana = async (
     lyrics: SynchronizedLyrics,
 ): Promise<SynchronizedLyrics> => {
+    const lyricsApi = await loadLyricsApi();
     return Promise.all(
         normalizeLyrics(lyrics).map(async (line) => ({
             ...line,
@@ -75,6 +79,7 @@ export const useFuriganaLyrics = (lyrics: LyricsResponse | null | undefined, ena
             if (!lyrics || !enabled) return lyrics;
 
             if (typeof lyrics === 'string') {
+                const lyricsApi = await loadLyricsApi();
                 return await lyricsApi.convertFurigana(lyrics);
             }
 
@@ -94,6 +99,8 @@ export const useRomajiLyrics = (lyrics: LyricsResponse | null | undefined, enabl
         enabled: enabled && !!lyrics,
         queryFn: async () => {
             if (!lyrics || !enabled) return lyrics;
+
+            const lyricsApi = await loadLyricsApi();
 
             if (typeof lyrics === 'string') {
                 return await lyricsApi.convertRomaji(lyrics);
@@ -115,6 +122,7 @@ export type SyncedRomajiLyrics = ((null | SyncedCueLine)[] | null)[];
 const buildSyncedRomajiLine = async (
     cueLines: SyncedCueLine[],
 ): Promise<(null | SyncedCueLine)[]> => {
+    const lyricsApi = await loadLyricsApi();
     const romajiCueLines: (null | SyncedCueLine)[] = [];
 
     for (const cueLine of cueLines) {
