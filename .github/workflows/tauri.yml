@@ -31,13 +31,7 @@ jobs:
                     - name: Linux
                       os: ubuntu-22.04
                       bundles: appimage,deb
-                    # one .dmg for both kinds of Mac. Not signed with an Apple developer account (that costs
-                    # money): signed "ad hoc" so Apple-chip Macs agree to start it at all; the first start
-                    # still needs right-click > Open
-                    - name: Mac
-                      os: macos-latest
-                      bundles: app,dmg
-                      target: universal-apple-darwin
+                    # (no Mac build: the owner dropped Mac on 2026-12-14; the Mac steps below are skipped)
         runs-on: ${{ matrix.os }}
         timeout-minutes: 90
         defaults:
