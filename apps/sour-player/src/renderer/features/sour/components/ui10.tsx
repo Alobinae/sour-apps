@@ -20,6 +20,16 @@ export const toggleFocus = (on?: boolean) => {
     set({ focusMode: on ?? !focusMode });
 };
 
+// the last parallax value written, so the same number isn't written again on every frame
+let lastScroll = '';
+
+// the scroll value lives on the page container, not on <html>: changing it on <html> restyled the whole app
+// on every scroll frame
+const scrollHosts = () =>
+    [document.getElementById('main-content'), document.getElementById('sail-main')].filter(
+        (el): el is HTMLElement => !!el,
+    );
+
 const daypart = () => {
     const h = new Date().getHours();
     return h < 6 ? 'night' : h < 10 ? 'dawn' : h < 17 ? 'day' : h < 21 ? 'dusk' : 'night';
@@ -46,7 +56,9 @@ export const UiTen = () => {
               : p === '/library/albums'
                 ? 'albums'
                 : 'other';
-        document.documentElement.style.setProperty('--sour-scroll', '0'); // a new page starts at the top
+        // a new page starts at the top
+        lastScroll = '';
+        scrollHosts().forEach((el) => el.style.setProperty('--sour-scroll', '0'));
         if (first.current) {
             first.current = false;
             return undefined;
@@ -62,20 +74,24 @@ export const UiTen = () => {
     // parallax: headers drift slower than the page
     useEffect(() => {
         if (!c.parallax) {
-            document.documentElement.style.removeProperty('--sour-scroll');
+            lastScroll = '';
+            scrollHosts().forEach((el) => el.style.removeProperty('--sour-scroll'));
             return undefined;
         }
         let raf = 0;
         const onScroll = (e: Event) => {
             const el = e.target as HTMLElement;
-            if (!el?.closest?.('#main-content, #sail-main')) return;
+            const host = el?.closest?.('#main-content, #sail-main') as HTMLElement | null;
+            if (!host) return;
             cancelAnimationFrame(raf);
-            raf = requestAnimationFrame(() =>
-                document.documentElement.style.setProperty(
-                    '--sour-scroll',
-                    String(Math.min(600, el.scrollTop || 0)),
-                ),
-            );
+            raf = requestAnimationFrame(() => {
+                // phones keep the headers still (sour-phone.css), so there is nothing to move there
+                if (document.documentElement.classList.contains('sour-phone')) return;
+                const v = String(Math.min(600, el.scrollTop || 0));
+                if (v === lastScroll) return;
+                lastScroll = v;
+                host.style.setProperty('--sour-scroll', v);
+            });
         };
         document.addEventListener('scroll', onScroll, true);
         return () => document.removeEventListener('scroll', onScroll, true);
