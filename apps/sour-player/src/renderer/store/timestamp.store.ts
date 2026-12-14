@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { persist, subscribeWithSelector } from 'zustand/middleware';
 import { createWithEqualityFn } from 'zustand/traditional';
 
+import { addPendingSave } from '/@/renderer/store/pending-saves';
+
 const PLAYER_TIMESTAMP_POLL_INTERVAL_MS = 500;
 
 interface TimestampState {
@@ -32,13 +34,15 @@ const writeTimestamp = (name: string, timestamp: number) => {
 
 const flushTimestamp = () => {
     const pending = timestampWrite.pending;
-    if (pending) void writeTimestamp(pending.name, pending.timestamp);
+    return pending ? writeTimestamp(pending.name, pending.timestamp) : Promise.resolve();
 };
 
+addPendingSave(flushTimestamp);
+
 if (typeof window !== 'undefined') {
-    window.addEventListener('pagehide', flushTimestamp);
+    window.addEventListener('pagehide', () => void flushTimestamp().catch(() => {}));
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden') flushTimestamp();
+        if (document.visibilityState === 'hidden') void flushTimestamp().catch(() => {});
     });
 }
 

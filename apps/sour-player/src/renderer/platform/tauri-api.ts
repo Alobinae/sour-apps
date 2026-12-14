@@ -18,6 +18,7 @@ import { setGlobalShortcuts, setMediaKeys, setQuickRequest } from './shortcuts';
 import { sourVault } from './vault';
 
 import * as lyricsProviders from '/@/renderer/features/lyrics/providers';
+import { flushPendingSaves } from '/@/renderer/store/pending-saves';
 
 // The Electron preload's window.api (src/preload), backed by the Tauri shell, so the page runs unchanged.
 // What the Rust side does: src-tauri/src (media controls: media*.rs, taskbar buttons: thumbar.rs, the mpv engine:
@@ -41,7 +42,9 @@ const setSetting = (property: string, value: unknown) =>
 const send = (channel: string, ...args: any[]) => {
     switch (channel) {
         case 'app-restart':
-            relaunch().catch(noop);
+            void flushPendingSaves()
+                .then(() => relaunch())
+                .catch(noop);
             return;
         case 'logger-set-level':
             fire('log_set_level', { level: String(args[0] ?? 'info') });
@@ -81,7 +84,8 @@ const send = (channel: string, ...args: any[]) => {
             void setUpdateRing(String(args[0]));
             return;
         case 'window-close':
-            fire('window_close');
+            // closing may end the app (exit to tray off), so waiting saves go to disk first
+            void flushPendingSaves().then(() => fire('window_close'));
             return;
         case 'window-minimize':
             fire('window_minimize');
@@ -117,10 +121,12 @@ const browser: Api['browser'] = {
         await invoke('clear_http_cache').catch(noop);
     },
     devtools: () => fire('window_devtools'),
-    exit: () => fire('window_close'),
+    // queue and position writes that are still waiting are saved before the app goes away
+    // (tray Quit and the system title bar's close button still exit without them)
+    exit: () => void flushPendingSaves().then(() => fire('window_close')),
     maximize: () => void getCurrentWindow().maximize().catch(noop),
     minimize: () => fire('window_minimize'),
-    quit: () => fire('app_quit'),
+    quit: () => void flushPendingSaves().then(() => fire('app_quit')),
     unmaximize: () => void getCurrentWindow().unmaximize().catch(noop),
 };
 
@@ -158,7 +164,10 @@ const localSettings: Api['localSettings'] = {
             .set(`pw:${server}`, password)
             .then(() => true)
             .catch(() => false),
-    restart: () => void relaunch().catch(noop),
+    restart: () =>
+        void flushPendingSaves()
+            .then(() => relaunch())
+            .catch(noop),
     set: (property, value) => void setSetting(property, value).catch(noop),
     setSync: (property, value) => setSetting(property, value),
     setZoomFactor: (zoomFactor: number) =>
@@ -271,7 +280,7 @@ const utils: Api['utils'] = {
     exportDiagnostics,
     forceGarbageCollection: () => false,
     getCustomCss: () => invoke('custom_css_get'),
-    hermesUpdateInstall: () => fire('update_install'),
+    hermesUpdateInstall: () => void flushPendingSaves().then(() => fire('update_install')),
     hermesUpdateListener,
     hermesUpdateState: () => invoke<HermesUpdate | null>('update_state').catch(() => null),
     hermesUpdateWaiting: async () => updateWaiting(),

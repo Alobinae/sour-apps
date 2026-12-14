@@ -4,6 +4,7 @@ import type { PersistStorage, StateStorage } from 'zustand/middleware';
 import { del, get, set } from 'idb-keyval';
 import mergeWith from 'lodash/mergeWith';
 
+import { addPendingSave } from '/@/renderer/store/pending-saves';
 import { logger } from '/@/renderer/utils/logger';
 
 type PlayerStorePersistedSlice = {
@@ -90,6 +91,8 @@ const flushPlayerStoreWrite = async () => {
     await set(playerStoreQueueKey(pending.name), JSON.stringify(cleaned));
     lastPersistedPlayerQueueRef = pending.queue;
 };
+
+addPendingSave(flushPlayerStoreWrite);
 
 const flushPlayerStoreWriteQuietly = () => {
     flushPlayerStoreWrite().catch((error) =>
