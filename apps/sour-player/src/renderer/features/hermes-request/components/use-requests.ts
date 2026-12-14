@@ -37,19 +37,22 @@ export interface HermesRequest {
 
 export const requestsKey = (url: null | string | undefined) => ['hermes-requests', url];
 
+// the one fetch of the list: every part of the app that shows requests reads it under requestsKey(url)
+export const fetchRequests = async (url: null | string | undefined) => {
+    const res = await fetch(`${url}/api/requests`);
+    if (!res.ok) throw new Error(`Hermes Music returned ${res.status}`);
+    const list = await res.json().catch(() => null);
+    if (!Array.isArray(list)) {
+        throw new Error("That address doesn't answer like Hermes Music");
+    }
+    return list as HermesRequest[];
+};
+
 export const useHermesRequests = () => {
     const url = useHermesUrl();
     return useQuery({
         enabled: !!url,
-        queryFn: async () => {
-            const res = await fetch(`${url}/api/requests`);
-            if (!res.ok) throw new Error(`Hermes Music returned ${res.status}`);
-            const list = await res.json().catch(() => null);
-            if (!Array.isArray(list)) {
-                throw new Error("That address doesn't answer like Hermes Music");
-            }
-            return list as HermesRequest[];
-        },
+        queryFn: () => fetchRequests(url),
         queryKey: requestsKey(url),
         // only while the window shows (react-query stops it when the app is hidden)
         refetchInterval: 4000,

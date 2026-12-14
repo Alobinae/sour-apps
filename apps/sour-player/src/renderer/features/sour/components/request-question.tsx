@@ -41,7 +41,6 @@ export const RequestQuestion = ({
                 onDone?.();
             }
             queryClient.invalidateQueries({ queryKey: ['hermes-requests', url] });
-            queryClient.invalidateQueries({ queryKey: ['sour-requests-tracker', url] });
         } catch (error) {
             toast.error({ message: (error as Error).message });
         } finally {

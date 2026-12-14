@@ -10,6 +10,10 @@ import {
     useGroupPlayStore,
 } from '/@/renderer/features/group-play/store/group-play.store';
 import { playsSince } from '/@/renderer/features/hermes-plays/store/play-count.store';
+import {
+    fetchRequests,
+    requestsKey,
+} from '/@/renderer/features/hermes-request/components/use-requests';
 import { openMusicVideo } from '/@/renderer/features/hermes-video/components/music-video-button';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import { getSongById } from '/@/renderer/features/player/utils';
@@ -576,6 +580,7 @@ export const SocialWatcher = () => {
     const playSong = usePlaySong();
     const current = usePlayerSong();
     const statuses = useRef(new Map<string, string>());
+    const queryClient = useQueryClient();
     const dnd = !!mine?.custom?.dnd;
     useEffect(() => {
         (window as { __sourDnd?: boolean }).__sourDnd = dnd;
@@ -644,10 +649,16 @@ export const SocialWatcher = () => {
     // your requests: a popup when one finishes downloading
     useEffect(() => {
         if (!url || !me) return undefined;
+        // read through the shared list (use-requests.ts): no second fetch when a page just polled it
         const check = () =>
-            fetch(`${url}/api/requests`)
-                .then((r) => r.json())
-                .then((list: RequestRow[]) => {
+            queryClient
+                .fetchQuery({
+                    queryFn: () => fetchRequests(url),
+                    queryKey: requestsKey(url),
+                    staleTime: 25000,
+                })
+                .then((rows) => {
+                    const list = rows as RequestRow[];
                     if (!Array.isArray(list)) return;
                     for (const r of list) {
                         if (r.profile !== me.id) continue;
@@ -672,7 +683,7 @@ export const SocialWatcher = () => {
         check();
         const timer = setInterval(check, 30000);
         return () => clearInterval(timer);
-    }, [me, url]);
+    }, [me, queryClient, url]);
 
     // pick up where you left off on another computer
     useEffect(() => {
