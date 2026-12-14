@@ -128,16 +128,18 @@
     will-change: transform;
 }
 
+/* the drifts move about a pixel a second, so they step about 4 times a second instead of every frame: the
+   glass on top (deck, queue, sticky headers) is blurred again only when something really moved */
 .live .field-a {
-    animation: bd-drift-a 70s ease-in-out infinite alternate;
+    animation: bd-drift-a 70s steps(280, jump-none) infinite alternate;
 }
 
 .live .field-b {
-    animation: bd-drift-b 88s ease-in-out infinite alternate;
+    animation: bd-drift-b 88s steps(352, jump-none) infinite alternate;
 }
 
 .live .field-c {
-    animation: bd-drift-c 56s ease-in-out infinite alternate;
+    animation: bd-drift-c 56s steps(224, jump-none) infinite alternate;
 }
 
 @keyframes bd-drift-a {
@@ -200,7 +202,7 @@
 }
 
 .live .cover[data-shown] .cover-glow {
-    animation: bd-drift-cover 80s ease-in-out infinite alternate;
+    animation: bd-drift-cover 80s steps(320, jump-none) infinite alternate;
 }
 
 @keyframes bd-drift-cover {
