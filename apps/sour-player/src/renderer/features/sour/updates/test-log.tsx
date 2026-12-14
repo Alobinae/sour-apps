@@ -190,6 +190,13 @@ const TestLogWindow = () => {
                                 autoFocus
                                 minRows={2}
                                 onChange={(e) => setNote(e.currentTarget.value)}
+                                // Enter saves (Shift+Enter: a new line)
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.shiftKey && busy !== i.id) {
+                                        e.preventDefault();
+                                        mark(i, false, note.trim());
+                                    }
+                                }}
                                 placeholder="What went wrong? (it goes to the bug reports too)"
                                 value={note}
                             />
