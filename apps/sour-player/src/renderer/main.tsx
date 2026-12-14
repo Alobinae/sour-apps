@@ -14,6 +14,7 @@ import { uiOf } from '/@/renderer/features/sour/skins/look-kind';
 import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { queryClient } from '/@/renderer/lib/react-query';
 import { useSettingsStore } from '/@/renderer/store/settings.store';
+import '/@/renderer/platform/scrolling-flag';
 
 function createIDBPersister(idbValidKey: IDBValidKey = 'reactQuery') {
     // React Query asks to save on every cache change (each poll, each page): keep only the latest and write it

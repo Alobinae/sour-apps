@@ -26,6 +26,11 @@
 }
 
 /* ---- the grid of bigger cards; cards with records are taller, so rows line up at the bottom ---- */
+.grid > * {
+    contain-intrinsic-size: auto 300px;
+    content-visibility: auto;
+}
+
 .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(clamp(210px, 11vw, 300px), 1fr));
