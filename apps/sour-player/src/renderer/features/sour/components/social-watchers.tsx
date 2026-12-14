@@ -183,12 +183,34 @@ export const SocialWatchers = () => {
                 .catch(() => {});
         check();
         const poll = setInterval(check, 120000);
-        const tick = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(poll);
+    }, [url]);
+    // the clock ticks only from an hour before recap night until just after it starts
+    useEffect(() => {
+        const at = night.at;
+        if (!at) return undefined;
+        let tick: ReturnType<typeof setInterval> | undefined;
+        let wait: ReturnType<typeof setTimeout> | undefined;
+        const arm = () => {
+            const ahead = at - 3600000 - Date.now();
+            if (ahead > 0) {
+                // long waits in steps (timers can't wait more than ~24 days)
+                wait = setTimeout(arm, Math.min(ahead, 86400000));
+                return;
+            }
+            setNow(Date.now());
+            tick = setInterval(() => {
+                const t = Date.now();
+                setNow(t);
+                if (t > at + 5000) clearInterval(tick);
+            }, 1000);
+        };
+        wait = setTimeout(arm, 0);
         return () => {
-            clearInterval(poll);
+            clearTimeout(wait);
             clearInterval(tick);
         };
-    }, [url]);
+    }, [night.at]);
     useEffect(() => {
         if (
             night.at &&
