@@ -2,87 +2,20 @@ import { PostProcessorModule } from 'i18next';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
-import ar from './locales/ar.json';
-import bg from './locales/bg.json';
-import ca from './locales/ca.json';
-import cs from './locales/cs.json';
-import da from './locales/da.json';
-import de from './locales/de.json';
 import en from './locales/en.json';
-import es from './locales/es.json';
-import et from './locales/et.json';
-import eu from './locales/eu.json';
-import fa from './locales/fa.json';
-import fi from './locales/fi.json';
-import fr from './locales/fr.json';
-import gl from './locales/gl.json';
-import hu from './locales/hu.json';
-import id from './locales/id.json';
-import it from './locales/it.json';
-import ja from './locales/ja.json';
-import ko from './locales/ko.json';
-import lv from './locales/lv.json';
-import nbNO from './locales/nb-NO.json';
-import nl from './locales/nl.json';
-import nn from './locales/nn.json';
-import pl from './locales/pl.json';
-import ptBr from './locales/pt-BR.json';
-import pt from './locales/pt.json';
-import ro from './locales/ro.json';
-import ru from './locales/ru.json';
-import sk from './locales/sk.json';
-import sl from './locales/sl.json';
-import sr from './locales/sr.json';
-import sv from './locales/sv.json';
-import ta from './locales/ta.json';
-import th from './locales/th.json';
-import tl from './locales/tl.json';
-import tr from './locales/tr.json';
-import uk from './locales/uk.json';
-import zhHans from './locales/zh-Hans.json';
-import zhHant from './locales/zh-Hant.json';
 
+// Only English (the fallback) is in the start-up bundle; the other languages each load on their own
+// when picked (loadLanguage)
 const resources = {
-    ar: { translation: ar },
-    bg: { translation: bg },
-    ca: { translation: ca },
-    cs: { translation: cs },
-    da: { translation: da },
-    de: { translation: de },
     en: { translation: en },
-    es: { translation: es },
-    et: { translation: et },
-    eu: { translation: eu },
-    fa: { translation: fa },
-    fi: { translation: fi },
-    fr: { translation: fr },
-    gl: { translation: gl },
-    hu: { translation: hu },
-    id: { translation: id },
-    it: { translation: it },
-    ja: { translation: ja },
-    ko: { translation: ko },
-    lv: { translation: lv },
-    'nb-NO': { translation: nbNO },
-    nl: { translation: nl },
-    nn: { translation: nn },
-    pl: { translation: pl },
-    pt: { translation: pt },
-    'pt-BR': { translation: ptBr },
-    ro: { translation: ro },
-    ru: { translation: ru },
-    sk: { translation: sk },
-    sl: { translation: sl },
-    sr: { translation: sr },
-    sv: { translation: sv },
-    ta: { translation: ta },
-    th: { translation: th },
-    tl: { translation: tl },
-    tr: { translation: tr },
-    uk: { translation: uk },
-    'zh-Hans': { translation: zhHans },
-    'zh-Hant': { translation: zhHant },
 };
+
+const loaders = import.meta.glob<Record<string, unknown>>(
+    ['./locales/*.json', '!./locales/en.json'],
+    {
+        import: 'default',
+    },
+);
 
 export const languages = [
     {
@@ -301,5 +234,28 @@ i18n.use(lowerCasePostProcessor)
         },
         resources,
     });
+
+let wantedLanguage = '';
+
+// Loads a language (and its base, so pt-BR still falls back to pt before English) and switches to it
+export async function loadLanguage(lng: string) {
+    wantedLanguage = lng;
+    const chain = [lng];
+    const base = lng.split('-')[0];
+    if (base !== lng) chain.push(base);
+
+    await Promise.all(
+        chain.map(async (code) => {
+            const load = loaders[`./locales/${code}.json`];
+            if (load && !i18n.hasResourceBundle(code, 'translation')) {
+                i18n.addResourceBundle(code, 'translation', await load(), true, true);
+            }
+        }),
+    );
+
+    // a newer pick made while this one was loading wins
+    if (wantedLanguage !== lng) return;
+    await i18n.changeLanguage(lng);
+}
 
 export default i18n;
