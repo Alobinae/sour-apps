@@ -125,6 +125,7 @@ const AndroidMediaInner = () => {
             return text;
         };
         let lastQueue = '';
+        let lastItems: unknown = null;
         const send = () => {
             const state = usePlayerStoreBase.getState();
             const song = usePlayerStore.getState().getCurrentSong();
@@ -146,8 +147,12 @@ const AndroidMediaInner = () => {
                 last = key;
                 sourMedia('update', info).catch(() => undefined);
             }
-            // the queue, for Android Auto's Up next list
-            const items = usePlayerStore.getState().getQueue().items.slice(0, 200);
+            // the queue, for Android Auto's Up next list (the store keeps one list per queue
+            // version, so an unchanged queue is skipped without building the key)
+            const allItems = usePlayerStore.getState().getQueue().items;
+            if (allItems === lastItems) return;
+            lastItems = allItems;
+            const items = allItems.slice(0, 200);
             const queueKey = items.map((s) => s._uniqueId).join(',');
             if (queueKey !== lastQueue) {
                 lastQueue = queueKey;
