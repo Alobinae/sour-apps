@@ -192,6 +192,7 @@ button {
     font-weight: 400;
     src: url('../../../assets/fonts/NotoSansJP-VariableFont_wght.woff2');
     unicode-range: U+3000-9FFF, U+FF00-FFEF; /* Japanese characters */
+    font-display: swap;
 }
 
 @font-face {
@@ -200,6 +201,7 @@ button {
     font-weight: 500;
     src: url('../../../assets/fonts/NotoSansJP-VariableFont_wght.woff2');
     unicode-range: U+3000-9FFF, U+FF00-FFEF; /* Japanese characters */
+    font-display: swap;
 }
 
 @font-face {
@@ -208,6 +210,7 @@ button {
     font-weight: 600;
     src: url('../../../assets/fonts/NotoSansJP-VariableFont_wght.woff2');
     unicode-range: U+3000-9FFF, U+FF00-FFEF; /* Japanese characters */
+    font-display: swap;
 }
 
 @font-face {
@@ -216,6 +219,7 @@ button {
     font-weight: 700;
     src: url('../../../assets/fonts/NotoSansJP-VariableFont_wght.woff2');
     unicode-range: U+3000-9FFF, U+FF00-FFEF; /* Japanese characters */
+    font-display: swap;
 }
 
 @font-face {
@@ -224,6 +228,7 @@ button {
     font-weight: 800 1000;
     src: url('../../../assets/fonts/NotoSansJP-VariableFont_wght.woff2');
     unicode-range: U+3000-9FFF, U+FF00-FFEF; /* Japanese characters */
+    font-display: swap;
 }
 
 @font-face {
@@ -232,6 +237,7 @@ button {
     font-weight: 400;
     src: url('../../../assets/fonts/NotoSansHebrew-VariableFont_wdth,wght.woff2');
     unicode-range: U+0590-05FF, U+FB1D-FB4F; /* Hebrew characters */
+    font-display: swap;
 }
 
 @font-face {
@@ -240,6 +246,7 @@ button {
     font-weight: 500;
     src: url('../../../assets/fonts/NotoSansHebrew-VariableFont_wdth,wght.woff2');
     unicode-range: U+0590-05FF, U+FB1D-FB4F; /* Hebrew characters */
+    font-display: swap;
 }
 
 @font-face {
@@ -248,6 +255,7 @@ button {
     font-weight: 600;
     src: url('../../../assets/fonts/NotoSansHebrew-VariableFont_wdth,wght.woff2');
     unicode-range: U+0590-05FF, U+FB1D-FB4F; /* Hebrew characters */
+    font-display: swap;
 }
 
 @font-face {
@@ -256,6 +264,7 @@ button {
     font-weight: 700;
     src: url('../../../assets/fonts/NotoSansHebrew-VariableFont_wdth,wght.woff2');
     unicode-range: U+0590-05FF, U+FB1D-FB4F; /* Hebrew characters */
+    font-display: swap;
 }
 
 @font-face {
@@ -264,6 +273,7 @@ button {
     font-weight: 800 1000;
     src: url('../../../assets/fonts/NotoSansHebrew-VariableFont_wdth,wght.woff2');
     unicode-range: U+0590-05FF, U+FB1D-FB4F; /* Hebrew characters */
+    font-display: swap;
 }
 
 :root {
