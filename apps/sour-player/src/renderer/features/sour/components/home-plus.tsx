@@ -5,6 +5,10 @@ import { useEffect, useMemo, useState } from 'react';
 import styles from './home-plus.module.css';
 
 import { type GroupSong } from '/@/renderer/features/group-play/store/group-play.store';
+import {
+    fetchRequests,
+    requestsKey,
+} from '/@/renderer/features/hermes-request/components/use-requests';
 import { VideoShelf } from '/@/renderer/features/hermes-video/components/music-video-button';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import { getAlbumSongsById, getSongById } from '/@/renderer/features/player/utils';
@@ -550,10 +554,11 @@ export const NewInLibrary = () => {
     const url = useHermesUrl();
     const list = useQuery({
         enabled: !!url,
-        queryFn: async () => {
-            const res = await fetch(`${url}/api/requests`);
-            if (!res.ok) return [];
-            const all = (await res.json()) as {
+        // the one shared list of requests (use-requests.ts)
+        queryFn: () => fetchRequests(url),
+        queryKey: requestsKey(url),
+        select: (rows) => {
+            const all = rows as unknown as {
                 artist?: string;
                 askedBy?: string;
                 created: string;
@@ -567,7 +572,6 @@ export const NewInLibrary = () => {
                 .filter((r) => r.status === 'done' && new Date(r.created).getTime() > since)
                 .slice(0, 12);
         },
-        queryKey: ['sour-new-in-library', url],
         staleTime: 10 * 60000,
     }).data;
     if (!list?.length) return null;

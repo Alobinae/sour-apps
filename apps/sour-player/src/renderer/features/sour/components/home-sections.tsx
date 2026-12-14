@@ -12,6 +12,10 @@ import {
     playsSince,
     usePlayCountStore,
 } from '/@/renderer/features/hermes-plays/store/play-count.store';
+import {
+    fetchRequests,
+    requestsKey,
+} from '/@/renderer/features/hermes-request/components/use-requests';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import { getSongById } from '/@/renderer/features/player/utils';
 import { songsQueries } from '/@/renderer/features/songs/api/songs-api';
@@ -238,12 +242,11 @@ const YourRequests = () => {
     const me = useSourStore((state) => state.me);
     const list = useQuery({
         enabled: !!url && !!me,
-        queryFn: async () => {
-            const json = await fetch(`${url}/api/requests`).then((r) => r.json());
-            return (Array.isArray(json) ? json : []) as RequestRow[];
-        },
-        queryKey: ['hermes-requests', url],
+        // the one shared list of requests (use-requests.ts)
+        queryFn: () => fetchRequests(url),
+        queryKey: requestsKey(url),
         refetchInterval: 15000,
+        select: (rows) => rows as RequestRow[],
     });
     const mine = (list.data ?? []).filter((r) => r.profile === me?.id).slice(0, 5);
     const label = (r: RequestRow) =>

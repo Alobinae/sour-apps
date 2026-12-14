@@ -1,5 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 
+import {
+    fetchRequests,
+    requestsKey,
+} from '/@/renderer/features/hermes-request/components/use-requests';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import { type Song } from '/@/shared/types/domain-types';
 
@@ -21,14 +25,11 @@ export const useHermesRequests = () => {
     return (
         useQuery({
             enabled: !!url,
-            queryFn: async () => {
-                const res = await fetch(`${url}/api/requests`);
-                if (!res.ok) return [];
-                const json = (await res.json().catch(() => null)) as HermesRequest[] | null;
-                return Array.isArray(json) ? json : [];
-            },
-            queryKey: ['sail-home-requests', url],
+            // the one shared list of requests (use-requests.ts)
+            queryFn: () => fetchRequests(url),
+            queryKey: requestsKey(url),
             retry: false,
+            select: (rows) => rows as unknown as HermesRequest[],
             staleTime: 5 * 60000,
         }).data ?? []
     );

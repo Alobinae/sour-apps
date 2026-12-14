@@ -573,10 +573,14 @@ export const VersionDeck = () => {
         const load = () => void loadVersions().catch(() => undefined);
         load();
         const t = window.setInterval(load, 3 * 60000);
-        window.addEventListener('focus', load);
+        // coming back to the window: not again when it was loaded in the last minute
+        const focus = () => {
+            if (Date.now() - (useVersions.getState().at || 0) > 60000) load();
+        };
+        window.addEventListener('focus', focus);
         return () => {
             window.clearInterval(t);
-            window.removeEventListener('focus', load);
+            window.removeEventListener('focus', focus);
         };
     }, [url, me]);
     // iPhones stop their own sound in the background: split ears ends there (the player carries on)

@@ -7,6 +7,10 @@ import styles from './hub.module.css';
 
 import { saveAsPlaylist } from '/@/renderer/features/group-play/components/group-extras';
 import { type GroupSong } from '/@/renderer/features/group-play/store/group-play.store';
+import {
+    fetchRequests,
+    requestsKey,
+} from '/@/renderer/features/hermes-request/components/use-requests';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import { type Duel, socialApi } from '/@/renderer/features/sour/api/social-api';
 import {
@@ -1059,14 +1063,11 @@ export const RequestsPanel = () => {
     const friends = useSourProfiles().data ?? [];
     const requests = useQuery({
         enabled: !!url,
-        queryFn: async () => {
-            const res = await fetch(`${url}/api/requests`);
-            if (!res.ok) throw new Error(`Hermes Music returned ${res.status}`);
-            const value = await res.json();
-            return (Array.isArray(value) ? value : []) as RequestRow[];
-        },
-        queryKey: ['sour-requests-tracker', url],
+        // the one shared list of requests (use-requests.ts)
+        queryFn: () => fetchRequests(url),
+        queryKey: requestsKey(url),
         refetchInterval: 4000,
+        select: (rows) => rows as RequestRow[],
     });
     const leaders = useQuery({
         enabled: !!url,

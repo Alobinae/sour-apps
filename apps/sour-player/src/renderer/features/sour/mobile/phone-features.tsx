@@ -5,13 +5,19 @@ import { api } from '/@/renderer/api';
 import { groupApi } from '/@/renderer/features/group-play/api/group-play-api';
 import { useGroupPlayStore } from '/@/renderer/features/group-play/store/group-play.store';
 import { openRequestWindow } from '/@/renderer/features/hermes-request/components/request-button';
+import {
+    fetchRequests,
+    requestsKey,
+} from '/@/renderer/features/hermes-request/components/use-requests';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
+import { sourApi } from '/@/renderer/features/sour/api/sour-api';
 import { onSourMedia, sourMedia } from '/@/renderer/features/sour/mobile/android';
 import { syncOffline } from '/@/renderer/features/sour/mobile/offline';
 import { phoneNet, usePhoneStore } from '/@/renderer/features/sour/mobile/phone-store';
 import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { leaveListenAlongFirst, startListenAlong } from '/@/renderer/features/sour/utils/switching';
+import { queryClient } from '/@/renderer/lib/react-query';
 import { useCurrentServer, usePlayerStoreBase } from '/@/renderer/store';
 import { toast } from '/@/shared/components/toast/toast';
 import { LibraryItem, PlaylistListSort, SortOrder } from '/@/shared/types/domain-types';
@@ -261,7 +267,13 @@ export const PhoneFeatures = () => {
             if (!base || !mine) return;
             const settings = usePhoneStore.getState().settings;
             try {
-                const list: {
+                // read through the shared list (use-requests.ts): no second fetch when a page just polled it
+                const list = (await queryClient.fetchQuery({
+                    queryFn: () => fetchRequests(base),
+                    queryKey: requestsKey(base),
+                    retry: false,
+                    staleTime: 25000,
+                })) as unknown as {
                     artist?: string;
                     askedBy?: string;
                     id: string;
@@ -269,7 +281,7 @@ export const PhoneFeatures = () => {
                     query: string;
                     status: string;
                     title?: string;
-                }[] = await fetch(`${base}/api/requests`).then((r) => r.json());
+                }[];
                 for (const r of list) {
                     if (r.status !== 'done' || r.profile !== mine || seenDone.has(r.id)) continue;
                     seenDone.add(r.id);
@@ -288,8 +300,14 @@ export const PhoneFeatures = () => {
                         });
                     }
                 }
-                const people = await fetch(`${base}/api/profiles`).then((r) => r.json());
-                for (const p of (people.profiles ?? people) as {
+                // the same list the app polls, read through its cache
+                const people = await queryClient.fetchQuery({
+                    queryFn: () => sourApi.list(base),
+                    queryKey: ['sour-profiles', base],
+                    retry: false,
+                    staleTime: 15000,
+                });
+                for (const p of people as {
                     group?: null | { code: string; name: string };
                     id: string;
                     name: string;

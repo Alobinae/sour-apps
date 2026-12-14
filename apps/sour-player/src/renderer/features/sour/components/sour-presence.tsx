@@ -148,9 +148,15 @@ export const SourPresence = () => {
     useEffect(() => {
         if (!url || !me) return undefined;
         let hidden: string[] = [];
+        // read through the shared cache (useMyProfile keeps it fresh while it is shown)
         const refreshHidden = () =>
-            sourApi
-                .me(url, me)
+            queryClient
+                .fetchQuery({
+                    queryFn: () => sourApi.me(url, me),
+                    queryKey: ['sour-me', url, me.id],
+                    retry: false,
+                    staleTime: 60000,
+                })
                 .then((p) => {
                     hidden = p.custom?.hiddenSongs ?? [];
                 })
@@ -240,7 +246,7 @@ export const SourPresence = () => {
             clearInterval(hiddenTimer);
             clearInterval(recentTimer);
         };
-    }, [me, url]);
+    }, [me, queryClient, url]);
 
     return null;
 };
