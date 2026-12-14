@@ -292,6 +292,24 @@ const Ring = ({ radio }: { radio: boolean }) => {
     const time = usePlayerTimestamp();
     const duration = song?.duration ? song.duration / 1000 : 0;
     const done = !radio && duration ? Math.min(1, Math.max(0, time / duration)) : 0;
+    // only a real jump (a seek, a new song) sweeps; normal playback steps a fraction of a pixel per tick, and a
+    // transition restarted every tick repainted the ring on every frame
+    const [prev, setPrev] = useState(done);
+    const [jumps, setJumps] = useState(0);
+    const [jumping, setJumping] = useState(false);
+    if (prev !== done) {
+        setPrev(done);
+        if (Math.abs(done - prev) * RING > 2) {
+            setJumps(jumps + 1);
+            setJumping(true);
+        }
+    }
+    // the sweep keeps its transition until it has finished (a tick in the middle would cut it short)
+    useEffect(() => {
+        if (!jumps) return undefined;
+        const t = setTimeout(() => setJumping(false), 320);
+        return () => clearTimeout(t);
+    }, [jumps]);
     return (
         <svg
             aria-hidden
@@ -304,6 +322,7 @@ const Ring = ({ radio }: { radio: boolean }) => {
                     className={styles.ringFill}
                     cx="32"
                     cy="32"
+                    data-jump={jumping || undefined}
                     r={RING_R}
                     strokeDasharray={RING}
                     strokeDashoffset={RING * (1 - done)}

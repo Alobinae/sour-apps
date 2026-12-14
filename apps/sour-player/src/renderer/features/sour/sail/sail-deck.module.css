@@ -103,6 +103,10 @@
     filter: drop-shadow(0 0 4px color-mix(in srgb, var(--sail-accent) 60%, transparent));
     stroke: var(--sail-accent);
     stroke-linecap: round;
+}
+
+/* only jumps (a seek, a new song) sweep: playback ticks are too small to see */
+.ring-fill[data-jump] {
     transition: stroke-dashoffset 300ms linear;
 }
 
