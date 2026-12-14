@@ -2,7 +2,6 @@ import { lazy, Suspense } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router';
 
 import { ShuffleAllContextModal } from '/@/renderer/features/player/components/shuffle-all-modal';
-import { SettingsContextModal } from '/@/renderer/features/settings/components/settings-modal';
 import { RouterErrorBoundary } from '/@/renderer/features/shared/components/router-error-boundary';
 import { AuthenticationOutlet } from '/@/renderer/layouts/authentication-outlet';
 import { ResponsiveLayout } from '/@/renderer/layouts/responsive-layout';
@@ -133,6 +132,18 @@ const PhoneSearchRoute = lazy(() =>
 );
 const PhoneMeRoute = lazy(() =>
     import('/@/renderer/features/sour/mobile/phone-pages').then((m) => ({ default: m.PhoneMe })),
+);
+
+const LazySettingsContextModal = lazy(() =>
+    import('/@/renderer/features/settings/components/settings-modal').then((module) => ({
+        default: module.SettingsContextModal,
+    })),
+);
+
+const SettingsContextModal = (props: any) => (
+    <Suspense fallback={<Spinner container />}>
+        <LazySettingsContextModal {...props} />
+    </Suspense>
 );
 
 const LazyLyricsSettingsContextModal = lazy(() =>
