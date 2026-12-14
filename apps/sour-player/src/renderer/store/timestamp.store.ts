@@ -12,10 +12,10 @@ interface TimestampState {
     timestamp: number;
 }
 
-// The saved position is only a resume hint, so it goes to disk at most every few seconds
+// The saved position is only a resume hint, so it goes to disk at most every 2 seconds
 // (the store in memory still changes on every tick). Seeks, song changes and hiding the
 // app are written right away.
-const TIMESTAMP_WRITE_INTERVAL_MS = 5000;
+const TIMESTAMP_WRITE_INTERVAL_MS = 2000;
 const TIMESTAMP_JUMP_SECONDS = 2;
 
 // lastSeen is the value of the previous tick, to tell a seek from normal playing
