@@ -738,8 +738,18 @@ const RowContent = memo(
             };
         }, [item, useClientSideSongs]);
 
+        // ask for the album's songs only once the row has stayed a moment, so rows flicked past
+        // while scrolling send no request (songs already fetched still show at once)
+        const [settledId, setSettledId] = useState<null | string>(null);
+        const itemId = item?.id;
+        useEffect(() => {
+            const timer = setTimeout(() => setSettledId(itemId ?? null), 150);
+            return () => clearTimeout(timer);
+        }, [itemId]);
+        const settled = !!itemId && settledId === itemId;
+
         const { data: songListData, isLoading: isSongsQueryLoading } = useQuery({
-            enabled: !!songListQuery,
+            enabled: !!songListQuery && settled,
             ...(songListQuery
                 ? songsQueries.list(songListQuery)
                 : {
@@ -758,7 +768,10 @@ const RowContent = memo(
 
         const songItems = useClientSideSongs ? songItemsFromClient : songItemsFromQuery;
         const isSongsLoading =
-            !useClientSideSongs && !!item && isSongsQueryLoading && !songItemsFromQuery?.length;
+            !useClientSideSongs &&
+            !!item &&
+            (isSongsQueryLoading || (!settled && !!songListQuery && !songListData)) &&
+            !songItemsFromQuery?.length;
 
         const songs = useMemo(() => {
             return (

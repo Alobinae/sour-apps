@@ -1,6 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { type KeyboardEvent, type MouseEvent, useEffect, useState } from 'react';
+import {
+    type KeyboardEvent,
+    memo,
+    type MouseEvent,
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from 'react';
 
 import styles from './library-page.module.css';
 
@@ -14,7 +23,6 @@ import {
     addedAt,
     byText,
     clock,
-    type FoundSong,
     kindsIn,
     lookAgainForSongs,
     playRows,
@@ -146,19 +154,23 @@ const VersionRow = ({
     );
 };
 
-const SongBlock = ({
+// (memo: a lookup that finishes re-renders only its own block)
+const SongBlock = memo(function SongBlock({
     block,
-    found,
+    failed,
+    missing,
     onPlay,
     serverId,
+    song,
 }: {
     block: Block;
-    found?: FoundSong;
+    failed: boolean;
+    missing: boolean;
     onPlay: (song: Song, version: string) => void;
     serverId: string;
-}) => {
+    song?: Song;
+}) {
     const { entry, versions } = block;
-    const song = found?.song;
     const playing = usePlayerSong();
     const loaded = useLoaded((s) => (playing?._uniqueId ? s.v[playing._uniqueId] : undefined));
     const original = !!song && playing?.id === song.id && (loaded ?? ORIGINAL) === ORIGINAL;
@@ -190,8 +202,8 @@ const SongBlock = ({
                     <span className={styles.sub} title={song?.artistName || entry.artist}>
                         {song?.artistName || entry.artist}
                     </span>
-                    {found?.missing && <span className={styles.missing}>Not in the library</span>}
-                    {found?.failed && (
+                    {missing && <span className={styles.missing}>Not in the library</span>}
+                    {failed && (
                         <span className={styles.missing}>
                             Couldn&apos;t look this song up. Try Refresh
                         </span>
@@ -227,7 +239,7 @@ const SongBlock = ({
             )}
         </section>
     );
-};
+});
 
 const VersionsRoute = () => {
     const serverId = useCurrentServer()?.id || '';
@@ -294,6 +306,12 @@ const VersionsRoute = () => {
             .map((s) => (s.id === song.id ? { song: s, version } : { song: s }));
         playRows(player.addToQueueByData, rows, Play.NOW, { song, version });
     };
+    // the blocks get one click handler that stays the same and plays from the newest list
+    const playRef = useRef(play);
+    useLayoutEffect(() => {
+        playRef.current = play;
+    });
+    const onPlay = useCallback((song: Song, version: string) => playRef.current(song, version), []);
 
     const total = entries.reduce((sum, entry) => sum + entry.versions.length, 0);
     const note = entries.length
@@ -356,10 +374,12 @@ const VersionsRoute = () => {
                         {visible.map((block) => (
                             <SongBlock
                                 block={block}
-                                found={found[block.entry.key]}
+                                failed={!!found[block.entry.key]?.failed}
                                 key={block.entry.key}
-                                onPlay={play}
+                                missing={!!found[block.entry.key]?.missing}
+                                onPlay={onPlay}
                                 serverId={serverId}
+                                song={found[block.entry.key]?.song}
                             />
                         ))}
                     </div>

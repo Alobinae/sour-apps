@@ -1,6 +1,6 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { useState } from 'react';
+import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { generatePath, Link, useSearchParams } from 'react-router';
 
 import styles from './sail-favorites.module.css';
@@ -25,6 +25,7 @@ import tokens from '/@/renderer/features/home/sail/sail-tokens.module.css';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
+import { useShownCount } from '/@/renderer/features/sour/library/library-page';
 import {
     heartVersion,
     isOldHermes,
@@ -52,10 +53,13 @@ import { Play } from '/@/shared/types/types';
 const heartFailed = (e: Error) =>
     isOldHermes(e) ? toast.warn({ message: e.message }) : toast.error({ message: e.message });
 
+// one shared collator: localeCompare with options builds one on every call
+const favCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
+
 const byText =
     <T,>(get: (item: T) => null | string | undefined) =>
     (a: T, b: T) =>
-        (get(a) || '').localeCompare(get(b) || '', undefined, { sensitivity: 'base' });
+        favCollator.compare(get(a) || '', get(b) || '');
 
 const SONG_SORTS: SortOption[] = [
     { label: 'Recently hearted', value: 'hearted' },
@@ -195,12 +199,14 @@ const FavoriteSongs = () => {
         .map((q) => q.data)
         .filter((s): s is Song => !!s);
 
+    // the list follows the filter a moment behind the typing, so the box stays quick
+    const deferredFilter = useDeferredValue(filter);
     const shownSongs = sortSongs(
-        songs.filter((s) => matches(filter, s.name, s.artistName, s.album)),
+        songs.filter((s) => matches(deferredFilter, s.name, s.artistName, s.album)),
         sort,
     );
     const shownLeftovers = sortSongs(
-        leftovers.filter((s) => matches(filter, s.name, s.artistName, s.album)),
+        leftovers.filter((s) => matches(deferredFilter, s.name, s.artistName, s.album)),
         sort,
     );
 
@@ -208,7 +214,7 @@ const FavoriteSongs = () => {
         startWithVersion(song.id, version);
         player.addToQueueByData(queue, Play.NOW, song.id, null, false, true);
     };
-    const handlers: Handlers = {
+    const latest: Omit<Handlers, 'serverId'> = {
         onFavorite: (song, on) => {
             setFavorite(serverId, [song.id], LibraryItem.SONG, on);
             // the list here follows at once (the server is asked again next time)
@@ -226,8 +232,21 @@ const FavoriteSongs = () => {
         },
         onPlay: (song, version) =>
             play(song, version, favoriteIds.has(song.id) ? shownSongs : [song]),
-        serverId,
     };
+    // the cards get handlers that stay the same, reading the newest list when used, so a filter
+    // change doesn't re-render every card
+    const latestRef = useRef(latest);
+    useLayoutEffect(() => {
+        latestRef.current = latest;
+    });
+    const handlers = useMemo<Handlers>(
+        () => ({
+            onFavorite: (song, on) => latestRef.current.onFavorite(song, on),
+            onPlay: (song, version) => latestRef.current.onPlay(song, version),
+            serverId,
+        }),
+        [serverId],
+    );
 
     const artists = new Set(songs.map((s) => s.artistName).filter(Boolean)).size;
     const length = playLength(songs.reduce((sum, s) => sum + (s.duration || 0), 0));
@@ -247,6 +266,8 @@ const FavoriteSongs = () => {
     const anyRecords = Object.values(favs).some((row) => row.length > 0);
     const total = songs.length + leftovers.length;
     const shownTotal = shownSongs.length + shownLeftovers.length;
+    // a first part of the cards, and more as the end comes near
+    const { sentinel, shown } = useShownCount(shownTotal, `${sort}|${deferredFilter}`, 60);
 
     return (
         <FavoritesFrame
@@ -324,18 +345,21 @@ const FavoriteSongs = () => {
                         </p>
                     )}
                     <div className={styles.grid}>
-                        {shownSongs.map((song) => (
+                        {shownSongs.slice(0, shown).map((song) => (
                             <SongCard favorite handlers={handlers} key={song.id} song={song} />
                         ))}
-                        {shownLeftovers.map((song) => (
-                            <SongCard
-                                favorite={false}
-                                handlers={handlers}
-                                key={`v-${song.id}`}
-                                song={song}
-                            />
-                        ))}
+                        {shownLeftovers
+                            .slice(0, Math.max(0, shown - shownSongs.length))
+                            .map((song) => (
+                                <SongCard
+                                    favorite={false}
+                                    handlers={handlers}
+                                    key={`v-${song.id}`}
+                                    song={song}
+                                />
+                            ))}
                     </div>
+                    {sentinel}
                 </>
             )}
         </FavoritesFrame>
@@ -428,13 +452,15 @@ const FavoriteAlbums = () => {
         staleTime: 30000,
     });
     const albums = list.data?.items ?? [];
-    let shown = albums.filter((a) => matches(filter, a.name, a.albumArtistName));
+    const deferredFilter = useDeferredValue(filter);
+    let shown = albums.filter((a) => matches(deferredFilter, a.name, a.albumArtistName));
     if (sort === 'title') shown = [...shown].sort(byText((a: (typeof albums)[number]) => a.name));
     if (sort === 'artist')
         shown = [...shown].sort(byText((a: (typeof albums)[number]) => a.albumArtistName));
     const artists = new Set(albums.map((a) => a.albumArtistName).filter(Boolean)).size;
     const ids = (shown.length ? shown : albums).map((a) => a.id);
     const playAll = (how: Play) => player.addToQueueByFetch(serverId, ids, LibraryItem.ALBUM, how);
+    const more = useShownCount(shown.length, `${sort}|${deferredFilter}`, 60);
 
     return (
         <FavoritesFrame
@@ -469,25 +495,28 @@ const FavoriteAlbums = () => {
             ) : !shown.length ? (
                 <Empty note="Try other words, or clear the filter." title="Nothing matches" />
             ) : (
-                <TileGrid
-                    itemType={LibraryItem.ALBUM}
-                    serverId={serverId}
-                    tiles={shown.map((album) => ({
-                        id: album.id,
-                        imageId: album.imageId,
-                        imageUrl: album.imageUrl,
-                        play: () =>
-                            player.addToQueueByFetch(
-                                serverId,
-                                [album.id],
-                                LibraryItem.ALBUM,
-                                Play.NOW,
-                            ),
-                        sub: album.albumArtistName,
-                        title: album.name,
-                        to: generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId: album.id }),
-                    }))}
-                />
+                <>
+                    <TileGrid
+                        itemType={LibraryItem.ALBUM}
+                        serverId={serverId}
+                        tiles={shown.slice(0, more.shown).map((album) => ({
+                            id: album.id,
+                            imageId: album.imageId,
+                            imageUrl: album.imageUrl,
+                            play: () =>
+                                player.addToQueueByFetch(
+                                    serverId,
+                                    [album.id],
+                                    LibraryItem.ALBUM,
+                                    Play.NOW,
+                                ),
+                            sub: album.albumArtistName,
+                            title: album.name,
+                            to: generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, { albumId: album.id }),
+                        }))}
+                    />
+                    {more.sentinel}
+                </>
             )}
         </FavoritesFrame>
     );
@@ -517,12 +546,14 @@ const FavoriteArtists = () => {
         staleTime: 30000,
     });
     const artists = list.data?.items ?? [];
-    let shown = artists.filter((a) => matches(filter, a.name));
+    const deferredFilter = useDeferredValue(filter);
+    let shown = artists.filter((a) => matches(deferredFilter, a.name));
     if (sort === 'albums')
         shown = [...shown].sort((a, b) => (b.albumCount ?? 0) - (a.albumCount ?? 0));
     const ids = (shown.length ? shown : artists).map((a) => a.id);
     const playAll = (how: Play) =>
         player.addToQueueByFetch(serverId, ids, LibraryItem.ALBUM_ARTIST, how);
+    const more = useShownCount(shown.length, `${sort}|${deferredFilter}`, 60);
 
     return (
         <FavoritesFrame
@@ -551,28 +582,31 @@ const FavoriteArtists = () => {
             ) : !shown.length ? (
                 <Empty note="Try other words, or clear the filter." title="Nothing matches" />
             ) : (
-                <TileGrid
-                    itemType={LibraryItem.ALBUM_ARTIST}
-                    round
-                    serverId={serverId}
-                    tiles={shown.map((artist) => ({
-                        id: artist.id,
-                        imageId: artist.imageId,
-                        imageUrl: artist.imageUrl,
-                        play: () =>
-                            player.addToQueueByFetch(
-                                serverId,
-                                [artist.id],
-                                LibraryItem.ALBUM_ARTIST,
-                                Play.NOW,
-                            ),
-                        sub: artist.albumCount ? plural(artist.albumCount, 'album') : 'Artist',
-                        title: artist.name,
-                        to: generatePath(AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL, {
-                            albumArtistId: artist.id,
-                        }),
-                    }))}
-                />
+                <>
+                    <TileGrid
+                        itemType={LibraryItem.ALBUM_ARTIST}
+                        round
+                        serverId={serverId}
+                        tiles={shown.slice(0, more.shown).map((artist) => ({
+                            id: artist.id,
+                            imageId: artist.imageId,
+                            imageUrl: artist.imageUrl,
+                            play: () =>
+                                player.addToQueueByFetch(
+                                    serverId,
+                                    [artist.id],
+                                    LibraryItem.ALBUM_ARTIST,
+                                    Play.NOW,
+                                ),
+                            sub: artist.albumCount ? plural(artist.albumCount, 'album') : 'Artist',
+                            title: artist.name,
+                            to: generatePath(AppRoute.LIBRARY_ALBUM_ARTISTS_DETAIL, {
+                                albumArtistId: artist.id,
+                            }),
+                        }))}
+                    />
+                    {more.sentinel}
+                </>
             )}
         </FavoritesFrame>
     );

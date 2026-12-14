@@ -50,8 +50,11 @@ export const clock = (seconds: number) => {
     return h ? `${h}:${String(m).padStart(2, '0')}:${rest}` : `${m}:${rest}`;
 };
 
+// one shared collator: localeCompare with options builds one on every call, which is slow on big lists
+const textCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
 export const byText = (a?: null | string, b?: null | string) =>
-    (a || '').localeCompare(b || '', undefined, { numeric: true, sensitivity: 'base' });
+    textCollator.compare(a || '', b || '');
 
 // ---------- instrumentals ----------
 

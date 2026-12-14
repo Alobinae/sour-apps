@@ -85,6 +85,8 @@ interface SailItemCardProps {
     data: CardData;
     dragRef?: Ref<HTMLDivElement>;
     enableExpansion?: boolean;
+    // false in virtualized grids: the cover loads as soon as the card mounts (no viewport wait)
+    enableViewport?: boolean;
     imageFetchPriority?: 'auto' | 'high' | 'low';
     internalState?: ItemListStateActions;
     isDragging?: boolean;
@@ -110,6 +112,7 @@ export const SailItemCard = ({
     data,
     dragRef,
     enableExpansion,
+    enableViewport = true,
     imageFetchPriority,
     internalState,
     isDragging,
@@ -140,7 +143,14 @@ export const SailItemCard = ({
         'userRating' in data && typeof data.userRating === 'number' ? data.userRating : null;
     const hasRating = showRating && userRating !== null && userRating > 0;
 
-    const cover = <SailCover data={data} fetchPriority={imageFetchPriority} itemType={itemType} />;
+    const cover = (
+        <SailCover
+            data={data}
+            enableViewport={enableViewport}
+            fetchPriority={imageFetchPriority}
+            itemType={itemType}
+        />
+    );
 
     return (
         <div
@@ -305,10 +315,12 @@ export const SailItemCardPlaceholder = ({
 const SailCover = memo(
     ({
         data,
+        enableViewport,
         fetchPriority,
         itemType,
     }: {
         data: CardData;
+        enableViewport: boolean;
         fetchPriority?: 'auto' | 'high' | 'low';
         itemType: LibraryItem;
     }) => {
@@ -323,6 +335,7 @@ const SailCover = memo(
                 containerClassName={styles.image}
                 dominantColor={(data as Album | AlbumArtist | Playlist).dominantColor}
                 enableDebounce={false}
+                enableViewport={enableViewport}
                 explicitStatus={'explicitStatus' in data ? data.explicitStatus : null}
                 fetchPriority={fetchPriority}
                 id={(data as { imageId?: string }).imageId}

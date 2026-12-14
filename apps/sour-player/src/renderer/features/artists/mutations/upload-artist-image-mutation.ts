@@ -4,6 +4,7 @@ import { AxiosError } from 'axios';
 import { api } from '/@/renderer/api';
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { MutationHookArgs } from '/@/renderer/lib/react-query';
+import { forgetCachedImages } from '/@/shared/components/image/use-native-image';
 import { UploadArtistImageArgs, UploadArtistImageResponse } from '/@/shared/types/domain-types';
 
 export const useUploadArtistImage = (args: MutationHookArgs) => {
@@ -18,6 +19,9 @@ export const useUploadArtistImage = (args: MutationHookArgs) => {
             });
         },
         onSuccess: (_data, variables) => {
+            // the picture keeps its address on some servers: fetch the new one next time
+            forgetCachedImages(variables.query.id);
+
             const { apiClientProps, query } = variables;
             const serverId = apiClientProps.serverId;
 
