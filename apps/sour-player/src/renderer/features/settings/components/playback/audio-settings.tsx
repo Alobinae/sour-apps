@@ -75,8 +75,11 @@ export const useAudioDevices = (playbackType: PlayerType) => {
             if (playbackType === PlayerType.WEB) {
                 getAudioDevices()
                     .then((dev) => {
+                        // (outputs without an id, which the computer app's page gets before it may list them, can't
+                        // be picked)
                         const uniqueDevices = dev.filter(
                             (d, index, self) =>
+                                !!d.deviceId &&
                                 index === self.findIndex((t) => t.deviceId === d.deviceId),
                         );
                         setAudioDevices(

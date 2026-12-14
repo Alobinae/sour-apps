@@ -613,7 +613,11 @@ const OutputPicker = () => {
             comboboxProps={{ withinPortal: false }}
             data={[
                 { label: 'System default', value: '' },
-                ...devices.map((d) => ({ label: d.label || d.value, value: d.value })),
+                // (outputs without an id can't be picked: Windows gives them out that way before a page may
+                // list them)
+                ...devices
+                    .filter((d) => d.value)
+                    .map((d) => ({ label: d.label || d.value, value: d.value })),
             ]}
             label="Sound comes out of"
             mt="sm"

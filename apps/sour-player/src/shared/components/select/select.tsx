@@ -11,10 +11,30 @@ export interface SelectProps extends MantineSelectProps {
     width?: CSSProperties['width'];
 }
 
+// Mantine throws (and the page crashes) when two options share a value, e.g. sound outputs that come without
+// an id: the first of each value is kept
+const uniqueOptions = (data: SelectProps['data']): SelectProps['data'] => {
+    if (!Array.isArray(data)) return data;
+    const seen = new Set<string>();
+    const keep = (value: string) => !seen.has(value) && !!seen.add(value);
+    const valueOf = (item: unknown) =>
+        typeof item === 'string' ? item : String((item as { value?: unknown })?.value ?? '');
+    return data
+        .map((item) =>
+            item && typeof item === 'object' && 'group' in item && Array.isArray(item.items)
+                ? { ...item, items: item.items.filter((x) => keep(valueOf(x))) }
+                : item,
+        )
+        .filter((item) =>
+            item && typeof item === 'object' && 'group' in item ? true : keep(valueOf(item)),
+        ) as SelectProps['data'];
+};
+
 export const Select = ({
     allowDeselect = false,
     classNames,
     clearable = false,
+    data,
     maxWidth,
     variant = 'default',
     width,
@@ -46,6 +66,7 @@ export const Select = ({
             variant={variant}
             withCheckIcon={false}
             {...props}
+            data={uniqueOptions(data)}
         />
     );
 };
