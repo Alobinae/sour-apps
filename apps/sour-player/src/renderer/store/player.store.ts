@@ -359,6 +359,14 @@ const initialState: State = {
     },
 };
 
+// Last getQueueOrder() result, shared by every caller until the queue changes.
+// Callers must not change the returned arrays.
+const queueOrderCache: {
+    default?: string[];
+    result?: GroupedQueue;
+    songs?: Record<string, QueueSong>;
+} = {};
+
 export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
     persist(
         subscribeWithSelector(
@@ -519,9 +527,10 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                             clearActiveRadio();
 
                             set((state) => {
-                                newItems.forEach((item) => {
-                                    state.queue.songs[item._uniqueId] = item;
-                                });
+                                // a new queue replaces the old one, so drop the old songs too
+                                const songs: Record<string, QueueSong> = {};
+                                for (const item of newItems) songs[item._uniqueId] = item;
+                                state.queue.songs = songs;
 
                                 state.queue.default = [];
                                 state.player.index = 0;
@@ -575,9 +584,10 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                             clearActiveRadio();
 
                             set((state) => {
-                                newItems.forEach((item) => {
-                                    state.queue.songs[item._uniqueId] = item;
-                                });
+                                // a new queue replaces the old one, so drop the old songs too
+                                const songs: Record<string, QueueSong> = {};
+                                for (const item of newItems) songs[item._uniqueId] = item;
+                                state.queue.songs = songs;
 
                                 // Shuffle the new items before adding to queue
                                 const shuffledIds = shuffleInPlace([...newUniqueIds]);
@@ -898,6 +908,16 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                     const state = get();
                     const songs = state.queue.songs;
                     const defaultIds = state.queue.default;
+
+                    // immer gives new references only when these change, so reuse the last list
+                    if (
+                        queueOrderCache.result &&
+                        queueOrderCache.default === defaultIds &&
+                        queueOrderCache.songs === songs
+                    ) {
+                        return queueOrderCache.result;
+                    }
+
                     const defaultQueue: QueueSong[] = [];
 
                     for (const id of defaultIds) {
@@ -906,10 +926,14 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                     }
 
                     // Always return original order (shuffle only affects playback, not display)
-                    return {
+                    const result = {
                         groups: [{ count: defaultQueue.length, name: 'All' }],
                         items: defaultQueue,
                     };
+                    queueOrderCache.default = defaultIds;
+                    queueOrderCache.songs = songs;
+                    queueOrderCache.result = result;
+                    return result;
                 },
                 increaseVolume: (value: number) => {
                     set((state) => {
@@ -1474,9 +1498,10 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                     const newUniqueIds = newItems.map((item) => item._uniqueId);
 
                     set((state) => {
-                        newItems.forEach((item) => {
-                            state.queue.songs[item._uniqueId] = item;
-                        });
+                        // a new queue replaces the old one, so drop the old songs too
+                        const songs: Record<string, QueueSong> = {};
+                        for (const item of newItems) songs[item._uniqueId] = item;
+                        state.queue.songs = songs;
 
                         state.player.index = index ?? 0;
                         state.player.status = PlayerStatus.PLAYING;
@@ -2334,18 +2359,8 @@ export const usePlayerNum = () => {
 };
 
 export const usePlayerQueue = () => {
-    return usePlayerStoreBase(
-        useShallow((state) => {
-            const songs = state.queue.songs;
-            const queue = state.queue.default;
-            const result: QueueSong[] = [];
-            for (const id of queue) {
-                const song = songs[id];
-                if (song) result.push(song);
-            }
-            return result;
-        }),
-    );
+    // getQueueOrder keeps one list per queue version, so this stays cheap
+    return usePlayerStoreBase(useShallow((state) => state.getQueueOrder().items));
 };
 
 function cleanupOrphanedSongs(state: any): boolean {
@@ -2355,24 +2370,16 @@ function cleanupOrphanedSongs(state: any): boolean {
     ]);
 
     const songs = state.queue.songs;
-    const songIds = Object.keys(songs);
     let hasOrphans = false;
-    const orphanedIds: string[] = [];
+    const cleanedSongs: Record<string, QueueSong> = {};
 
-    for (const songId of songIds) {
-        if (!allQueueIds.has(songId)) {
-            orphanedIds.push(songId);
-            hasOrphans = true;
-        }
+    // one pass: keep songs still in the queue, note if any were dropped
+    for (const songId of Object.keys(songs)) {
+        if (allQueueIds.has(songId)) cleanedSongs[songId] = songs[songId];
+        else hasOrphans = true;
     }
 
     if (hasOrphans) {
-        const cleanedSongs: Record<string, QueueSong> = {};
-        for (const songId of songIds) {
-            if (!orphanedIds.includes(songId)) {
-                cleanedSongs[songId] = songs[songId];
-            }
-        }
         state.queue.songs = cleanedSongs;
     }
 

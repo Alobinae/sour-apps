@@ -18,6 +18,7 @@ import { setGlobalShortcuts, setMediaKeys, setQuickRequest } from './shortcuts';
 import { sourVault } from './vault';
 
 import * as lyricsProviders from '/@/renderer/features/lyrics/providers';
+import { flushPendingSaves } from '/@/renderer/store/pending-saves';
 
 // The Electron preload's window.api (src/preload), backed by the Tauri shell, so the page runs unchanged.
 // What the Rust side does: src-tauri/src (media controls: media*.rs, taskbar buttons: thumbar.rs, the mpv engine:
@@ -41,7 +42,9 @@ const setSetting = (property: string, value: unknown) =>
 const send = (channel: string, ...args: any[]) => {
     switch (channel) {
         case 'app-restart':
-            relaunch().catch(noop);
+            void flushPendingSaves()
+                .then(() => relaunch())
+                .catch(noop);
             return;
         case 'logger-set-level':
             fire('log_set_level', { level: String(args[0] ?? 'info') });
@@ -81,7 +84,8 @@ const send = (channel: string, ...args: any[]) => {
             void setUpdateRing(String(args[0]));
             return;
         case 'window-close':
-            fire('window_close');
+            // closing may end the app (exit to tray off), so waiting saves go to disk first
+            void flushPendingSaves().then(() => fire('window_close'));
             return;
         case 'window-minimize':
             fire('window_minimize');
@@ -117,10 +121,12 @@ const browser: Api['browser'] = {
         await invoke('clear_http_cache').catch(noop);
     },
     devtools: () => fire('window_devtools'),
-    exit: () => fire('window_close'),
+    // queue and position writes that are still waiting are saved before the app goes away
+    // (tray Quit and the system title bar's close button still exit without them)
+    exit: () => void flushPendingSaves().then(() => fire('window_close')),
     maximize: () => void getCurrentWindow().maximize().catch(noop),
     minimize: () => fire('window_minimize'),
-    quit: () => fire('app_quit'),
+    quit: () => void flushPendingSaves().then(() => fire('app_quit')),
     unmaximize: () => void getCurrentWindow().unmaximize().catch(noop),
 };
 
@@ -158,7 +164,10 @@ const localSettings: Api['localSettings'] = {
             .set(`pw:${server}`, password)
             .then(() => true)
             .catch(() => false),
-    restart: () => void relaunch().catch(noop),
+    restart: () =>
+        void flushPendingSaves()
+            .then(() => relaunch())
+            .catch(noop),
     set: (property, value) => void setSetting(property, value).catch(noop),
     setSync: (property, value) => setSetting(property, value),
     setZoomFactor: (zoomFactor: number) =>
@@ -271,7 +280,7 @@ const utils: Api['utils'] = {
     exportDiagnostics,
     forceGarbageCollection: () => false,
     getCustomCss: () => invoke('custom_css_get'),
-    hermesUpdateInstall: () => fire('update_install'),
+    hermesUpdateInstall: () => void flushPendingSaves().then(() => fire('update_install')),
     hermesUpdateListener,
     hermesUpdateState: () => invoke<HermesUpdate | null>('update_state').catch(() => null),
     hermesUpdateWaiting: async () => updateWaiting(),
@@ -358,7 +367,10 @@ type MpvStartData = {
 type MpvStarted = { error?: null | string; missing: boolean; ok: boolean; path?: null | string };
 
 let mpvTurn: Promise<unknown> = Promise.resolve();
+// counts queued jobs, so a waiting volume change can tell whether it is still the last one
+let mpvTurnCount = 0;
 const mpvInTurn = <T>(job: () => Promise<T>): Promise<T> => {
+    mpvTurnCount++;
     const run = mpvTurn.then(job);
     mpvTurn = run.catch(noop);
     return run;
@@ -367,6 +379,7 @@ const mpvCommand = (...args: unknown[]) => invoke<unknown>('mpv_command', { args
 // mpv not running (yet, or any more) is not news: the engine starts it again when it needs it
 const mpvQuietly = (what: string) => (error: unknown) =>
     console.debug(`[desktop] mpv ${what}`, error);
+let mpvVolumeWaiting: null | { turn: number; value: number } = null;
 const mpvSend = (...args: unknown[]) => {
     mpvInTurn(() => mpvCommand(...args)).catch(mpvQuietly(String(args[0])));
 };
@@ -592,9 +605,20 @@ const mpvPlayer: Api['mpvPlayer'] = {
     },
     volume: (value: number) => {
         const volume = Number(value);
-        if (Number.isFinite(volume) && volume >= 0 && volume <= 100) {
-            mpvSend('set_property', 'volume', volume);
+        if (!Number.isFinite(volume) || volume < 0 || volume > 100) return;
+        // A fade sends a volume every 10 ms. While one is still waiting at the end of the queue,
+        // just change its value, so play/pause/skip do not wait behind dozens of steps.
+        if (mpvVolumeWaiting && mpvVolumeWaiting.turn === mpvTurnCount) {
+            mpvVolumeWaiting.value = volume;
+            return;
         }
+        const waiting = { turn: 0, value: volume };
+        mpvInTurn(() => {
+            if (mpvVolumeWaiting === waiting) mpvVolumeWaiting = null;
+            return mpvCommand('set_property', 'volume', waiting.value);
+        }).catch(mpvQuietly('set_property'));
+        waiting.turn = mpvTurnCount;
+        mpvVolumeWaiting = waiting;
     },
 };
 
