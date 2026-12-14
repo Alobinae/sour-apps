@@ -24,6 +24,7 @@
     grid-template-columns: repeat(2, 1fr);
     opacity: 0.75;
     filter: blur(70px) saturate(1.6);
+    transform: translateZ(0);
 }
 
 .backdrop-image {
@@ -295,9 +296,14 @@
     isolation: isolate;
 }
 
+/* only the top of the songs gets the tint: a blur over the whole (growing) list made the page freeze */
 .bed .backdrop {
+    inset: -60px -60px auto;
+    height: 640px;
     opacity: 0.35;
     filter: blur(90px) saturate(1.4);
+    mask-image: linear-gradient(to bottom, #000 40%, transparent);
+    transform: translateZ(0);
 }
 
 .bed-veil {
