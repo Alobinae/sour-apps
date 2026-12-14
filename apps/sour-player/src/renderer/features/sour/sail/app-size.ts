@@ -59,8 +59,13 @@ export const useScreenSize = (): ScreenSize => {
         check();
         window.addEventListener('resize', check);
         window.addEventListener('focus', check);
-        // dragging the window to another monitor of the same scaling fires no event
-        const timer = window.setInterval(check, 3000);
+        // dragging the window to another monitor of the same scaling fires no event (only the desktop app
+        // reads the monitor; elsewhere resize is enough). Not while the window is hidden
+        const timer = isTauri()
+            ? window.setInterval(() => {
+                  if (!document.hidden) check();
+              }, 3000)
+            : undefined;
         return () => {
             alive = false;
             window.removeEventListener('resize', check);
