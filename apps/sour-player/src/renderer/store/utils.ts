@@ -70,6 +70,40 @@ function playerStoreQueueKey(storeName: string): string {
 
 let lastPersistedPlayerQueueRef: QueueData | undefined;
 
+// A changed queue is written a moment later, so a burst of queue edits builds the big queue
+// JSON once instead of on every edit. The player part waits with it, so what is on disk is
+// always a queue and a player that belong together. Hiding or leaving the app writes at once.
+const PLAYER_QUEUE_WRITE_DELAY_MS = 750;
+let pendingPlayerStoreWrite: null | { name: string; player: string; queue: QueueData } = null;
+let pendingPlayerStoreTimer: ReturnType<typeof setTimeout> | undefined;
+
+const flushPlayerStoreWrite = async () => {
+    if (pendingPlayerStoreTimer) clearTimeout(pendingPlayerStoreTimer);
+    pendingPlayerStoreTimer = undefined;
+    const pending = pendingPlayerStoreWrite;
+    pendingPlayerStoreWrite = null;
+    if (!pending) return;
+
+    await set(pending.name, pending.player);
+    if (pending.queue === lastPersistedPlayerQueueRef) return;
+    const cleaned = cleanQueueForPersistence(pending.queue);
+    await set(playerStoreQueueKey(pending.name), JSON.stringify(cleaned));
+    lastPersistedPlayerQueueRef = pending.queue;
+};
+
+const flushPlayerStoreWriteQuietly = () => {
+    flushPlayerStoreWrite().catch((error) =>
+        logger.warn('Failed to save player store', { error: String(error) }),
+    );
+};
+
+if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', flushPlayerStoreWriteQuietly);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushPlayerStoreWriteQuietly();
+    });
+}
+
 export const playerStoreStorage: PersistStorage<unknown> = {
     getItem: async (name) => {
         const mainRaw = await get(name);
@@ -111,6 +145,9 @@ export const playerStoreStorage: PersistStorage<unknown> = {
     },
 
     removeItem: async (name) => {
+        if (pendingPlayerStoreTimer) clearTimeout(pendingPlayerStoreTimer);
+        pendingPlayerStoreTimer = undefined;
+        pendingPlayerStoreWrite = null;
         lastPersistedPlayerQueueRef = undefined;
         await del(name);
         await del(playerStoreQueueKey(name));
@@ -119,29 +156,34 @@ export const playerStoreStorage: PersistStorage<unknown> = {
     setItem: async (name, value) => {
         const { state: rawState, version } = value;
         const state = rawState as PlayerStorePersistedSlice;
-        const player = state.player;
-
-        await set(
-            name,
-            JSON.stringify({
-                state: { player },
-                version,
-            }),
-        );
+        const player = JSON.stringify({
+            state: { player: state.player },
+            version,
+        });
 
         if (state.queue === undefined) {
+            if (pendingPlayerStoreTimer) clearTimeout(pendingPlayerStoreTimer);
+            pendingPlayerStoreTimer = undefined;
+            pendingPlayerStoreWrite = null;
+            await set(name, player);
             lastPersistedPlayerQueueRef = undefined;
             await del(playerStoreQueueKey(name));
             return;
         }
 
-        if (state.queue === lastPersistedPlayerQueueRef) {
+        // same queue as on disk and nothing waiting: only the small player part changes
+        if (state.queue === lastPersistedPlayerQueueRef && !pendingPlayerStoreWrite) {
+            await set(name, player);
             return;
         }
 
-        const cleaned = cleanQueueForPersistence(state.queue);
-        await set(playerStoreQueueKey(name), JSON.stringify(cleaned));
-        lastPersistedPlayerQueueRef = state.queue;
+        pendingPlayerStoreWrite = { name, player, queue: state.queue };
+        if (!pendingPlayerStoreTimer) {
+            pendingPlayerStoreTimer = setTimeout(
+                flushPlayerStoreWriteQuietly,
+                PLAYER_QUEUE_WRITE_DELAY_MS,
+            );
+        }
     },
 };
 
