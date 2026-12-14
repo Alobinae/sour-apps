@@ -71,10 +71,8 @@ function playerStoreQueueKey(storeName: string): string {
 
 let lastPersistedPlayerQueueRef: QueueData | undefined;
 
-// A changed queue is written a moment later, so a burst of queue edits builds the big queue
-// JSON once instead of on every edit. The player part waits with it, so what is on disk is
-// always a queue and a player that belong together. Hiding or leaving the app writes at once.
-const PLAYER_QUEUE_WRITE_DELAY_MS = 750;
+// A changed queue is written right away (the desktop app can quit without telling the page),
+// the player part first, then the queue, as before.
 let pendingPlayerStoreWrite: null | { name: string; player: string; queue: QueueData } = null;
 let pendingPlayerStoreTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -181,12 +179,7 @@ export const playerStoreStorage: PersistStorage<unknown> = {
         }
 
         pendingPlayerStoreWrite = { name, player, queue: state.queue };
-        if (!pendingPlayerStoreTimer) {
-            pendingPlayerStoreTimer = setTimeout(
-                flushPlayerStoreWriteQuietly,
-                PLAYER_QUEUE_WRITE_DELAY_MS,
-            );
-        }
+        await flushPlayerStoreWrite();
     },
 };
 

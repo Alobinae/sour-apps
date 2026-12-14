@@ -912,6 +912,7 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                     // immer gives new references only when these change, so reuse the last list
                     if (
                         queueOrderCache.result &&
+                        state.hydrated &&
                         queueOrderCache.default === defaultIds &&
                         queueOrderCache.songs === songs
                     ) {
@@ -1763,6 +1764,11 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
         ),
         {
             merge: (persistedState: any, currentState: any) => {
+                // the restore writes into the same queue objects, so the ordered list kept for
+                // them must be built again
+                queueOrderCache.result = undefined;
+                queueOrderCache.default = undefined;
+                queueOrderCache.songs = undefined;
                 const merged = merge(currentState, persistedState);
 
                 if (merged.player) {
