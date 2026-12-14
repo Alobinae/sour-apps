@@ -52,10 +52,13 @@ import { Play } from '/@/shared/types/types';
 const heartFailed = (e: Error) =>
     isOldHermes(e) ? toast.warn({ message: e.message }) : toast.error({ message: e.message });
 
+// one shared collator: localeCompare with options builds one on every call
+const favCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
+
 const byText =
     <T,>(get: (item: T) => null | string | undefined) =>
     (a: T, b: T) =>
-        (get(a) || '').localeCompare(get(b) || '', undefined, { sensitivity: 'base' });
+        favCollator.compare(get(a) || '', get(b) || '');
 
 const SONG_SORTS: SortOption[] = [
     { label: 'Recently hearted', value: 'hearted' },
