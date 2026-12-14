@@ -5,10 +5,16 @@ import { ImageRequest } from '/@/shared/types/domain-types';
 // Pictures already loaded, shared by every image showing the same request, so a row or card that
 // scrolls back into view shows its cover at once instead of fetching and decoding it again. Map
 // order is the least-recently-used order; only pictures nobody shows are dropped (and revoked).
+// Some servers (Jellyfin) use the same address after a picture changes, so a picture is only
+// handed out again for a while, and an upload or delete forgets the pictures of that item.
 interface CachedImage {
     bytes: number;
     isBlob: boolean;
     refs: number;
+    signature: string;
+    // no longer handed out; kept only until the images showing it let go
+    stale: boolean;
+    storedAt: number;
     url: string;
 }
 
@@ -21,15 +27,29 @@ interface NativeImageState {
 
 const MAX_CACHED_IMAGES = 400;
 const MAX_CACHED_BYTES = 50 * 1024 * 1024;
+// after this a new image fetches the picture again, so a changed picture shows up
+const MAX_CACHED_AGE_MS = 10 * 60 * 1000;
 const imageCache = new Map<string, CachedImage>();
 let cachedBytes = 0;
 let trimQueued = false;
 
 const isOverCap = () => imageCache.size > MAX_CACHED_IMAGES || cachedBytes > MAX_CACHED_BYTES;
 
+// take it out of the cache; the picture itself goes once no image shows it
+const dropEntry = (entry: CachedImage) => {
+    if (imageCache.get(entry.signature) === entry) {
+        imageCache.delete(entry.signature);
+        cachedBytes -= entry.bytes;
+    }
+    entry.stale = true;
+    if (entry.refs === 0 && entry.isBlob) {
+        URL.revokeObjectURL(entry.url);
+    }
+};
+
 const trimCache = () => {
     trimQueued = false;
-    for (const [signature, entry] of imageCache) {
+    for (const entry of [...imageCache.values()]) {
         if (!isOverCap()) {
             break;
         }
@@ -38,11 +58,7 @@ const trimCache = () => {
             continue;
         }
 
-        imageCache.delete(signature);
-        cachedBytes -= entry.bytes;
-        if (entry.isBlob) {
-            URL.revokeObjectURL(entry.url);
-        }
+        dropEntry(entry);
     }
 };
 
@@ -58,11 +74,18 @@ const queueTrim = () => {
 
 const peekCached = (signature: string) => {
     const entry = imageCache.get(signature);
-    if (entry) {
-        // move it to the newest end
-        imageCache.delete(signature);
-        imageCache.set(signature, entry);
+    if (!entry) {
+        return undefined;
     }
+
+    if (entry.stale || Date.now() - entry.storedAt > MAX_CACHED_AGE_MS) {
+        dropEntry(entry);
+        return undefined;
+    }
+
+    // move it to the newest end
+    imageCache.delete(signature);
+    imageCache.set(signature, entry);
     return entry;
 };
 
@@ -74,13 +97,18 @@ const acquireCached = (signature: string) => {
     return entry;
 };
 
-const releaseCached = (signature: null | string) => {
-    const entry = signature ? imageCache.get(signature) : undefined;
+const releaseCached = (entry: CachedImage | null) => {
     if (!entry) {
         return;
     }
 
     entry.refs = Math.max(0, entry.refs - 1);
+    if (entry.stale) {
+        if (entry.refs === 0 && entry.isBlob) {
+            URL.revokeObjectURL(entry.url);
+        }
+        return;
+    }
     queueTrim();
 };
 
@@ -91,13 +119,36 @@ const storeCached = (signature: string, url: string, bytes: number, isBlob: bool
         if (isBlob && existing.url !== url) {
             URL.revokeObjectURL(url);
         }
-        return existing.url;
+        return existing;
     }
 
-    imageCache.set(signature, { bytes, isBlob, refs: 1, url });
+    const entry: CachedImage = {
+        bytes,
+        isBlob,
+        refs: 1,
+        signature,
+        stale: false,
+        storedAt: Date.now(),
+        url,
+    };
+    imageCache.set(signature, entry);
     cachedBytes += bytes;
     queueTrim();
-    return url;
+    return entry;
+};
+
+// forget the cached pictures of one item (after its picture was uploaded or deleted), so the
+// next image showing it fetches the new one
+export const forgetCachedImages = (itemId: string) => {
+    if (!itemId) {
+        return;
+    }
+
+    for (const entry of [...imageCache.values()]) {
+        if (entry.signature.includes(itemId)) {
+            dropEntry(entry);
+        }
+    }
 };
 
 const signatureOf = (request?: ImageRequest | null) =>
@@ -125,7 +176,7 @@ export function useNativeImage({
 }: UseNativeImageArgs) {
     const abortControllerRef = useRef<AbortController | null>(null);
     // the cached picture this image holds on to (released when it changes or unmounts)
-    const heldSignatureRef = useRef<null | string>(null);
+    const heldEntryRef = useRef<CachedImage | null>(null);
     const onFetchErrorRef = useRef(onFetchError);
     const [state, setState] = useState<NativeImageState>(() => {
         const signature = signatureOf(request);
@@ -144,8 +195,8 @@ export function useNativeImage({
         };
 
         const releaseHeld = () => {
-            releaseCached(heldSignatureRef.current);
-            heldSignatureRef.current = null;
+            releaseCached(heldEntryRef.current);
+            heldEntryRef.current = null;
         };
 
         if (!request || !requestSignature) {
@@ -157,9 +208,7 @@ export function useNativeImage({
 
         // already loaded (here or by another image): show it, no fetch
         const cached =
-            heldSignatureRef.current === requestSignature
-                ? imageCache.get(requestSignature)
-                : undefined;
+            heldEntryRef.current?.signature === requestSignature ? heldEntryRef.current : undefined;
         if (cached) {
             abortCurrentRequest();
             setState({ displaySrc: cached.url, status: 'loaded' });
@@ -170,7 +219,7 @@ export function useNativeImage({
         if (shared) {
             abortCurrentRequest();
             releaseHeld();
-            heldSignatureRef.current = requestSignature;
+            heldEntryRef.current = shared;
             setState({ displaySrc: shared.url, status: 'loaded' });
             return;
         }
@@ -216,14 +265,14 @@ export function useNativeImage({
                     return;
                 }
 
-                const objectUrl = storeCached(
+                const cachedImage = storeCached(
                     requestSignature,
                     URL.createObjectURL(blob),
                     blob.size,
                     true,
                 );
-                heldSignatureRef.current = requestSignature;
-                setState({ displaySrc: objectUrl, status: 'loaded' });
+                heldEntryRef.current = cachedImage;
+                setState({ displaySrc: cachedImage.url, status: 'loaded' });
             } catch (error) {
                 if (abortController.signal.aborted) {
                     return;
@@ -237,9 +286,9 @@ export function useNativeImage({
                     !request.headers &&
                     /^https?:\/\//.test(request.url)
                 ) {
-                    const url = storeCached(requestSignature, request.url, 0, false);
-                    heldSignatureRef.current = requestSignature;
-                    setState({ displaySrc: url, status: 'loaded' });
+                    const cachedImage = storeCached(requestSignature, request.url, 0, false);
+                    heldEntryRef.current = cachedImage;
+                    setState({ displaySrc: cachedImage.url, status: 'loaded' });
                     return;
                 }
                 setState({ status: 'error' });
@@ -263,8 +312,8 @@ export function useNativeImage({
     useEffect(() => {
         return () => {
             abortControllerRef.current?.abort();
-            releaseCached(heldSignatureRef.current);
-            heldSignatureRef.current = null;
+            releaseCached(heldEntryRef.current);
+            heldEntryRef.current = null;
         };
     }, []);
 
