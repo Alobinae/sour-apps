@@ -450,3 +450,10 @@ body.sour-disco {
     font-family: Determination, monospace !important;
     letter-spacing: 0.02em;
 }
+
+/* the app is behind other windows: nothing decorative moves (saves power); playback is not affected */
+html.sour-away *,
+html.sour-away *::before,
+html.sour-away *::after {
+    animation-play-state: paused !important;
+}

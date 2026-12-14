@@ -204,7 +204,7 @@
     font-weight: 700;
     color: white;
     border-radius: 50%;
-    animation: sour-rainbow-ring 4s linear infinite;
+    animation: sour-rainbow-ring 4s steps(48) infinite;
 }
 
 .dnd {

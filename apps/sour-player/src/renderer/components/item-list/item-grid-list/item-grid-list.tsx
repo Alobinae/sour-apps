@@ -42,6 +42,7 @@ import {
 } from '/@/renderer/components/item-list/helpers/item-list-state';
 import { useListHotkeys } from '/@/renderer/components/item-list/helpers/use-list-hotkeys';
 import { ItemControls, ItemListHandle } from '/@/renderer/components/item-list/types';
+import { OS_UPDATE } from '/@/renderer/components/native-scroll-area/os-update';
 import { useIsSailDesktop } from '/@/renderer/features/shared/sail/use-sail-desktop';
 import { animationProps } from '/@/shared/components/animations/animation-props';
 import { useElementSize } from '/@/shared/hooks/use-element-size';
@@ -504,6 +505,7 @@ const BaseItemGridList = ({
                 pointers: ['mouse', 'pen', 'touch'],
                 theme: 'feishin-os-scrollbar',
             },
+            update: OS_UPDATE,
         },
     });
 

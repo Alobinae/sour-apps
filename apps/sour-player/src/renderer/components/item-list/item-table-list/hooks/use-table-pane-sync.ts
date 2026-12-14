@@ -6,6 +6,7 @@ import { useOverlayScrollbars } from 'overlayscrollbars-react';
 import { useEffect, useRef } from 'react';
 
 import { ItemListStateActions } from '/@/renderer/components/item-list/helpers/item-list-state';
+import { OS_UPDATE } from '/@/renderer/components/native-scroll-area/os-update';
 
 const getPaneScrollViewport = (ref: React.RefObject<HTMLDivElement | null>) =>
     ref.current?.firstElementChild as HTMLDivElement | undefined;
@@ -102,6 +103,7 @@ export const useTablePaneSync = ({
                 pointers: ['mouse', 'pen', 'touch'],
                 theme: 'feishin-os-scrollbar',
             },
+            update: OS_UPDATE,
         },
     });
 
@@ -124,6 +126,7 @@ export const useTablePaneSync = ({
                 pointers: ['mouse', 'pen', 'touch'],
                 theme: 'feishin-os-scrollbar',
             },
+            update: OS_UPDATE,
         },
     });
 

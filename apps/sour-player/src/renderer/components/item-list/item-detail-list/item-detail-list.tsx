@@ -48,6 +48,7 @@ import {
 import { useItemDragDropState } from '/@/renderer/components/item-list/item-table-list/hooks/use-item-drag-drop-state';
 import { ColumnLabel } from '/@/renderer/components/item-list/item-table-list/item-table-list-column';
 import { ItemControls, ItemTableListColumnConfig } from '/@/renderer/components/item-list/types';
+import { OS_UPDATE } from '/@/renderer/components/native-scroll-area/os-update';
 import {
     JOINED_ARTISTS_MUTED_PROPS,
     JoinedArtists,
@@ -1449,6 +1450,7 @@ export const ItemDetailList = ({
                 theme: 'feishin-os-scrollbar',
                 visibility: 'visible',
             },
+            update: OS_UPDATE,
         },
     });
 

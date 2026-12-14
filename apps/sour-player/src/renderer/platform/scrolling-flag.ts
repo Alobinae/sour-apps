@@ -24,4 +24,16 @@ if (typeof window !== 'undefined') {
     );
 }
 
+// While the app window isn't the one in use (music playing behind other windows), <html> gets .sour-away:
+// decorative animations and the holiday layer hold still, which saves a lot of power. They carry on
+// where they were the moment the window is used again.
+if (typeof window !== 'undefined') {
+    const away = (on: boolean) => document.documentElement.classList.toggle('sour-away', on);
+    window.addEventListener('blur', () => away(true));
+    window.addEventListener('focus', () => away(false));
+    document.addEventListener('visibilitychange', () =>
+        away(document.hidden || !document.hasFocus()),
+    );
+}
+
 export {};

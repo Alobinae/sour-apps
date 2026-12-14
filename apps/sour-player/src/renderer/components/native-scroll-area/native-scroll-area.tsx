@@ -3,6 +3,7 @@ import { CSSProperties, forwardRef, memo, ReactNode, Ref, useEffect, useRef } fr
 
 import styles from './native-scroll-area.module.css';
 
+import { OS_UPDATE } from '/@/renderer/components/native-scroll-area/os-update';
 import { PageHeader, PageHeaderProps } from '/@/renderer/components/page-header/page-header';
 import { useWindowSettings } from '/@/renderer/store/settings.store';
 import { useMergedRef } from '/@/shared/hooks/use-merged-ref';
@@ -63,6 +64,7 @@ const BaseNativeScrollArea = forwardRef(
                     theme: 'feishin-os-scrollbar',
                     visibility: 'visible',
                 },
+                update: OS_UPDATE,
             },
         });
 
