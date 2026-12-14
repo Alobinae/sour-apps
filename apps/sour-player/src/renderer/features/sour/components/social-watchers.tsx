@@ -194,8 +194,8 @@ export const SocialWatchers = () => {
         const arm = () => {
             const ahead = at - 3600000 - Date.now();
             if (ahead > 0) {
-                // long waits in steps (timers can't wait more than ~24 days)
-                wait = setTimeout(arm, Math.min(ahead, 86400000));
+                // wait in short steps: timers run late after the device sleeps
+                wait = setTimeout(arm, Math.min(ahead, 60000));
                 return;
             }
             setNow(Date.now());
