@@ -10,15 +10,50 @@ import { createRoot } from 'react-dom/client';
 import { loadLanguage } from '/@/i18n/i18n';
 import { App } from '/@/renderer/app';
 import { RestoreGate } from '/@/renderer/auth/restore-gate';
+import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { queryClient } from '/@/renderer/lib/react-query';
 import { useSettingsStore } from '/@/renderer/store/settings.store';
 
 function createIDBPersister(idbValidKey: IDBValidKey = 'reactQuery') {
+    // React Query asks to save on every cache change (each poll, each page): keep only the latest and write it
+    // at most every 1.5 s, and only when the saved queries really changed
+    let pending: null | PersistedClient = null;
+    let timer: number | undefined;
+    let lastSig = '';
+
+    const flush = () => {
+        if (timer !== undefined) window.clearTimeout(timer);
+        timer = undefined;
+        if (!pending) return;
+        const client = pending;
+        pending = null;
+        const sig =
+            client.clientState.queries
+                .map((q) => q.queryHash + ':' + q.state.dataUpdatedAt)
+                .join('|') +
+            '#' +
+            client.clientState.mutations.length;
+        if (sig === lastSig) return;
+        lastSig = sig;
+        set(idbValidKey, client).catch(() => {
+            lastSig = '';
+        });
+    };
+
+    // save straight away when the app closes or goes to the background (phones may kill it then)
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flush();
+    });
+
     return {
         persistClient: async (client: PersistedClient) => {
-            set(idbValidKey, client);
+            pending = client;
+            timer ??= window.setTimeout(flush, 1500);
         },
         removeClient: async () => {
+            pending = null;
+            lastSig = '';
             await del(idbValidKey);
         },
         restoreClient: async () => {
@@ -47,6 +82,12 @@ window.addEventListener('vite:preloadError', (event) => {
 // The desktop app behaves like an app, not a web page: the interface isn't selectable text, buttons keep the
 // arrow pointer, pictures can't be dragged out (sour-desktop.css)
 if (isElectron()) document.documentElement.classList.add('sour-desktop-app');
+
+// Start fetching the Sail look (the default) now, alongside the login restore, instead of after it
+// (same path as the lazy() in default-layout.tsx, so it's the same part)
+if (useSourStore.getState().look.ui === 'sail') {
+    import('/@/renderer/features/sour/sail/sail-layout').catch(() => {});
+}
 
 const render = () =>
     createRoot(document.getElementById('root')!).render(
