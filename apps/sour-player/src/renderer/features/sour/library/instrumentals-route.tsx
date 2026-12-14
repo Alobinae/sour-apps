@@ -1,6 +1,15 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from 'react';
+import {
+    type KeyboardEvent,
+    memo,
+    type MouseEvent,
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from 'react';
 
 import styles from './library-page.module.css';
 
@@ -134,20 +143,27 @@ const sorted = (rows: Row[], sort: string) => {
 const toPlay = (row: Row): null | PlayRow =>
     row.song ? { song: row.song, version: row.v?.id } : null;
 
-const InstrumentalRow = ({
+// (memo: a lookup that finishes re-renders only its own row; song is the looked-up library song, or the row's)
+const InstrumentalRow = memo(function InstrumentalRow({
     failed,
     missing,
     onPlay,
-    row,
+    row: plainRow,
     serverId,
+    song,
 }: {
     failed: boolean;
     missing: boolean;
     onPlay: (row: Row) => void;
     row: Row;
     serverId: string;
-}) => {
-    const { song, v } = row;
+    song?: Song;
+}) {
+    const row =
+        plainRow.entry && song
+            ? { ...plainRow, artist: song.artistName || plainRow.artist, song }
+            : plainRow;
+    const { v } = row;
     const playing = usePlayerSong();
     const loaded = useLoaded((s) => (playing?._uniqueId ? s.v[playing._uniqueId] : undefined));
     const on = !!song && playing?.id === song.id && (loaded ?? ORIGINAL) === (v ? v.id : ORIGINAL);
@@ -217,7 +233,7 @@ const InstrumentalRow = ({
             <span className={styles.length}>{length}</span>
         </li>
     );
-};
+});
 
 const InstrumentalsRoute = () => {
     const serverId = useCurrentServer()?.id || '';
@@ -330,6 +346,12 @@ const InstrumentalsRoute = () => {
         // click plays at once
         playRows(player.addToQueueByData, toPlayAll(), Play.NOW, from);
     };
+    // the rows get one click handler that stays the same and plays from the newest list
+    const playFromRef = useRef(playFrom);
+    useLayoutEffect(() => {
+        playFromRef.current = playFrom;
+    });
+    const onPlayRow = useCallback((row: Row) => playFromRef.current(row), []);
 
     // Play / Shuffle take the whole list: the songs of the rows further down are looked up first. That can
     // take a while (hundreds of lookups), so the gathering belongs to the list it was pressed on: leaving the
@@ -442,9 +464,10 @@ const InstrumentalsRoute = () => {
                                 failed={!!row.entry && !!found[row.entry.key]?.failed}
                                 key={row.key}
                                 missing={!!row.entry && !!found[row.entry.key]?.missing}
-                                onPlay={playFrom}
-                                row={withSong(row)}
+                                onPlay={onPlayRow}
+                                row={row}
                                 serverId={serverId}
+                                song={(row.entry && found[row.entry.key]?.song) || row.song}
                             />
                         ))}
                     </ul>
