@@ -358,7 +358,10 @@ type MpvStartData = {
 type MpvStarted = { error?: null | string; missing: boolean; ok: boolean; path?: null | string };
 
 let mpvTurn: Promise<unknown> = Promise.resolve();
+// counts queued jobs, so a waiting volume change can tell whether it is still the last one
+let mpvTurnCount = 0;
 const mpvInTurn = <T>(job: () => Promise<T>): Promise<T> => {
+    mpvTurnCount++;
     const run = mpvTurn.then(job);
     mpvTurn = run.catch(noop);
     return run;
@@ -367,6 +370,7 @@ const mpvCommand = (...args: unknown[]) => invoke<unknown>('mpv_command', { args
 // mpv not running (yet, or any more) is not news: the engine starts it again when it needs it
 const mpvQuietly = (what: string) => (error: unknown) =>
     console.debug(`[desktop] mpv ${what}`, error);
+let mpvVolumeWaiting: null | { turn: number; value: number } = null;
 const mpvSend = (...args: unknown[]) => {
     mpvInTurn(() => mpvCommand(...args)).catch(mpvQuietly(String(args[0])));
 };
@@ -592,9 +596,20 @@ const mpvPlayer: Api['mpvPlayer'] = {
     },
     volume: (value: number) => {
         const volume = Number(value);
-        if (Number.isFinite(volume) && volume >= 0 && volume <= 100) {
-            mpvSend('set_property', 'volume', volume);
+        if (!Number.isFinite(volume) || volume < 0 || volume > 100) return;
+        // A fade sends a volume every 10 ms. While one is still waiting at the end of the queue,
+        // just change its value, so play/pause/skip do not wait behind dozens of steps.
+        if (mpvVolumeWaiting && mpvVolumeWaiting.turn === mpvTurnCount) {
+            mpvVolumeWaiting.value = volume;
+            return;
         }
+        const waiting = { turn: 0, value: volume };
+        mpvInTurn(() => {
+            if (mpvVolumeWaiting === waiting) mpvVolumeWaiting = null;
+            return mpvCommand('set_property', 'volume', waiting.value);
+        }).catch(mpvQuietly('set_property'));
+        waiting.turn = mpvTurnCount;
+        mpvVolumeWaiting = waiting;
     },
 };
 

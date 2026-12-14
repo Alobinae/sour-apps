@@ -16,7 +16,6 @@ import {
     useMpvInitialized,
     usePlaybackSettings,
     usePlayerActions,
-    usePlayerSong,
     usePlayerStore,
     useSettingsStore,
 } from '/@/renderer/store';
@@ -41,26 +40,12 @@ const mpvPlayer = isElectron() ? window.api.mpvPlayer : null;
 const mpvPlayerListener = isElectron() ? window.api.mpvPlayerListener : null;
 const ipc = isElectron() ? window.api.ipc : null;
 
-const PROGRESS_UPDATE_INTERVAL = 250;
-
 export const MpvPlayerEngine = (props: MpvPlayerEngineProps) => {
-    const {
-        isMuted,
-        isTransitioning,
-        onEnded,
-        onProgress,
-        playerRef,
-        playerStatus,
-        preservePitch,
-        speed,
-        volume,
-    } = props;
+    const { isMuted, onEnded, playerRef, playerStatus, preservePitch, speed, volume } = props;
 
     const [internalVolume, setInternalVolume] = useState(volume / 100 || 0);
     const isInitialized = useMpvInitialized();
-    const currentSong = usePlayerSong();
 
-    const progressIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const hasPopulatedQueueRef = useRef<boolean>(false);
     const isMountedRef = useRef<boolean>(true);
     const [initializationTick, setInitializationTick] = useState(0);
@@ -278,49 +263,9 @@ export const MpvPlayerEngine = (props: MpvPlayerEngineProps) => {
         }
     }, [initializationTick, isInitialized, playerStatus]);
 
-    const hasCurrentSong = !!currentSong?.id;
-
-    // Set up progress tracking
-    useEffect(() => {
-        if (progressIntervalRef.current) {
-            clearInterval(progressIntervalRef.current);
-        }
-        if (!hasCurrentSong) {
-            return;
-        }
-        let cancelled = false;
-
-        if (playerStatus !== PlayerStatus.PLAYING) {
-            return;
-        }
-
-        const updateProgress = async () => {
-            if (!mpvPlayer || cancelled) {
-                return;
-            }
-
-            try {
-                const time = await mpvPlayer.getCurrentTime();
-                if (time !== undefined && !cancelled) {
-                    onProgress({
-                        played: time / (time + 10),
-                        playedSeconds: time,
-                    });
-                }
-            } catch {
-                // Catch
-            }
-        };
-        progressIntervalRef.current = setInterval(updateProgress, PROGRESS_UPDATE_INTERVAL);
-        updateProgress();
-        return () => {
-            cancelled = true;
-            if (progressIntervalRef.current) {
-                clearInterval(progressIntervalRef.current);
-                progressIntervalRef.current = null;
-            }
-        };
-    }, [hasCurrentSong, isTransitioning, onProgress, playerStatus]);
+    // No progress poll here: mpv-player.tsx already reads the time every 500 ms for the
+    // timestamp store, and onProgress did nothing for mpv (isTransitioning and onProgress
+    // stay in the props so the caller does not change).
 
     const { mediaAutoNext } = usePlayerActions();
 
