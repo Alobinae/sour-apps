@@ -505,19 +505,52 @@ if (import.meta.env.DEV)
 
 // ---- the list, the engine ----
 let timer = 0;
+let every = 0;
 let unsubscribe: (() => void) | null = null;
+// the tick runs every 50 ms while it can matter (playing, a version voice, a version picked
+// or split ears) and every 500 ms otherwise, so an idle app does not wake 20 times a second
+const busy = () => {
+    const deck = useDeck.getState();
+    return (
+        usePlayerStoreBase.getState().player.status === PlayerStatus.PLAYING ||
+        engine.voices.size > 0 ||
+        !!deck.hear ||
+        !!deck.hold ||
+        !!deck.split
+    );
+};
+const arm = () => {
+    const ms = busy() ? 50 : 500;
+    if (timer && every === ms) return;
+    const wasSlow = !!timer && every > ms;
+    window.clearInterval(timer);
+    every = ms;
+    timer = window.setInterval(() => {
+        tick();
+        arm();
+    }, ms);
+    // just woke up: apply the change now, not at the next tick
+    if (wasSlow) window.setTimeout(tick, 0);
+};
 const start = () => {
-    if (!timer) timer = window.setInterval(tick, 50);
+    arm();
     if (!unsubscribe) {
         const refresh = () => {
             engine.data = usePlayerStoreBase.getState().getPlayerData();
+            arm();
         };
         refresh();
-        unsubscribe = usePlayerStoreBase.subscribe(refresh);
+        const unsubscribePlayer = usePlayerStoreBase.subscribe(refresh);
+        const unsubscribeDeck = useDeck.subscribe(arm);
+        unsubscribe = () => {
+            unsubscribePlayer();
+            unsubscribeDeck();
+        };
     }
     return () => {
         window.clearInterval(timer);
         timer = 0;
+        every = 0;
         unsubscribe?.();
         unsubscribe = null;
         engine.data = null;
