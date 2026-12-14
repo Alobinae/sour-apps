@@ -398,6 +398,9 @@ export const versionsBackend = (): VersionsBackend => {
     return server && usePlace.getState().plugin[server.id] ? pluginBackend(server, files) : files;
 };
 
+// the last list loaded, and the state it made
+let lastLoad: { raw: string; state: null | VersionsState } = { raw: '', state: null };
+
 // (0.15.2) answers whether the place versions live keeps hearts (Hermes Music 3.16.1 and newer send them with
 // the list), null when it couldn't tell
 export const loadVersions = async (): Promise<boolean | null> => {
@@ -414,6 +417,9 @@ export const loadVersions = async (): Promise<boolean | null> => {
         got = await backend.list().catch(() => null);
     }
     if (!got) return null;
+    // the same list as last time and nothing changed here since: no new state and no rewrite of the cache
+    const raw = JSON.stringify([got.asked, got.favs, got.mine, got.songs, backend.id, url]);
+    if (raw === lastLoad.raw && useVersions.getState() === lastLoad.state) return got.hearts;
     useVersions.setState({
         asked: got.asked,
         at: Date.now(),
@@ -424,6 +430,7 @@ export const loadVersions = async (): Promise<boolean | null> => {
         url,
     });
     save();
+    lastLoad = { raw, state: useVersions.getState() };
     return got.hearts;
 };
 
