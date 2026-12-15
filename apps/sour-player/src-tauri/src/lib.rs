@@ -70,11 +70,6 @@ pub fn run() {
     if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
     }
-    // WebKitGTK's on-disk song buffer crashed the page during playback and stuttered: keep songs in memory
-    #[cfg(target_os = "linux")]
-    if std::env::var_os("WEBKIT_GST_DISABLE_MEDIA_DISK_CACHE").is_none() {
-        std::env::set_var("WEBKIT_GST_DISABLE_MEDIA_DISK_CACHE", "1");
-    }
 
     let app = tauri::Builder::default()
         // first: a second start of the app shows this one (and hands over its link)

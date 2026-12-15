@@ -54,6 +54,34 @@ jobs:
                       gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
                       gstreamer1.0-libav
 
+            # The AppImage carries Ubuntu 22.04's PulseAudio client library, whose clock is wrong for a song that
+            # loaded and waited paused (PulseAudio bug fixed upstream in 8fe50bbc, PulseAudio 17): every next song
+            # then stayed silent for about as long as it had waited. Rebuild that one library with the fix so the
+            # app bundles the fixed copy, and stop if it would miss anything the original has.
+            - name: PulseAudio library with the paused-start fix (Linux)
+              if: runner.os == 'Linux'
+              working-directory: .
+              run: |
+                  set -euo pipefail
+                  sudo sed -i -E '/^#\s*deb-src /s/^#\s*//' /etc/apt/sources.list
+                  sudo apt-get update
+                  sudo apt-get build-dep -y pulseaudio
+                  mkdir -p "$RUNNER_TEMP/pa" && cd "$RUNNER_TEMP/pa"
+                  apt-get source pulseaudio
+                  cd pulseaudio-*/
+                  f=src/pulsecore/time-smoother_2.c
+                  sed -i 's/if (time_stamp >= s->resume_time)$/if (time_stamp >= s->resume_time \&\& !s->paused)/' "$f"
+                  grep -q 'time_stamp >= s->resume_time && !s->paused' "$f"
+                  meson setup build -Ddaemon=false -Dtests=false -Ddoxygen=false -Dman=false
+                  lib=$(dpkg -L libpulse0 | grep '/libpulsecommon-[0-9.]*\.so$')
+                  ninja -C build "src/$(basename "$lib")"
+                  built="build/src/$(basename "$lib")"
+                  nm -D --defined-only "$lib" | awk '{print $3}' | sort -u > old.txt
+                  nm -D --defined-only "$built" | awk '{print $3}' | sort -u > new.txt
+                  if comm -23 old.txt new.txt | grep .; then echo "the rebuilt library misses the symbols above"; exit 1; fi
+                  sudo install -m 644 "$built" "$lib"
+                  echo "fixed $lib"
+
             - name: Install Node
               uses: actions/setup-node@v6
               with:
