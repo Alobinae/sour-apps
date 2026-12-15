@@ -21,6 +21,8 @@ export enum AppRoute {
     // 0.17: songs with no singing, and every song that has other versions
     LIBRARY_INSTRUMENTALS = '/library/instrumentals',
     LIBRARY_SONGS = '/library/songs',
+    // 0.17.4: admins sort instrumentals and same-name songs under their main song
+    LIBRARY_SORT_VERSIONS = '/library/sort-versions',
     LIBRARY_VERSIONS = '/library/versions',
     LOGIN = '/login',
     NO_NETWORK = '/no-network',

@@ -501,3 +501,15 @@
 :global(html.sour-phone) .empty {
     margin-top: 12px;
 }
+
+/* (0.17.4) Sort versions: the row's buttons (on phones on a line of their own under the name) */
+.sort-tools {
+    display: flex;
+    gap: 6px;
+}
+
+:global(html.sour-phone) .sort-tools {
+    flex-wrap: wrap;
+    grid-column: 2 / -1;
+    padding-bottom: 6px;
+}

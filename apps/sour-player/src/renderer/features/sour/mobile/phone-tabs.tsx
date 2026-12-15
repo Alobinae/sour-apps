@@ -30,6 +30,7 @@ import {
     syncOffline,
 } from '/@/renderer/features/sour/mobile/offline';
 import { usePhoneSettings, usePhoneStore } from '/@/renderer/features/sour/mobile/phone-store';
+import { useIsAdmin } from '/@/renderer/features/sour/updates/test-log';
 import { useIsMobile } from '/@/renderer/hooks/use-is-mobile';
 import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServer } from '/@/renderer/store';
@@ -679,6 +680,16 @@ const SailLibraryItems = ({
 export const PhoneLibraryTab = () => {
     const navigate = useNavigate();
     const server = useCurrentServer();
+    // (0.17.4) admins: Sort versions, after Versions
+    const sorterHermes = !!useHermesUrl();
+    const sorter = useIsAdmin() && sorterHermes;
+    const chips = sorter
+        ? [
+              ...MORE.slice(0, 4),
+              { icon: 'sort' as const, label: 'Sort versions', to: AppRoute.LIBRARY_SORT_VERSIONS },
+              ...MORE.slice(4),
+          ]
+        : MORE;
     // (0.16) Home's Library tiles open this page on Albums, Artists or Playlists
     const [params] = useSearchParams();
     const asked = params.get('kind') as Kind | null;
@@ -729,7 +740,7 @@ export const PhoneLibraryTab = () => {
         >
             <PhoneSearchBar placeholder="Search your library" />
             <div className={styles.chips}>
-                {MORE.map((m) => (
+                {chips.map((m) => (
                     <button
                         className={styles.chip}
                         key={m.label}

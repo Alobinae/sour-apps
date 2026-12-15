@@ -120,6 +120,7 @@ const SailTabs = () => {
     const stageOpen = useStageOpen();
     // music videos come from Hermes Music
     const hermes = !!useHermesUrl();
+    const sorter = useIsAdmin() && hermes;
 
     const library: MenuEntry[] = [
         {
@@ -162,6 +163,16 @@ const SailTabs = () => {
             pixel: 'copy',
             run: () => navigate(AppRoute.LIBRARY_VERSIONS),
         },
+        ...(sorter
+            ? [
+                  {
+                      hint: 'Admins: tidy instrumentals and duplicates into versions',
+                      icon: 'sort' as const,
+                      label: 'Sort versions',
+                      run: () => navigate(AppRoute.LIBRARY_SORT_VERSIONS),
+                  },
+              ]
+            : []),
         ...(hermes
             ? [
                   {

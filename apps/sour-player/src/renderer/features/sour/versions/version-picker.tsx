@@ -659,7 +659,24 @@ export const VersionPill = ({ className }: { className?: string }) => {
 };
 
 // ---- admins: put a song under another ----
-const PutUnder = ({ song }: { song: Song }) => {
+// after a song became a version of another: out of the queue (its file moved), and out of the lists once the
+// music server has looked
+export const afterPutUnder = (song: Song) => {
+    const player = usePlayerStoreBase.getState();
+    const inQueue = player.getQueue().items.filter((x) => x.id === song.id);
+    if (inQueue.length) player.clearSelected(inQueue);
+    api.controller
+        .refreshItems({ apiClientProps: { serverId: song._serverId }, query: {} } as any)
+        .catch(() => undefined);
+    for (const ms of [4000, 15000])
+        window.setTimeout(
+            () => void queryClient.invalidateQueries({ queryKey: [song._serverId] }),
+            ms,
+        );
+    refresh();
+};
+
+const PutUnder = ({ onDone, song }: { onDone?: () => void; song: Song }) => {
     const [under, setUnder] = useState<GroupSong | null>(null);
     const [label, setLabel] = useState('');
     const [busy, setBusy] = useState(false);
@@ -676,19 +693,8 @@ const PutUnder = ({ song }: { song: Song }) => {
             toast.success({
                 message: `${song.name} is now the "${r.label}" version of ${r.under.title} (it leaves the library after the next scan)`,
             });
-            // out of the queue (its file moved), and out of the lists once the music server has looked
-            const player = usePlayerStoreBase.getState();
-            const inQueue = player.getQueue().items.filter((x) => x.id === song.id);
-            if (inQueue.length) player.clearSelected(inQueue);
-            api.controller
-                .refreshItems({ apiClientProps: { serverId: song._serverId }, query: {} } as any)
-                .catch(() => undefined);
-            for (const ms of [4000, 15000])
-                window.setTimeout(
-                    () => void queryClient.invalidateQueries({ queryKey: [song._serverId] }),
-                    ms,
-                );
-            refresh();
+            afterPutUnder(song);
+            onDone?.();
         } catch (e) {
             toast.error({ message: (e as Error).message });
         } finally {
@@ -721,9 +727,9 @@ const PutUnder = ({ song }: { song: Song }) => {
     );
 };
 
-export const openPutUnder = (song: Song) =>
+export const openPutUnder = (song: Song, onDone?: () => void) =>
     openModal({
-        children: <PutUnder song={song} />,
+        children: <PutUnder onDone={onDone} song={song} />,
         modalId: 'sour-put-under',
         size: 'lg',
         title: `Put ${song.name} under another song`,

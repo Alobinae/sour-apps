@@ -83,6 +83,9 @@ const InstrumentalsRoute = lazy(
 );
 
 const VersionsRoute = lazy(() => import('/@/renderer/features/sour/library/versions-route'));
+const SortVersionsRoute = lazy(
+    () => import('/@/renderer/features/sour/library/sort-versions-route'),
+);
 
 const RadioListRoute = lazy(() => import('/@/renderer/features/radio/routes/radio-list-route'));
 
@@ -406,6 +409,10 @@ export const AppRouter = () => {
                                         <Route
                                             element={<VersionsRoute />}
                                             path={AppRoute.LIBRARY_VERSIONS}
+                                        />
+                                        <Route
+                                            element={<SortVersionsRoute />}
+                                            path={AppRoute.LIBRARY_SORT_VERSIONS}
                                         />
                                         {/* 0.17: the Folders page is gone; old links go Home */}
                                         <Route
