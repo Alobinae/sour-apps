@@ -26,15 +26,19 @@ const OWN_CLICKS = [
     '[role="switch"]',
     '[role="tab"]',
     '[data-no-drag]',
-    // Tauri's own drag attribute is handled by Tauri
-    '[data-tauri-drag-region]',
 ].join(',');
 
 const regionOf = (el: Element) => getComputedStyle(el).getPropertyValue('--sour-drag').trim();
 
 const isDragPoint = (event: MouseEvent) => {
     const target = event.target;
-    if (!(target instanceof Element) || target.closest(OWN_CLICKS)) {
+    // Tauri's own drag attribute is handled by Tauri, but only on the element that has it: the text and gaps
+    // inside such a bar are drag points here
+    if (
+        !(target instanceof Element) ||
+        target.hasAttribute('data-tauri-drag-region') ||
+        target.closest(OWN_CLICKS)
+    ) {
         return false;
     }
     let drag = target.closest('[data-drag]') !== null;
