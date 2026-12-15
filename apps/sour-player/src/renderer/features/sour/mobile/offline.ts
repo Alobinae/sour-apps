@@ -37,8 +37,24 @@ const KEY_BASE =
         ? ''
         : 'https://sour-offline.invalid';
 const cacheKey = (id: string) => `${KEY_BASE}/app/__offline/${encodeURIComponent(id)}`;
-// song id -> a blob: link to its saved copy (made when the app starts, so playing is instant)
+// song id -> a blob: link to its saved copy. (0.17.3) Made only for the songs about to play, a few at a time:
+// reading every saved song into memory at the start froze the app for a moment per song and kept them all in
+// memory (hundreds of MB with many downloads).
 const webUrls = new Map<string, string>();
+// a link let go is freed once no player uses it any more (a song still playing keeps its link)
+const releaseLater = (link: string) => {
+    window.setTimeout(() => {
+        const inUse = Array.from(document.querySelectorAll('audio, video')).some(
+            (el) =>
+                (el as HTMLMediaElement).currentSrc === link ||
+                (el as HTMLMediaElement).src === link,
+        );
+        if (inUse) releaseLater(link);
+        else URL.revokeObjectURL(link);
+    }, 60_000);
+};
+// songs whose copy is in browser storage (looked up at the start without reading the copies)
+const savedCopies = new Set<string>();
 
 // why a song is on the phone
 const ALBUM = 'album:';
@@ -57,10 +73,22 @@ export const useWebOfflineLoaded = create<{ found: number; loaded: boolean }>(()
 let lookingUp: null | Promise<void> = null;
 // songs whose copy was looked up on their own (the one about to play doesn't wait for the whole list)
 const lookedUp = new Set<string>();
+// the links kept at once; the oldest is let go (never the one playing: it's the newest or the one before)
+const KEEP_LINKS = 6;
+const keepLink = (id: string, link: string) => {
+    webUrls.delete(id);
+    webUrls.set(id, link);
+    while (webUrls.size > KEEP_LINKS) {
+        const [oldId, oldLink] = webUrls.entries().next().value as [string, string];
+        webUrls.delete(oldId);
+        lookedUp.delete(oldId);
+        releaseLater(oldLink);
+    }
+};
 
 // a song saved in browser storage whose copy isn't looked up yet (the first moments after a start)
 const copyPending = (id: string) =>
-    !useWebOfflineLoaded.getState().loaded &&
+    (useWebOfflineLoaded.getState().loaded ? savedCopies.has(id) : true) &&
     inBrowserStore() &&
     !(isDesktop() && !webPlayer()) &&
     'caches' in window &&
@@ -78,21 +106,36 @@ export const playerCopy = (
     found = 0,
 ): null | string | undefined => {
     void found;
+    void looked;
     const url = offlineUrl(song);
-    if (url || looked || !song) return url;
+    if (url || !song) return url;
+    // (0.17.3) a saved copy is read when its song is about to play, after the start too
     return copyPending(song.id) ? null : undefined;
 };
 
 // one song's copy, right away (the song about to play): a phone with hundreds of saved songs doesn't make
 // it wait until every copy was read. A copy that isn't there is left for loadWebOffline to take off the list.
-export const lookUpCopy = async (id: string): Promise<void> => {
-    if (!copyPending(id)) return;
+const readingNow = new Map<string, Promise<void>>();
+export const lookUpCopy = (id: string): Promise<void> => {
+    if (!copyPending(id)) return Promise.resolve();
+    // asked twice at once (the player and the next-song player): one read
+    let reading = readingNow.get(id);
+    if (!reading) {
+        reading = readCopy(id).finally(() => readingNow.delete(id));
+        readingNow.set(id, reading);
+    }
+    return reading;
+};
+
+const readCopy = async (id: string): Promise<void> => {
     try {
         const hit = await (await caches.open(CACHE)).match(cacheKey(id));
         if (hit && !webUrls.has(id)) {
+            savedCopies.add(id);
             const blob = await hit.blob();
-            if (!webUrls.has(id)) webUrls.set(id, URL.createObjectURL(blob));
-        }
+            // (removed while it was being read: no link)
+            if (!webUrls.has(id) && savedCopies.has(id)) keepLink(id, URL.createObjectURL(blob));
+        } else if (!hit) savedCopies.delete(id);
     } catch {
         // can't read it now: the song streams as usual
     } finally {
@@ -123,11 +166,10 @@ const lookUpWebOffline = async () => {
     for (const id of Object.keys(usePhoneStore.getState().offline)) {
         if (webUrls.has(id)) continue;
         try {
+            // only whether it's there: the copy itself is read when the song is about to play (lookUpCopy)
             const hit = await cache.match(cacheKey(id));
-            if (hit) {
-                const blob = await hit.blob();
-                if (!webUrls.has(id)) webUrls.set(id, URL.createObjectURL(blob));
-            } else missing.push(id);
+            if (hit) savedCopies.add(id);
+            else missing.push(id);
         } catch {
             // that one couldn't be read now: try again at the next start
         }
@@ -162,7 +204,7 @@ const saveCopy = async (
             cacheKey(song.id),
             new Response(blob, { headers: { 'content-type': blob.type || 'audio/mpeg' } }),
         );
-        webUrls.set(song.id, URL.createObjectURL(blob));
+        savedCopies.add(song.id);
         return { path: song.id, size: blob.size };
     } catch {
         return null; // offline, or the phone is out of space
@@ -174,6 +216,8 @@ const removeCopy = async (id: string) => {
     const link = webUrls.get(id);
     if (link) URL.revokeObjectURL(link);
     webUrls.delete(id);
+    savedCopies.delete(id);
+    lookedUp.delete(id);
     if ('caches' in window) await (await caches.open(CACHE)).delete(cacheKey(id));
     return undefined;
 };
@@ -448,6 +492,8 @@ export const clearOffline = async () => {
     else {
         for (const link of webUrls.values()) URL.revokeObjectURL(link);
         webUrls.clear();
+        savedCopies.clear();
+        lookedUp.clear();
         if ('caches' in window) await caches.delete(CACHE);
     }
     usePhoneStore.setState({

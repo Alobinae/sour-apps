@@ -11,7 +11,7 @@ import { useWebAudio } from '/@/renderer/features/player/hooks/use-webaudio';
 import { useRadioStore } from '/@/renderer/features/radio/hooks/use-radio-player';
 import { isNativeApp } from '/@/renderer/features/sour/mobile/android';
 import { heldVolume } from '/@/renderer/features/sour/mobile/app-volume';
-import { offlineUrl } from '/@/renderer/features/sour/mobile/offline';
+import { lookUpCopy, offlineUrl } from '/@/renderer/features/sour/mobile/offline';
 import { phoneTranscode } from '/@/renderer/features/sour/mobile/phone-store';
 import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import {
@@ -128,6 +128,8 @@ const ownContext = () => {
 };
 
 const originalUrl = async (song: QueueSong) => {
+    // a saved copy is read when it's needed (offline.ts)
+    await lookUpCopy(song.id).catch(() => undefined);
     const saved = offlineUrl(song);
     if (saved) return saved;
     let transcode = useSettingsStore.getState().playback.transcode;

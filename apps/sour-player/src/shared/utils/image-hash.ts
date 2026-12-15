@@ -123,6 +123,9 @@ function cacheSet(key: string, url: string): void {
     urlCache.set(key, url);
 }
 
+let blitCanvas: HTMLCanvasElement | null = null;
+let blitContext: CanvasRenderingContext2D | null = null;
+
 // Blits RGBA pixels into a throwaway (off-DOM) canvas and returns a PNG data URL.
 // Returns null if a 2d context is unavailable (should not happen in a browser).
 function rgbaToCanvasDataUrl(
@@ -130,10 +133,13 @@ function rgbaToCanvasDataUrl(
     height: number,
     rgba: ArrayLike<number>,
 ): null | string {
-    const canvas = document.createElement('canvas');
+    // one canvas for all of them: making a canvas and its context for every cover cost more than the picture
+    blitCanvas ??= document.createElement('canvas');
+    const canvas = blitCanvas;
     canvas.width = width;
     canvas.height = height;
-    const ctx = canvas.getContext('2d');
+    blitContext ??= canvas.getContext('2d');
+    const ctx = blitContext;
     if (!ctx) return null;
     const imageData = ctx.createImageData(width, height);
     imageData.data.set(rgba);
