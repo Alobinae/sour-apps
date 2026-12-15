@@ -6,7 +6,7 @@
 
 [package]
 name = "sour-player"
-version = "0.17.2"
+version = "0.17.3"
 description = "Sour Player, the music player of Sour Apps"
 authors = ["Alobinae"]
 license = "GPL-3.0"
