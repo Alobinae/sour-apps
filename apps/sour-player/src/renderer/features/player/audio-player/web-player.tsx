@@ -67,6 +67,8 @@ export function WebPlayer() {
     });
     const [isTransitioning, setIsTransitioning] = useState<boolean | string>(false);
     const fadeIntervalRef = useRef<NodeJS.Timeout | null>(null);
+    // (0.17.3) progress ticks every 10 ms while songs hand over; the clock only needs a few of them
+    const lastProgressTimestampRef = useRef(-1);
 
     const [player1Source, setPlayer1Source] = useState<MediaElementAudioSourceNode | null>(null);
     const [player2Source, setPlayer2Source] = useState<MediaElementAudioSourceNode | null>(null);
@@ -148,7 +150,12 @@ export function WebPlayer() {
                 return;
             }
 
-            if (num === 1) {
+            if (
+                num === 1 &&
+                (!isTransitioning ||
+                    Math.abs(e.playedSeconds - lastProgressTimestampRef.current) >= 0.25)
+            ) {
+                lastProgressTimestampRef.current = e.playedSeconds;
                 setTimestamp(e.playedSeconds);
             }
 
@@ -211,7 +218,12 @@ export function WebPlayer() {
                 return;
             }
 
-            if (num === 2) {
+            if (
+                num === 2 &&
+                (!isTransitioning ||
+                    Math.abs(e.playedSeconds - lastProgressTimestampRef.current) >= 0.25)
+            ) {
+                lastProgressTimestampRef.current = e.playedSeconds;
                 setTimestamp(e.playedSeconds);
             }
 

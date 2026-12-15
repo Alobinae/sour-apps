@@ -1621,6 +1621,8 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
                     });
                 },
                 shuffleAll: () => {
+                    // (0.17.3) plain songs, not the draft: reading artists through it is slow on big queues
+                    const plainSongs = get().queue.songs;
                     set((state) => {
                         const queue = state.getQueue();
                         const currentIndex = state.player.index;
@@ -1639,8 +1641,13 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
 
                                 const shuffledBefore = shuffleInPlace([...beforeItems]);
                                 // Sour Player: smart shuffle (artists spread out)
-                                const artist = (id: string) =>
-                                    (state.queue.songs[id]?.artistName || '').toLowerCase();
+                                const artistKeys = new Map(
+                                    afterItems.map((id) => [
+                                        id,
+                                        (plainSongs[id]?.artistName || '').toLowerCase(),
+                                    ]),
+                                );
+                                const artist = (id: string) => artistKeys.get(id) ?? '';
                                 const shuffledAfter = spreadShuffle([...afterItems], artist);
 
                                 state.queue.default = [
@@ -1764,12 +1771,16 @@ export const usePlayerStoreBase = createWithEqualityFn<PlayerState>()(
         ),
         {
             merge: (persistedState: any, currentState: any) => {
-                // the restore writes into the same queue objects, so the ordered list kept for
-                // them must be built again
+                // the restore replaces the queue objects, so the ordered list kept for them must be
+                // built again
                 queueOrderCache.result = undefined;
                 queueOrderCache.default = undefined;
                 queueOrderCache.songs = undefined;
-                const merged = merge(currentState, persistedState);
+                // (0.17.3) the saved queue is taken as parsed (a deep merge copied every field of every
+                // song at start); other saved parts still merge with the defaults
+                const { queue, ...rest } = persistedState ?? {};
+                const merged = merge(currentState, rest);
+                if (queue) merged.queue = { ...currentState.queue, ...queue };
 
                 if (merged.player) {
                     merged.player.volume = Math.min(100, Math.max(0, merged.player.volume));
@@ -2233,55 +2244,69 @@ export const usePlayerData = (): PlayerData => {
     );
 };
 
+// (0.17.3) the matching queue items are found in the plain state first, so the update only drafts
+// those songs (not the whole queue), and nothing is set (or saved) when none match
+const findQueueSongs = (match: (song: QueueSong) => boolean) =>
+    Object.values(usePlayerStoreBase.getState().queue.songs).filter(match);
+
 export const updateQueueFavorites = (ids: string[], favorite: boolean) => {
+    const idSet = new Set(ids);
+    const matches = findQueueSongs((song) => idSet.has(song.id));
+    if (!matches.length) return;
     usePlayerStoreBase.setState((state) => {
-        Object.values(state.queue.songs).forEach((song) => {
-            if (ids.includes(song.id)) {
-                song.userFavorite = favorite;
-            }
-        });
+        for (const { _uniqueId } of matches) {
+            const song = state.queue.songs[_uniqueId];
+            if (song) song.userFavorite = favorite;
+        }
     });
 };
 
 export const updateQueueRatings = (ids: string[], rating: null | number) => {
+    const idSet = new Set(ids);
+    const matches = findQueueSongs((song) => idSet.has(song.id));
+    if (!matches.length) return;
     usePlayerStoreBase.setState((state) => {
-        Object.values(state.queue.songs).forEach((song) => {
-            if (ids.includes(song.id)) {
-                song.userRating = rating;
-            }
-        });
+        for (const { _uniqueId } of matches) {
+            const song = state.queue.songs[_uniqueId];
+            if (song) song.userRating = rating;
+        }
     });
 };
 
 export const incrementQueuePlayCount = (ids: string[]) => {
+    const idSet = new Set(ids);
+    const matches = findQueueSongs((song) => idSet.has(song.id));
+    if (!matches.length) return;
     usePlayerStoreBase.setState((state) => {
-        Object.values(state.queue.songs).forEach((song) => {
-            if (ids.includes(song.id)) {
-                song.playCount = (song.playCount || 0) + 1;
-            }
-        });
+        for (const { _uniqueId } of matches) {
+            const song = state.queue.songs[_uniqueId];
+            if (song) song.playCount = (song.playCount || 0) + 1;
+        }
     });
 };
 
 export const updateQueueSong = (songId: string, updatedSong: Song) => {
+    const matches = findQueueSongs((song) => song.id === songId);
+    if (!matches.length) return;
     usePlayerStoreBase.setState((state) => {
-        Object.values(state.queue.songs).forEach((song) => {
-            if (song.id === songId) {
-                const uniqueId = song._uniqueId;
-                // (0.17) the marks of a Library row (Instrumentals, Versions) stay with the queue item: the
-                // version it plays goes by them
-                const marks = song as { _libraryRow?: unknown; _libraryVersion?: unknown };
-                state.queue.songs[song._uniqueId] = {
-                    ...updatedSong,
-                    ...(marks._libraryRow !== undefined && { _libraryRow: marks._libraryRow }),
-                    ...(marks._libraryVersion !== undefined && {
-                        _libraryVersion: marks._libraryVersion,
-                    }),
+        for (const song of matches) {
+            const uniqueId = song._uniqueId;
+            // (0.17) the marks of a Library row (Instrumentals, Versions) stay with the queue item: the
+            // version it plays goes by them
+            const marks = song as { _libraryRow?: unknown; _libraryVersion?: unknown };
+            state.queue.songs[uniqueId] = {
+                ...updatedSong,
+                ...(marks._libraryRow !== undefined && { _libraryRow: marks._libraryRow }),
+                ...(marks._libraryVersion !== undefined && {
+                    _libraryVersion: marks._libraryVersion,
+                }),
+                // (0.17.3) no undefined key when the song wasn't queued from a playlist
+                ...(song._contextPlaylistId !== undefined && {
                     _contextPlaylistId: song._contextPlaylistId,
-                    _uniqueId: uniqueId,
-                };
-            }
-        });
+                }),
+                _uniqueId: uniqueId,
+            };
+        }
     });
 };
 

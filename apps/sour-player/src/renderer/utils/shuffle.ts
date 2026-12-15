@@ -17,13 +17,28 @@ const randomBuffer = new Uint32Array(1);
 export function spreadShuffle<T>(items: T[], artistOf: (item: T) => string): T[] {
     const pool = shuffleInPlace([...items]);
     const out: T[] = [];
+    // (0.17.3) songs left per artist: when nobody else is left the search is skipped (it used to scan
+    // the whole rest for every song of a one-artist tail); the picks stay exactly the same
+    const left = new Map<string, number>();
+    for (const x of pool) {
+        const a = artistOf(x);
+        left.set(a, (left.get(a) ?? 0) + 1);
+    }
+    const leftOf = (a: null | string) => (a === null ? 0 : (left.get(a) ?? 0));
     while (pool.length) {
         const last = out.length ? artistOf(out[out.length - 1]) : null;
         const before = out.length > 1 ? artistOf(out[out.length - 2]) : null;
+        const others = pool.length - leftOf(last);
         // the first song by someone else (and, if possible, not the one before that either)
-        let pick = pool.findIndex((x) => artistOf(x) !== last && artistOf(x) !== before);
-        if (pick === -1) pick = pool.findIndex((x) => artistOf(x) !== last);
-        out.push(pool.splice(pick === -1 ? 0 : pick, 1)[0]);
+        let pick = -1;
+        if (others - (before !== last ? leftOf(before) : 0) > 0) {
+            pick = pool.findIndex((x) => artistOf(x) !== last && artistOf(x) !== before);
+        }
+        if (pick === -1 && others > 0) pick = pool.findIndex((x) => artistOf(x) !== last);
+        const [picked] = pool.splice(pick === -1 ? 0 : pick, 1);
+        const a = artistOf(picked);
+        left.set(a, (left.get(a) ?? 0) - 1);
+        out.push(picked);
     }
     return out;
 }

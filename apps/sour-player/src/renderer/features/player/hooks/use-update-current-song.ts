@@ -39,10 +39,15 @@ export const useUpdateCurrentSong = () => {
                 });
 
                 if (updatedSong) {
-                    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-                    const { _uniqueId, ...currentSongData } = currentSong;
+                    // (0.17.3) only what the server sent counts: queue-only marks (playlist, Library row,
+                    // version) are never in its answer, and each needless update rewrites the whole saved queue
+                    const current = currentSong as unknown as Record<string, unknown>;
+                    const fresh = updatedSong as unknown as Record<string, unknown>;
+                    const changed = Object.keys(fresh).some(
+                        (key) => !isEqual(current[key], fresh[key]),
+                    );
 
-                    if (!isEqual(currentSongData, updatedSong)) {
+                    if (changed) {
                         updateQueueSong(currentSong.id, updatedSong);
 
                         logger.debug('Differences found, updating song in queue', {

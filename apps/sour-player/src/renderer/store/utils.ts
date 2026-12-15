@@ -71,10 +71,14 @@ function playerStoreQueueKey(storeName: string): string {
 
 let lastPersistedPlayerQueueRef: QueueData | undefined;
 
-// A changed queue is written right away (the desktop app can quit without telling the page),
-// the player part first, then the queue, as before.
+// A changed queue order is written right away (the desktop app can quit without telling the page),
+// the player part first, then the queue, as before. Song-only changes wait a moment; the pending
+// write is flushed on pagehide, on hiding and by addPendingSave before the desktop app quits.
 let pendingPlayerStoreWrite: null | { name: string; player: string; queue: QueueData } = null;
 let pendingPlayerStoreTimer: ReturnType<typeof setTimeout> | undefined;
+// (0.17.3) a change to song fields only (play count, heart, rating, details) waits this long, so the
+// whole queue isn't written again at every song change; closing still writes it (see below)
+const SONG_ONLY_QUEUE_WRITE_DELAY_MS = 3000;
 
 const flushPlayerStoreWrite = async () => {
     if (pendingPlayerStoreTimer) clearTimeout(pendingPlayerStoreTimer);
@@ -127,6 +131,8 @@ export const playerStoreStorage: PersistStorage<unknown> = {
         if (queueRaw) {
             try {
                 queue = JSON.parse(queueRaw as string) as QueueData;
+                // (0.17.3) what is on disk now, so a first song-only change can wait too
+                lastPersistedPlayerQueueRef = queue;
             } catch (error) {
                 logger.warn('Failed to parse player queue', { error: String(error) });
                 queue = undefined;
@@ -174,6 +180,27 @@ export const playerStoreStorage: PersistStorage<unknown> = {
 
         // same queue as on disk and nothing waiting: only the small player part changes
         if (state.queue === lastPersistedPlayerQueueRef && !pendingPlayerStoreWrite) {
+            await set(name, player);
+            return;
+        }
+
+        // (0.17.3) same order as on disk, only song fields changed: write a bit later (re-armed by
+        // each new change); the player part is still written now
+        const onDisk = lastPersistedPlayerQueueRef;
+        if (
+            onDisk &&
+            state.queue.default === onDisk.default &&
+            state.queue.shuffled === onDisk.shuffled
+        ) {
+            const queueChanged = pendingPlayerStoreWrite?.queue !== state.queue;
+            pendingPlayerStoreWrite = { name, player, queue: state.queue };
+            if (queueChanged || !pendingPlayerStoreTimer) {
+                if (pendingPlayerStoreTimer) clearTimeout(pendingPlayerStoreTimer);
+                pendingPlayerStoreTimer = setTimeout(
+                    flushPlayerStoreWriteQuietly,
+                    SONG_ONLY_QUEUE_WRITE_DELAY_MS,
+                );
+            }
             await set(name, player);
             return;
         }
