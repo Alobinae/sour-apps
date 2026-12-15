@@ -47,6 +47,7 @@ import { AndroidMediaHook } from '/@/renderer/features/sour/mobile/android-media
 import { isIphone } from '/@/renderer/features/sour/mobile/ios-look';
 import { createReverb } from '/@/renderer/features/sour/stage/reverb';
 import { VisualizerSystemAudioBridgeHook } from '/@/renderer/features/visualizer/components/visualizer-system-audio-bridge';
+import { desktopInfo } from '/@/renderer/platform/desktop-info';
 import { useSettingsStore } from '/@/renderer/store';
 import {
     updateQueueFavorites,
@@ -221,7 +222,13 @@ const AudioPlayersContent = ({
     }, []);
 
     useEffect(() => {
-        if (playbackType !== PlayerType.WEB || !webAudio || !('AudioContext' in window)) {
+        // Linux (WebKitGTK): songs sent through Web Audio start late and can crash the page, so play them directly
+        if (
+            playbackType !== PlayerType.WEB ||
+            !webAudio ||
+            !('AudioContext' in window) ||
+            desktopInfo().platform === 'linux'
+        ) {
             return;
         }
 
