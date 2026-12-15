@@ -454,13 +454,13 @@ body.sour-disco {
 /* the app is behind other windows: nothing decorative moves (saves power); playback is not affected.
    (0.17.3) Only the decorations, tagged sour-deco (and the moving backgrounds below): a rule for every
    element restyled the whole page each time the window was left or came back. */
-html.sour-away .sour-deco,
-html.sour-away .sour-deco::before,
-html.sour-away .sour-deco::after,
-html.sour-away #main-content::before,
-html.sour-away #sail-layout::before,
-html.sour-away #default-layout::before,
-html.sour-away .sour-disco,
-html.sour-away .sour-banner-pan {
+html[data-sour-away] .sour-deco,
+html[data-sour-away] .sour-deco::before,
+html[data-sour-away] .sour-deco::after,
+html[data-sour-away] #main-content::before,
+html[data-sour-away] #sail-layout::before,
+html[data-sour-away] #default-layout::before,
+html[data-sour-away] .sour-disco,
+html[data-sour-away] .sour-banner-pan {
     animation-play-state: paused !important;
 }

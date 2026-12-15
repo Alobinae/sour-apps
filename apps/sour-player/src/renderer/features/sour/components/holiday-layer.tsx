@@ -148,8 +148,9 @@ const ParticleCanvas = ({ kind }: { kind: Particles }) => {
             // about 20 frames a second is plenty for drifting decorations
             if (document.hidden || now - last < 48) return;
             // hold still while a page scrolls (scrolling gets the frames)
-            const html = document.documentElement.classList;
-            if (html.contains('sour-scrolling') || html.contains('sour-away')) return;
+            const html = document.documentElement;
+            if (html.hasAttribute('data-sour-scrolling') || html.hasAttribute('data-sour-away'))
+                return;
             const dt = Math.min(3, (now - last) / 16.7);
             last = now;
             ctx.clearRect(0, 0, w, h);

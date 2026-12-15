@@ -319,8 +319,9 @@ const SIDEBAR_ICON: Record<string, string> = {
 
 // a small preview of any item (shop cards, inventory)
 export const ItemPreview = ({ id, name, slot }: { id: string; name: string; slot: string }) => {
+    // (0.17.3) sour-deco: moving frames and name effects hold still while the app is behind other windows
     const avatar = (extra?: string, deco?: string) => (
-        <span className={clsx(styles.previewAvatar, extra)}>
+        <span className={clsx(styles.previewAvatar, extra, 'sour-deco')}>
             🍋
             {deco && <ShopDecoration kind={deco} size={46} />}
         </span>
@@ -328,7 +329,7 @@ export const ItemPreview = ({ id, name, slot }: { id: string; name: string; slot
     if (slot === 'decoration') return avatar(undefined, id);
     if (slot === 'frame') return avatar(frameClass(id));
     if (slot === 'nameStyle')
-        return <span className={clsx(styles.previewName, nameClass(id))}>{name}</span>;
+        return <span className={clsx(styles.previewName, nameClass(id), 'sour-deco')}>{name}</span>;
     if (slot === 'banner')
         return (
             <span className={clsx(styles.previewBanner, bannerClass(id))} style={bannerStyle(id)} />
