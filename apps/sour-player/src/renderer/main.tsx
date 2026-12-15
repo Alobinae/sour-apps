@@ -16,6 +16,17 @@ import { queryClient } from '/@/renderer/lib/react-query';
 import { useSettingsStore } from '/@/renderer/store/settings.store';
 import '/@/renderer/platform/scrolling-flag';
 
+// (0.17.3) at most this many queries (lyrics) are saved, the newest kept
+const SAVED_QUERIES = 150;
+const keepNewest = (client: PersistedClient): PersistedClient => {
+    const { queries } = client.clientState;
+    if (queries.length <= SAVED_QUERIES) return client;
+    const newest = [...queries]
+        .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
+        .slice(0, SAVED_QUERIES);
+    return { ...client, clientState: { ...client.clientState, queries: newest } };
+};
+
 function createIDBPersister(idbValidKey: IDBValidKey = 'reactQuery') {
     // React Query asks to save on every cache change (each poll, each page): keep only the latest and write it
     // at most every 1.5 s, and only when the saved queries really changed
@@ -27,7 +38,8 @@ function createIDBPersister(idbValidKey: IDBValidKey = 'reactQuery') {
         if (timer !== undefined) window.clearTimeout(timer);
         timer = undefined;
         if (!pending) return;
-        const client = pending;
+        // (0.17.3) only the newest saved lyrics: the whole set is cloned into IndexedDB on the main thread
+        const client = keepNewest(pending);
         pending = null;
         const sig =
             client.clientState.queries

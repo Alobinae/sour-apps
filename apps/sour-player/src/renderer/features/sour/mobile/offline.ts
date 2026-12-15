@@ -354,12 +354,24 @@ export const syncOffline = async () => {
         if (complete) {
             const { offline } = usePhoneStore.getState();
             const keep: typeof offline = {};
+            let changed = false;
             for (const [id, item] of Object.entries(offline)) {
                 const w = wanted.get(id);
-                if (w) keep[id] = { ...item, playlists: [...w.tags] };
-                else await removeCopy(id);
+                if (!w) {
+                    changed = true;
+                    await removeCopy(id);
+                } else if (
+                    w.tags.size === item.playlists.length &&
+                    item.playlists.every((t) => w.tags.has(t))
+                ) {
+                    keep[id] = item; // (0.17.3) same reasons: the same entry, so nothing is rewritten
+                } else {
+                    changed = true;
+                    keep[id] = { ...item, playlists: [...w.tags] };
+                }
             }
-            usePhoneStore.setState({ offline: keep });
+            // (0.17.3) only written when something changed: each write saves every saved song again
+            if (changed) usePhoneStore.setState({ offline: keep });
         }
         if (
             offlineWifiOnly &&
@@ -371,6 +383,10 @@ export const syncOffline = async () => {
             }
         }
         let fetched = 0;
+        // (0.17.3) the space used, worked out again only when the list changed in another way than our own
+        // downloads (adding them up for every song was slow with many saved songs)
+        let sized = usePhoneStore.getState().offline;
+        let used = offlineBytes();
         for (const [id, w] of wanted) {
             const now = usePhoneStore.getState();
             const have = now.offline[id];
@@ -384,7 +400,11 @@ export const syncOffline = async () => {
                     }));
                 continue;
             }
-            if (offlineBytes() > offlineLimitMb * 1024 * 1024) {
+            if (usePhoneStore.getState().offline !== sized) {
+                sized = usePhoneStore.getState().offline;
+                used = offlineBytes();
+            }
+            if (used > offlineLimitMb * 1024 * 1024) {
                 progress('Storage limit reached (change it in Offline)');
                 return;
             }
@@ -406,12 +426,17 @@ export const syncOffline = async () => {
             const saved = await saveCopy(w.song, url);
             if (!saved) continue;
             fetched++;
+            const before = usePhoneStore.getState().offline;
             usePhoneStore.setState((s) => ({
                 offline: {
                     ...s.offline,
                     [id]: { path: saved.path, playlists: tags, size: saved.size, song: w.song },
                 },
             }));
+            if (before === sized) {
+                sized = usePhoneStore.getState().offline;
+                used += saved.size - (before[id]?.size || 0);
+            }
         }
         progress(wanted.size ? 'Everything is downloaded' : '');
     } finally {

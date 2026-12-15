@@ -290,9 +290,16 @@ export const StageView = () => {
         itemType: LibraryItem.SONG,
         type: 'fullScreenPlayer',
     });
+    // (0.17.3) the colour comes from the small cover: the full-size one (often the original file) was decoded
+    // on the main thread at every song change, and the colour is taken from 100 px anyway
+    const smallCover = useItemImageUrl({
+        id: song?.imageId || undefined,
+        itemType: LibraryItem.SONG,
+        type: 'table',
+    });
     const { background } = useFastAverageColor({
         algorithm: 'dominant',
-        src: cover || null,
+        src: smallCover || null,
         srcLoaded: true,
     });
     const color = background || 'rgb(60, 50, 20)';

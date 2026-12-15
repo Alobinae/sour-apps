@@ -32,7 +32,12 @@ import {
 import { openRequestQuestion } from '/@/renderer/features/sour/components/request-question';
 import { isPodcast } from '/@/renderer/features/sour/podcasts/podcast-id';
 import { toggleStage, useStage } from '/@/renderer/features/sour/stage/sour-stage';
-import { useSourProfiles, useSourStore } from '/@/renderer/features/sour/store/sour.store';
+import {
+    getLastInbox,
+    setLastInbox,
+    useSourProfiles,
+    useSourStore,
+} from '/@/renderer/features/sour/store/sour.store';
 import { followVersion } from '/@/renderer/features/sour/versions/version-deck';
 import {
     loadedVersion,
@@ -590,11 +595,10 @@ export const SocialWatcher = () => {
     useEffect(() => {
         if (!url || !me) return undefined;
         const check = () => {
-            const { lastInbox, set } = useSourStore.getState();
             sourApi
-                .inbox(url, me, lastInbox)
+                .inbox(url, me, getLastInbox())
                 .then((box) => {
-                    set({ lastInbox: Date.now() });
+                    setLastInbox(Date.now());
                     if (isDnd()) return;
                     for (const ping of box.pings) notify('Wake up!', `${ping.fromName} pinged you`);
                     for (const n of box.notes) {

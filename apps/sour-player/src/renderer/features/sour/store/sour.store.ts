@@ -291,9 +291,37 @@ export const useSourStore = createWithEqualityFn<SourStore>()(
                 };
             },
             name: 'sour-player',
+            // (0.17.3) lastInbox lives in its own little key (below), not in this saved blob
+            partialize: (state) => {
+                const rest: Partial<SourStore> = { ...state };
+                delete rest.lastInbox;
+                return rest;
+            },
         },
     ),
 );
+
+// (0.17.3) When the inbox was last read, kept in its own little key: the check every minute used to rewrite the
+// whole saved store (tens of KB) just for this time. Taken over once from the saved store of older versions.
+const INBOX_KEY = 'sour-last-inbox';
+let lastInbox = (() => {
+    try {
+        return Number(localStorage.getItem(INBOX_KEY)) || 0;
+    } catch {
+        return 0;
+    }
+})();
+export const getLastInbox = () => lastInbox;
+export const setLastInbox = (at: number) => {
+    lastInbox = at;
+    try {
+        localStorage.setItem(INBOX_KEY, String(at));
+    } catch {
+        // storage full or blocked: kept for this run only
+    }
+};
+if (!lastInbox && useSourStore.getState().lastInbox)
+    setLastInbox(useSourStore.getState().lastInbox);
 
 // true when any of the song's artists is blocked from Auto DJ
 export const isBlockedSong = (song: Song) => {

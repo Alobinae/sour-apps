@@ -135,9 +135,17 @@ const NowPlaying = ({ calm }: { calm: boolean }) => {
         itemType: radio ? LibraryItem.RADIO_STATION : LibraryItem.SONG,
         type: 'fullScreenPlayer',
     });
+    // (0.17.3) the colour comes from the small cover: the full-size one (often the original file) was decoded
+    // on the main thread at every song change, and the colour is taken from 100 px anyway
+    const smallCover = useItemImageUrl({
+        id: (radio ? currentStationArt?.imageId : song?.imageId) || undefined,
+        imageUrl: radio ? currentStationArt?.imageUrl : undefined,
+        itemType: radio ? LibraryItem.RADIO_STATION : LibraryItem.SONG,
+        type: 'table',
+    });
     const { background } = useFastAverageColor({
         algorithm: 'dominant',
-        src: cover || null,
+        src: smallCover || null,
         srcLoaded: true,
     });
 
