@@ -5,6 +5,7 @@ import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'r
 
 import { AudioPlayer, PlayerOnProgressProps } from '/@/renderer/features/player/audio-player/types';
 import { convertToLogVolume } from '/@/renderer/features/player/audio-player/utils/player-utils';
+import { desktopInfo } from '/@/renderer/platform/desktop-info';
 import { logger } from '/@/renderer/utils/logger';
 import { PlayerStatus } from '/@/shared/types/types';
 
@@ -208,9 +209,12 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
                 return;
             }
 
-            // an error on the waiting (next) player, or on its empty placeholder, must not stop or skip
-            // the song that is playing
-            if (playerNum !== slot || target.currentSrc.startsWith('data:')) {
+            // Linux: an error on the waiting (next) player, or on its empty placeholder, must not stop or
+            // skip the song that is playing
+            if (
+                desktopInfo().platform === 'linux' &&
+                (playerNum !== slot || target.currentSrc.startsWith('data:'))
+            ) {
                 return;
             }
 

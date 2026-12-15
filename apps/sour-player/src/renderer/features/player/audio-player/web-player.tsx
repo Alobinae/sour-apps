@@ -973,6 +973,8 @@ function getCrossfadeEasing(style: CrossfadeStyle): {
 // the next one: trust the server's length when the player's is clearly shorter
 function getDuration(ref: null | ReactPlayer | undefined, song?: null | QueueSong) {
     const own = ref?.getInternalPlayer()?.duration || 0;
+    // Linux (WebKitGTK) reports a length that grows while the song loads: use the server's length there
+    if (desktopInfo().platform !== 'linux') return own;
     const known = (song?.duration || 0) / 1000;
     return known > 0 && !(own >= known - 2) ? known : own;
 }
