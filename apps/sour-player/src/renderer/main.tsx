@@ -1,3 +1,5 @@
+import type { LyricsQueryResult } from '/@/renderer/features/lyrics/api/lyrics-api';
+
 import {
     PersistedClient,
     Persister,
@@ -10,21 +12,41 @@ import { createRoot } from 'react-dom/client';
 import { loadLanguage } from '/@/i18n/i18n';
 import { App } from '/@/renderer/app';
 import { RestoreGate } from '/@/renderer/auth/restore-gate';
+import { usePhoneStore } from '/@/renderer/features/sour/mobile/phone-store';
 import { uiOf } from '/@/renderer/features/sour/skins/look-kind';
 import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { queryClient } from '/@/renderer/lib/react-query';
 import { useSettingsStore } from '/@/renderer/store/settings.store';
 import '/@/renderer/platform/scrolling-flag';
 
-// (0.17.3) at most this many queries (lyrics) are saved, the newest kept
+// (0.17.3) at most this many queries (lyrics) are saved, the newest kept. Lyrics the user changed (timing
+// nudge, picked other lyrics) and lyrics of songs saved on the phone are always kept on top of that, so
+// those choices and offline lyrics survive a restart
 const SAVED_QUERIES = 150;
 const keepNewest = (client: PersistedClient): PersistedClient => {
     const { queries } = client.clientState;
     if (queries.length <= SAVED_QUERIES) return client;
-    const newest = [...queries]
+    const offline = usePhoneStore.getState().offline;
+    const pinned: typeof queries = [];
+    const rest: typeof queries = [];
+    for (const q of queries) {
+        const data = q.state.data as LyricsQueryResult | undefined;
+        const query = q.queryKey[4] as undefined | { songId?: string };
+        const chosen =
+            data?.selectedOffsetMs != null ||
+            !!data?.overrideSelection ||
+            !!data?.suppressRemoteAuto;
+        const saved = !!query?.songId && !!offline[query.songId];
+        (chosen || saved ? pinned : rest).push(q);
+    }
+    if (rest.length <= SAVED_QUERIES) return client;
+    const newest = rest
         .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
         .slice(0, SAVED_QUERIES);
-    return { ...client, clientState: { ...client.clientState, queries: newest } };
+    return {
+        ...client,
+        clientState: { ...client.clientState, queries: [...pinned, ...newest] },
+    };
 };
 
 function createIDBPersister(idbValidKey: IDBValidKey = 'reactQuery') {
