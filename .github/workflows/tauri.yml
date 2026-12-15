@@ -74,7 +74,7 @@ jobs:
                   f=src/pulsecore/time-smoother_2.c
                   sed -i 's/if (time_stamp >= s->resume_time)$/if (time_stamp >= s->resume_time \&\& !s->paused)/' "$f"
                   grep -q 'time_stamp >= s->resume_time && !s->paused' "$f"
-                  meson setup build -Ddaemon=false -Dtests=false -Ddoxygen=false -Dman=false
+                  meson setup build -Dtests=false -Ddoxygen=false -Dman=false
                   lib=$(dpkg -L libpulse0 | grep '/libpulsecommon-[0-9.]*\.so$')
                   ninja -C build "src/$(basename "$lib")"
                   built="build/src/$(basename "$lib")"
