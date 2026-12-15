@@ -1,9 +1,10 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
 
 // Moving the window by its drag areas. The page marks them with `-webkit-app-region: drag / no-drag` (the
-// Electron way); WebView2 and WebKit ignore that, so the Tauri build copies each value into `--sour-drag`
-// (tauri.vite.config.ts) and this reads it under the mouse. Like Electron: a point is a drag point when it is
-// inside a drag area and inside no no-drag area. Also usable directly: data-drag / data-no-drag attributes.
+// Electron way); the Tauri build turns each value into `--sour-drag` (tauri.vite.config.ts; WebView2 must not
+// see the original, it freezes the window while pages scroll) and this reads it under the mouse. Like
+// Electron: a point is a drag point when it is inside a drag area and inside no no-drag area. Also usable
+// directly: data-drag / data-no-drag attributes.
 // Double-click maximises or restores, as a title bar does.
 
 // things that take their own clicks even inside a drag area

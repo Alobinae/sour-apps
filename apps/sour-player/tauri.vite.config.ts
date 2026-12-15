@@ -5,8 +5,8 @@
 // - src/renderer/platform/install.ts runs before the app and gives the page its `window.api` (the old
 //   Electron preload's API, now backed by the Rust side);
 // - the dictionary for Japanese lyrics is shipped with the page (Electron read it in its main process);
-// - window drag areas: WebView2 and WebKit ignore `-webkit-app-region`, so every such rule also gets a
-//   `--sour-drag` value the page's drag code reads (src/renderer/platform/drag.ts);
+// - window drag areas: every `-webkit-app-region` rule becomes a `--sour-drag` value the page's drag code
+//   reads (src/renderer/platform/drag.ts);
 // - no service worker (it would keep serving old files after an update);
 // - a second page, legacy-import.html, for the first start after the Electron app (src-tauri/src/legacy.rs).
 import type { Plugin } from 'vite';
@@ -23,8 +23,10 @@ const renderer = path.resolve(__dirname, 'src/renderer');
 // WebView2 (Windows) is current Chromium; WebKitGTK and macOS WebKit get Safari-level output
 const target = process.platform === 'win32' ? 'chrome120' : 'safari16';
 
-// `-webkit-app-region: drag;` becomes `-webkit-app-region: drag; --sour-drag: drag;` (custom properties are
-// inherited, so an element knows whether it sits in a drag area or a no-drag one)
+// `-webkit-app-region: drag;` becomes `--sour-drag: drag;` (custom properties are inherited, so an element
+// knows whether it sits in a drag area or a no-drag one). (0.17.4) The original is dropped: WebView2 does not
+// ignore it, it backs every drag and no-drag area with a native window on the app's main thread, and scrolling
+// a page moved, made and destroyed hundreds of them, which froze the whole window for seconds at a time.
 const APP_REGION = /(?:-webkit-)?app-region\s*:\s*(no-drag|drag|none)\s*(;|(?=\s*\}))/g;
 
 const dragRegionPlugin = (): Plugin => ({
@@ -35,11 +37,7 @@ const dragRegionPlugin = (): Plugin => ({
             return null;
         }
         return {
-            code: code.replace(
-                APP_REGION,
-                (_match, region: string) =>
-                    `-webkit-app-region: ${region}; --sour-drag: ${region};`,
-            ),
+            code: code.replace(APP_REGION, (_match, region: string) => `--sour-drag: ${region};`),
             map: null,
         };
     },
