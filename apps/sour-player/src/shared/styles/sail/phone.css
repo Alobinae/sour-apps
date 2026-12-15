@@ -60,19 +60,17 @@ html.sour-sail.sour-phone
 }
 
 /* ---------- the floating bars while a page scrolls, and on low power: nearly solid, no blur (the blur is
-   worked out again for every frame of a scroll; sour-phone.css does the same for the other looks) ---------- */
-html.sour-sail.sour-phone.sour-scrolling [class~='fs-mobile-nav-module-sail'],
-html.sour-sail.sour-phone.sour-scrolling [class~='fs-mobile-playerbar-module-sail'],
-html.sour-sail.sour-phone.sour-scrolling [class~='fs-phone-shell-module-sail-bar'],
-html.sour-sail.sour-phone.sour-lowpower [class~='fs-mobile-nav-module-sail'],
-html.sour-sail.sour-phone.sour-lowpower [class~='fs-mobile-playerbar-module-sail'],
-html.sour-sail.sour-phone.sour-lowpower [class~='fs-phone-shell-module-sail-bar'] {
+   worked out again for every frame of a scroll; sour-phone.css does the same for the other looks).
+   (0.17.3) The bars carry plain sour-sail-floatbar classes for this: matching on class names made every start
+   and end of a scroll restyle the whole page ---------- */
+html.sour-sail.sour-phone.sour-scrolling .sour-sail-floatbar,
+html.sour-sail.sour-phone.sour-lowpower .sour-sail-floatbar {
     background: color-mix(in srgb, var(--sail-bg) 94%, var(--sail-fg)) !important;
     backdrop-filter: none !important;
 }
 
 /* the mini player's holder stays see-through (the bubble inside it draws itself) */
-html.sour-sail.sour-phone.sour-scrolling [class~='fs-mobile-playerbar-module-sail-holder'] {
+html.sour-sail.sour-phone.sour-scrolling .sour-sail-floatbar-holder {
     background: none !important;
 }
 

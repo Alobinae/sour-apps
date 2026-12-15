@@ -48,7 +48,7 @@ export const ShopDecoration = ({ kind, size }: { kind?: null | string; size: num
         return (
             <span
                 aria-hidden
-                className={clsx(styles.deco, styles.halo)}
+                className={clsx(styles.deco, styles.halo, 'sour-deco')}
                 style={{ height: s * 0.35, left: size * 0.15, top: -s * 0.3, width: size * 0.7 }}
             />
         );
@@ -57,7 +57,7 @@ export const ShopDecoration = ({ kind, size }: { kind?: null | string; size: num
         return (
             <span
                 aria-hidden
-                className={clsx(styles.deco, styles.vinyl)}
+                className={clsx(styles.deco, styles.vinyl, 'sour-deco')}
                 style={{ inset: -size * 0.12 }}
             />
         );
@@ -132,7 +132,7 @@ export const ShopDecoration = ({ kind, size }: { kind?: null | string; size: num
         return (
             <span
                 aria-hidden
-                className={clsx(styles.deco, styles.orbit)}
+                className={clsx(styles.deco, styles.orbit, 'sour-deco')}
                 style={{ inset: -size * 0.15 }}
             >
                 {[0, 1, 2].map((i) => (
@@ -236,7 +236,9 @@ export const bannerStyle = (banner?: string): CSSProperties | undefined =>
               },
           }[banner] ?? undefined)
         : undefined;
-export const bannerClass = (banner?: string) => (banner ? styles.bannerMoving : undefined);
+// (0.17.3) sour-deco: holds still while the app is behind other windows (global.css)
+export const bannerClass = (banner?: string) =>
+    banner ? clsx(styles.bannerMoving, 'sour-deco') : undefined;
 
 // ---------- profile entrance (plays once when someone opens the profile) ----------
 const FX: Record<string, string[]> = {

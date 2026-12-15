@@ -301,9 +301,9 @@ export const PlaylistRowButton = memo(
                         : 'Paused - playing from this playlist'
                 }
             >
-                <span />
-                <span />
-                <span />
+                <span className="sour-deco" />
+                <span className="sour-deco" />
+                <span className="sour-deco" />
             </span>
         );
 

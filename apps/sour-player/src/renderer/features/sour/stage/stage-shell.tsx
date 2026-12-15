@@ -83,7 +83,15 @@ const StageGlow = ({ src }: { src: string }) => {
             cancelAnimationFrame(frame);
         };
     }, [src]);
-    return <canvas aria-hidden className={styles.glow} height={24} ref={ref} width={24} />;
+    return (
+        <canvas
+            aria-hidden
+            className={clsx(styles.glow, 'sour-deco')}
+            height={24}
+            ref={ref}
+            width={24}
+        />
+    );
 };
 
 // what's behind everything: the music video (Look > Music video), a themed playlist's picture, your own Stage

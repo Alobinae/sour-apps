@@ -274,7 +274,7 @@ const Disc = () => {
                 type="button"
             >
                 <Ring radio={radio} />
-                <span className={styles.vinyl}>
+                <span className={clsx(styles.vinyl, 'sour-deco')}>
                     {art}
                     <span className={styles.hole} />
                 </span>
@@ -316,7 +316,7 @@ const Ring = ({ radio }: { radio: boolean }) => {
             className={clsx(styles.ring, radio && styles.ringLive)}
             viewBox="0 0 64 64"
         >
-            <circle className={styles.ringTrack} cx="32" cy="32" r={RING_R} />
+            <circle className={clsx(styles.ringTrack, 'sour-deco')} cx="32" cy="32" r={RING_R} />
             {!radio && (
                 <circle
                     className={styles.ringFill}

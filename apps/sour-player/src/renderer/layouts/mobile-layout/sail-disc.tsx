@@ -30,7 +30,7 @@ const Ring = ({ live }: { live: boolean }) => {
     const done = !live && duration ? Math.min(1, Math.max(0, time / duration)) : 0;
     return (
         <svg aria-hidden className={clsx(styles.ring, live && styles.ringLive)} viewBox="0 0 64 64">
-            <circle className={styles.ringTrack} cx="32" cy="32" r={RING_R} />
+            <circle className={clsx(styles.ringTrack, 'sour-deco')} cx="32" cy="32" r={RING_R} />
             {!live && (
                 <circle
                     className={styles.ringFill}
@@ -114,7 +114,7 @@ export const SailDisc = ({
             )}
         >
             {variant === 'small' && <Ring live={radio} />}
-            <span className={styles.vinyl}>
+            <span className={clsx(styles.vinyl, 'sour-deco')}>
                 <span className={styles.middle}>{art}</span>
                 <span className={styles.hole} />
             </span>

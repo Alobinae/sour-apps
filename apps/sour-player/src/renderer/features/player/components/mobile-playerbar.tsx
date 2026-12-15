@@ -102,7 +102,10 @@ export const MobilePlayerbar = () => {
 
     return (
         <div
-            className={clsx(styles.container, PlaybackSelectors.mediaPlayer, {
+            // (0.17.3) sour-floatbar / sour-sail-floatbar-holder: plain names the scrolling styles can point at
+            // (sour-phone.css, sail/phone.css)
+            className={clsx(styles.container, PlaybackSelectors.mediaPlayer, 'sour-floatbar', {
+                'sour-sail-floatbar-holder': sail,
                 [styles.empty]: !showing,
                 [styles.sailHolder]: sail,
             })}
@@ -239,7 +242,7 @@ const SailMini = ({
     return (
         <div
             aria-label={`Now playing: ${title}. Open Now Playing`}
-            className={styles.sail}
+            className={clsx(styles.sail, 'sour-sail-floatbar')}
             data-phone-float=""
             onClick={onOpen}
             onContextMenu={onContextMenu}

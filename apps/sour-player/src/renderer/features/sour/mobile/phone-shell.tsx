@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
@@ -93,29 +94,8 @@ export const PhoneShell = () => {
         };
     }, []);
 
-    // (0.16) "a page is scrolling" for the styles (sour-phone.css: no blur behind the bars meanwhile)
-    useEffect(() => {
-        const root = document.documentElement;
-        let timer = 0;
-        let on = false;
-        const onScroll = () => {
-            if (!on) {
-                on = true;
-                root.classList.add('sour-scrolling');
-            }
-            window.clearTimeout(timer);
-            timer = window.setTimeout(() => {
-                on = false;
-                root.classList.remove('sour-scrolling');
-            }, 220);
-        };
-        document.addEventListener('scroll', onScroll, { capture: true, passive: true });
-        return () => {
-            window.clearTimeout(timer);
-            document.removeEventListener('scroll', onScroll, true);
-            root.classList.remove('sour-scrolling');
-        };
-    }, []);
+    // (0.17.3) "a page is scrolling" (sour-phone.css: no blur behind the bars meanwhile) comes from
+    // platform/scrolling-flag.ts alone: a second timer here toggled the same class out of step with it
 
     // iPhone: long-pressing opens the same menus a right-click does (Safari has no long-press menu
     // event), and swiping in from the left edge goes back
@@ -240,7 +220,7 @@ export const PhoneTopBar = () => {
     if (sail) {
         const title = named || phonePageName(pathname);
         return (
-            <header className={styles.sailBar} data-phone-topbar="">
+            <header className={clsx(styles.sailBar, 'sour-sail-floatbar')} data-phone-topbar="">
                 <button
                     aria-label="Back"
                     className={styles.sailBack}
@@ -255,7 +235,7 @@ export const PhoneTopBar = () => {
     }
     const tab = PHONE_TABS.find((t) => t.match(pathname));
     return (
-        <div className={styles.topBar}>
+        <div className={clsx(styles.topBar, 'sour-floatbar')}>
             <button
                 aria-label="Back"
                 className={styles.back}

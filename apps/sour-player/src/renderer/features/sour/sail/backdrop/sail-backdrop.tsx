@@ -68,7 +68,12 @@ const CoverGlow = () => {
     }, [cover]);
     return (
         <span className={styles.cover} data-shown={shown ? '' : undefined}>
-            <canvas className={styles.coverGlow} height={GLOW_PX} ref={ref} width={GLOW_PX} />
+            <canvas
+                className={clsx(styles.coverGlow, 'sour-deco')}
+                height={GLOW_PX}
+                ref={ref}
+                width={GLOW_PX}
+            />
         </span>
     );
 };
@@ -92,16 +97,16 @@ export const BackdropArt = ({
             {shown === 'playing' && <CoverGlow />}
             {(shown === 'glow' || shown === 'playing') && (
                 <>
-                    <i className={clsx(styles.field, styles.fieldA)} />
-                    <i className={clsx(styles.field, styles.fieldB)} />
-                    <i className={clsx(styles.field, styles.fieldC)} />
+                    <i className={clsx(styles.field, styles.fieldA, 'sour-deco')} />
+                    <i className={clsx(styles.field, styles.fieldB, 'sour-deco')} />
+                    <i className={clsx(styles.field, styles.fieldC, 'sour-deco')} />
                 </>
             )}
             {shown === 'tide' && (
                 <>
-                    <i className={clsx(styles.wave, styles.waveA)} />
-                    <i className={clsx(styles.wave, styles.waveB)} />
-                    <i className={clsx(styles.wave, styles.waveC)} />
+                    <i className={clsx(styles.wave, styles.waveA, 'sour-deco')} />
+                    <i className={clsx(styles.wave, styles.waveB, 'sour-deco')} />
+                    <i className={clsx(styles.wave, styles.waveC, 'sour-deco')} />
                 </>
             )}
             {shown === 'dots' && <i className={styles.dots} />}

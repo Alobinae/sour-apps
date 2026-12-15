@@ -122,7 +122,13 @@ export const GroupStage = ({ isRadio, state }: { isRadio: boolean; state: GroupS
         return prof ? avatarUrl(url, prof) : null;
     };
     return (
-        <div className={clsx(styles.stage, styles[`theme-${state.roomTheme ?? 'none'}`])}>
+        <div
+            className={clsx(
+                styles.stage,
+                styles[`theme-${state.roomTheme ?? 'none'}`],
+                'sour-deco',
+            )}
+        >
             <div className={styles.pill}>
                 {people.length} listening
                 <span className={styles.heat} title="How lively the room is">

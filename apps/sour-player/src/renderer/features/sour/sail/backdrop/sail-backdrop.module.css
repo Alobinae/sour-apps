@@ -437,8 +437,13 @@
     max-width: 420px;
 }
 
-/* while a page scrolls, the moving background holds still, so the glass over it isn't redrawn every frame */
-:global(html.sour-scrolling) .backdrop *,
-:global(html.sour-scrolling) .backdrop {
+/* while a page scrolls, the moving background holds still, so the glass over it isn't redrawn every frame.
+   (0.17.3) The parts that move are named one by one: a rule for everything in .backdrop made every start and
+   end of a scroll restyle the whole page. */
+:global(html.sour-scrolling) .backdrop,
+:global(html.sour-scrolling) .backdrop .art,
+:global(html.sour-scrolling) .backdrop .field,
+:global(html.sour-scrolling) .backdrop .wave,
+:global(html.sour-scrolling) .backdrop .cover-glow {
     animation-play-state: paused !important;
 }

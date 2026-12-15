@@ -1,6 +1,8 @@
 import { Suspense, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import styles from './home-route.module.css';
+
 import { useGridCarouselContainerQuery } from '/@/renderer/components/grid-carousel/grid-carousel-v2';
 import { NativeScrollArea } from '/@/renderer/components/native-scroll-area/native-scroll-area';
 import { AlbumInfiniteCarousel } from '/@/renderer/features/albums/components/album-infinite-carousel';
@@ -102,6 +104,67 @@ const HomeRoute = () => {
         }));
 
     const simple = useSimpleMode();
+    const homeSection = (item: (typeof sortedItems)[number]) => {
+        // Sour Player: friend-group sections (radio, friends, requests, ...)
+        if (SOUR_HOME_ITEMS.has(item.id)) {
+            if (simple) return null; // Simple mode: just the music
+            return <SourHomeSection id={item.id} key={`sour-${item.id}`} />;
+        }
+
+        // Hermes Music edition: your own most played songs (counted locally)
+        if (item.id === HomeItem.MOST_PLAYED) {
+            return <YourMostPlayed key="your-most-played" />;
+        }
+
+        if (item.id === HomeItem.PLAYLISTS) {
+            return (
+                <PlaylistInfiniteCarousel
+                    containerQuery={containerQuery}
+                    enableRefresh={carousels[item.id].enableRefresh}
+                    key="home-playlists"
+                    title={t('page.home.playlists')}
+                />
+            );
+        }
+
+        const carousel = sortedCarousel.find((c) => c.uniqueId === item.id);
+        if (!carousel) {
+            return null;
+        }
+
+        if (carousel.itemType === LibraryItem.ALBUM) {
+            return (
+                <AlbumInfiniteCarousel
+                    containerQuery={containerQuery}
+                    enableRefresh={carousel.enableRefresh}
+                    key={`carousel-${carousel.uniqueId}`}
+                    queryKey={['home', 'album', carousel.uniqueId] as const}
+                    rowCount={1}
+                    sortBy={carousel.sortBy as AlbumListSort}
+                    sortOrder={carousel.sortOrder}
+                    title={carousel.title}
+                />
+            );
+        }
+
+        if (carousel.itemType === LibraryItem.SONG) {
+            return (
+                <SongInfiniteCarousel
+                    containerQuery={containerQuery}
+                    enableRefresh={carousel.enableRefresh}
+                    key={`carousel-${carousel.uniqueId}`}
+                    queryKey={['home', 'song', carousel.uniqueId] as const}
+                    rowCount={1}
+                    sortBy={carousel.sortBy as SongListSort}
+                    sortOrder={carousel.sortOrder}
+                    title={carousel.title}
+                />
+            );
+        }
+
+        return null;
+    };
+
     // phones: the greeting comes first (no big picture banner), with phone-sized margins
     const phone = useIsMobile();
     return (
@@ -137,64 +200,15 @@ const HomeRoute = () => {
                                 <AlbumInfiniteFeatureCarousel />
                             )}
                         {sortedItems.map((item) => {
-                            // Sour Player: friend-group sections (radio, friends, requests, ...)
-                            if (SOUR_HOME_ITEMS.has(item.id)) {
-                                if (simple) return null; // Simple mode: just the music
-                                return <SourHomeSection id={item.id} key={`sour-${item.id}`} />;
-                            }
-
-                            // Hermes Music edition: your own most played songs (counted locally)
-                            if (item.id === HomeItem.MOST_PLAYED) {
-                                return <YourMostPlayed key="your-most-played" />;
-                            }
-
-                            if (item.id === HomeItem.PLAYLISTS) {
-                                return (
-                                    <PlaylistInfiniteCarousel
-                                        containerQuery={containerQuery}
-                                        enableRefresh={carousels[item.id].enableRefresh}
-                                        key="home-playlists"
-                                        title={t('page.home.playlists')}
-                                    />
-                                );
-                            }
-
-                            const carousel = sortedCarousel.find((c) => c.uniqueId === item.id);
-                            if (!carousel) {
-                                return null;
-                            }
-
-                            if (carousel.itemType === LibraryItem.ALBUM) {
-                                return (
-                                    <AlbumInfiniteCarousel
-                                        containerQuery={containerQuery}
-                                        enableRefresh={carousel.enableRefresh}
-                                        key={`carousel-${carousel.uniqueId}`}
-                                        queryKey={['home', 'album', carousel.uniqueId] as const}
-                                        rowCount={1}
-                                        sortBy={carousel.sortBy as AlbumListSort}
-                                        sortOrder={carousel.sortOrder}
-                                        title={carousel.title}
-                                    />
-                                );
-                            }
-
-                            if (carousel.itemType === LibraryItem.SONG) {
-                                return (
-                                    <SongInfiniteCarousel
-                                        containerQuery={containerQuery}
-                                        enableRefresh={carousel.enableRefresh}
-                                        key={`carousel-${carousel.uniqueId}`}
-                                        queryKey={['home', 'song', carousel.uniqueId] as const}
-                                        rowCount={1}
-                                        sortBy={carousel.sortBy as SongListSort}
-                                        sortOrder={carousel.sortOrder}
-                                        title={carousel.title}
-                                    />
-                                );
-                            }
-
-                            return null;
+                            const section = homeSection(item);
+                            // (0.17.3) each shelf in a box the browser can skip while it's off screen (home-route.module.css)
+                            return (
+                                section && (
+                                    <div className={styles.later} key={item.id}>
+                                        {section}
+                                    </div>
+                                )
+                            );
                         })}
                     </Stack>
                 </LibraryContainer>

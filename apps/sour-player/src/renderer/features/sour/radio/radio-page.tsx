@@ -40,10 +40,10 @@ import { InternetRadioStation, LibraryItem } from '/@/shared/types/domain-types'
 // the little dancing bars of a station that's playing
 const Bars = ({ big, on }: { big?: boolean; on: boolean }) => (
     <span aria-hidden className={clsx(styles.bars, big && styles.bigBars, on && styles.barsOn)}>
-        <i />
-        <i />
-        <i />
-        <i />
+        <i className="sour-deco" />
+        <i className="sour-deco" />
+        <i className="sour-deco" />
+        <i className="sour-deco" />
     </span>
 );
 
@@ -159,7 +159,7 @@ const OnAir = () => {
             <StationArt big image={currentStationArt?.imageUrl} name={name} />
             <div className={styles.onAirText}>
                 <span className={clsx(styles.live, isPlaying && styles.liveOn)}>
-                    <i /> {isPlaying ? 'On air' : 'Paused'}
+                    <i className="sour-deco" /> {isPlaying ? 'On air' : 'Paused'}
                 </span>
                 <h2 className={styles.onAirName}>{name}</h2>
                 <span className={styles.onAirSong}>{song || 'Live radio'}</span>

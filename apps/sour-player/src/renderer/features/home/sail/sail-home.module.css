@@ -591,6 +591,21 @@
     gap: 40px;
 }
 
+/* (0.17.3) one Home shelf further down: while it's off screen the browser skips its styles and layout (Home
+   froze for a moment opening with every shelf drawn at once). The 16px of room all round keeps card shadows,
+   hover lifts and focus rings that reach past a shelf from being cut off, and the negative margin puts it
+   back exactly where it was. A shelf with nothing to show still takes no room. */
+.later {
+    contain-intrinsic-size: auto 320px;
+    padding: 16px;
+    margin: -16px;
+    content-visibility: auto;
+}
+
+.later:empty {
+    display: none;
+}
+
 /* reduced motion or simple mode: fades only, nothing moves */
 :global(html.sour-calm) .tile,
 :global(html.sour-calm) .card {

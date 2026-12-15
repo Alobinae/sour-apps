@@ -69,7 +69,8 @@ export const MainPlayButton = forwardRef<HTMLButtonElement, PlayButtonProps>(
 
         return (
             <ActionIcon
-                className={clsx(styles.main, playerStateClass)}
+                // (0.17.3) sour-deco: the Bubble look's ripple holds still while the app is behind other windows
+                className={clsx(styles.main, playerStateClass, 'sour-deco')}
                 icon={isPaused ? 'mediaPlay' : 'mediaPause'}
                 iconProps={{
                     size: 'lg',

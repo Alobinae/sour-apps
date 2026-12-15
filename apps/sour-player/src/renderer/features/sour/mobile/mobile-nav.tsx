@@ -89,7 +89,12 @@ export const MobileNav = () => {
     return (
         <nav
             aria-label={sail ? 'Places' : undefined}
-            className={clsx(styles.nav, { [styles.sail]: sail })}
+            // (0.17.3) sour-floatbar / sour-sail-floatbar: plain names the scrolling styles can point at
+            // (sour-phone.css, sail/phone.css)
+            className={clsx(styles.nav, 'sour-floatbar', {
+                'sour-sail-floatbar': sail,
+                [styles.sail]: sail,
+            })}
             data-phone-float={sail ? '' : undefined}
         >
             {PHONE_TABS.map((tab) => {

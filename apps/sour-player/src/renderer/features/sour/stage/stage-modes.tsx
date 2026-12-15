@@ -282,7 +282,7 @@ const FlipCard = ({ cover, song }: { cover?: null | string; song?: QueueSong }) 
                 type="button"
             >
                 <div
-                    className={clsx(styles.front, {
+                    className={clsx(styles.front, 'sour-deco', {
                         [styles.spinning]: vinyl && playing && !calm,
                         [styles.vinyl]: vinyl,
                     })}

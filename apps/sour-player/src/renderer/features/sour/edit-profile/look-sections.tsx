@@ -362,11 +362,16 @@ export const NameSection = ({ kit }: { kit: EditorKit }) => {
         ...FREE_NAME.map((f) => ({
             id: `free:${f.effect}`,
             label: f.label,
-            preview: <span className={`${styles.nameSample} ${f.className}`}>{shown}</span>,
+            // (0.17.3) sour-deco: the moving name effects hold still while the app is behind other windows
+            preview: (
+                <span className={`${styles.nameSample} ${f.className} sour-deco`}>{shown}</span>
+            ),
         })),
         ...(kit.looksOpen
             ? lookTiles(ofSlot(kit, 'nameStyle'), (it) => (
-                  <span className={`${styles.nameSample} ${nameClass(it.id) ?? ''}`}>{shown}</span>
+                  <span className={`${styles.nameSample} ${nameClass(it.id) ?? ''} sour-deco`}>
+                      {shown}
+                  </span>
               ))
             : []),
     ];

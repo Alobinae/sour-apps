@@ -395,7 +395,7 @@ export const ActivityTicker = () => {
     const line = items.map((a) => `${a.byName ?? 'Someone'} ${a.text}`).join('   ·   ');
     return (
         <div aria-label="What the group is doing" className={styles.ticker}>
-            <div className={styles.tickerTrack}>
+            <div className={clsx(styles.tickerTrack, 'sour-deco')}>
                 <span>{line}</span>
                 <span aria-hidden>{line}</span>
             </div>

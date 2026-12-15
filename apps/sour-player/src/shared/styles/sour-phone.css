@@ -284,10 +284,11 @@
 
 /* ---------- (0.16) scrolling: while a page moves, the see-through bars stop blurring what is behind them.
    The blur was worked out again for every frame of a scroll, over the covers and the page's picture: the
-   main reason long lists stuttered on iPhones. They're almost solid for that moment instead. ---------- */
-.sour-phone.sour-scrolling nav[class*='mobile-nav-module-nav'],
-.sour-phone.sour-scrolling [class*='mobile-playerbar-module-container'],
-.sour-phone.sour-scrolling [class*='phone-shell-module-top-bar'] {
+   main reason long lists stuttered on iPhones. They're almost solid for that moment instead.
+   (0.17.3) The bars carry a plain sour-floatbar class for this: matching on parts of class names made every
+   start and end of a scroll restyle the whole page (nav.sour-floatbar keeps the old rule's weight). ---------- */
+.sour-phone.sour-scrolling nav.sour-floatbar,
+.sour-phone.sour-scrolling .sour-floatbar {
     background: color-mix(in srgb, var(--theme-colors-background) 97%, var(--theme-colors-foreground)) !important;
     backdrop-filter: none !important;
 }

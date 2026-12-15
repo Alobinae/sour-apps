@@ -48,6 +48,28 @@ export const SailHome = () => {
     const sidePlaylists = !phone && items.some((item) => item.id === HomeItem.PLAYLISTS);
     const side = board || sidePlaylists;
 
+    const shelf = (id: string) => {
+        if (NOT_IN_LIST.has(id)) return null;
+        if (SOUR_HOME_ITEMS.has(id)) {
+            if (simple) return null; // Simple mode: just the music
+            return <SourHomeSection id={id} />;
+        }
+        switch (id) {
+            case HomeItem.MOST_PLAYED:
+                return <YourMostPlayed />;
+            case HomeItem.PLAYLISTS:
+                // under the leaderboard instead (computers)
+                if (sidePlaylists) return null;
+                return <PlaylistShelf title={t('page.home.playlists')} />;
+            case HomeItem.RANDOM:
+                return <AlbumShelf kind="random" title={t('page.home.explore')} />;
+            case HomeItem.RECENTLY_PLAYED:
+                return <AlbumShelf kind="recentlyPlayed" title={t('page.home.recentlyPlayed')} />;
+            default:
+                return null;
+        }
+    };
+
     return (
         <AnimatedPage>
             <HomeBackground />
@@ -81,39 +103,15 @@ export const SailHome = () => {
                         )}
                     </div>
                     {items.map((item) => {
-                        if (NOT_IN_LIST.has(item.id)) return null;
-                        if (SOUR_HOME_ITEMS.has(item.id)) {
-                            if (simple) return null; // Simple mode: just the music
-                            return <SourHomeSection id={item.id} key={item.id} />;
-                        }
-                        switch (item.id) {
-                            case HomeItem.MOST_PLAYED:
-                                return <YourMostPlayed key={item.id} />;
-                            case HomeItem.PLAYLISTS:
-                                // under the leaderboard instead (computers)
-                                if (sidePlaylists) return null;
-                                return (
-                                    <PlaylistShelf key={item.id} title={t('page.home.playlists')} />
-                                );
-                            case HomeItem.RANDOM:
-                                return (
-                                    <AlbumShelf
-                                        key={item.id}
-                                        kind="random"
-                                        title={t('page.home.explore')}
-                                    />
-                                );
-                            case HomeItem.RECENTLY_PLAYED:
-                                return (
-                                    <AlbumShelf
-                                        key={item.id}
-                                        kind="recentlyPlayed"
-                                        title={t('page.home.recentlyPlayed')}
-                                    />
-                                );
-                            default:
-                                return null;
-                        }
+                        const section = shelf(item.id);
+                        // (0.17.3) each shelf in a box the browser can skip while it's off screen (sail-home.module.css)
+                        return (
+                            section && (
+                                <div className={styles.later} key={item.id}>
+                                    {section}
+                                </div>
+                            )
+                        );
                     })}
                 </div>
             </NativeScrollArea>

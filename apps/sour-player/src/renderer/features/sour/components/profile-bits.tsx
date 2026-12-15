@@ -43,6 +43,8 @@ export const ProfileAvatar = ({
             className={clsx(
                 frame === 'rainbow' ? styles.avatarRainbow : styles.avatar,
                 frameClass(profile.looks?.frame),
+                // (0.17.3) rainbow rings, moving frames and the Bubble look's breathing
+                'sour-deco',
             )}
             style={{
                 background: `hsl(${hue(profile.name)} 60% 42%)`,
@@ -53,7 +55,7 @@ export const ProfileAvatar = ({
             }}
         >
             {src ? (
-                <img alt="" className={styles.avatarImage} src={src} />
+                <img alt="" className={clsx(styles.avatarImage, 'sour-deco')} src={src} />
             ) : (
                 (profile.name.trim()[0] || '?').toUpperCase()
             )}
@@ -74,7 +76,8 @@ export const SongCover = ({ size, song }: { size: number; song: GroupSong }) => 
         <div className={styles.cover} data-song-id={song.id} style={{ height: size, width: size }}>
             {song.imageId && serverId && (
                 <ItemImage
-                    className={styles.coverImage}
+                    // (0.17.3) sour-deco: the Bubble look's breathing (friends in the sidebar)
+                    className={clsx(styles.coverImage, 'sour-deco')}
                     containerClassName={styles.coverImage}
                     id={song.imageId}
                     itemType={LibraryItem.SONG}
@@ -178,7 +181,7 @@ export const ProfileName = ({ profile, size = 22 }: { profile: SourProfile; size
     return (
         <span className={styles.nameLine}>
             <span
-                className={effect}
+                className={clsx(effect, effect && 'sour-deco')}
                 style={{
                     // the shimmer and rainbow effects paint the letters themselves
                     color: effect && effect !== styles.nameGlow ? undefined : nameColor(profile),
