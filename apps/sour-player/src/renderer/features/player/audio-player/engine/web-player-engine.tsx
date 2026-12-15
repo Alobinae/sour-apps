@@ -199,11 +199,18 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
         onEnded: () => void,
         onErrorPause: () => void,
         networkRetryCountRef: React.RefObject<number>,
+        slot: 1 | 2,
     ) => {
         return ({ target }: ErrorEvent) => {
             const { current: player } = playerRef;
 
             if (!player || !(target instanceof Audio)) {
+                return;
+            }
+
+            // an error on the waiting (next) player, or on its empty placeholder, must not stop or skip
+            // the song that is playing
+            if (playerNum !== slot || target.currentSrc.startsWith('data:')) {
                 return;
             }
 
@@ -339,6 +346,7 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
                     () => onEndedPlayer1(),
                     onErrorPause,
                     networkRetryCount1,
+                    1,
                 )}
                 onProgress={onProgressPlayer1}
                 onReady={handleOnReadyPlayer1}
@@ -365,6 +373,7 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
                     () => onEndedPlayer2(),
                     onErrorPause,
                     networkRetryCount2,
+                    2,
                 )}
                 onProgress={onProgressPlayer2}
                 onReady={handleOnReadyPlayer2}

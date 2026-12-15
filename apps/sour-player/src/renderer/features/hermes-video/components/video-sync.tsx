@@ -5,6 +5,7 @@ import styles from './video.module.css';
 
 import { type MusicVideo } from '/@/renderer/features/hermes-video/hooks/use-music-video';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
+import { desktopInfo } from '/@/renderer/platform/desktop-info';
 import { usePlayerStoreBase } from '/@/renderer/store/player.store';
 import { useTimestampStoreBase } from '/@/renderer/store/timestamp.store';
 import { PlayerStatus } from '/@/shared/types/types';
@@ -327,6 +328,11 @@ export const VideoSurface = ({
                 src={`${url}/api/videos/file?id=${videoId}`}
             />
         );
+    }
+    // Linux (WebKitGTK): YouTube refuses its player there, so show the video's picture until Hermes
+    // Music has its own copy (a video element so it is placed like one)
+    if (desktopInfo().platform === 'linux') {
+        return <video muted playsInline poster={thumb(videoId)} title={title} />;
     }
     return <YouTubeFrame key={videoId} offsetRef={offsetRef} title={title} videoId={videoId} />;
 };

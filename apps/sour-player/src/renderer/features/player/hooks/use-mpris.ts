@@ -16,6 +16,9 @@ const ipc = isElectron() ? window.api.ipc : null;
 const utils = isElectron() ? window.api.utils : null;
 const mpris = isElectron() && (utils?.isLinux() || utils?.isMacOS()) ? window.api.mpris : null;
 
+// the last position sent to the media controls (see onPlayerProgress)
+let lastMprisPosition = -10;
+
 export const useMPRIS = () => {
     const player = usePlayerStore();
     const currentSong = usePlayerSong();
@@ -197,7 +200,10 @@ export const useMPRIS = () => {
                     return;
                 }
 
+                // once a second is plenty (media controls count on from there); 4 a second kept Linux busy
                 const timestamp = properties.timestamp;
+                if (Math.abs(timestamp - lastMprisPosition) < 1) return;
+                lastMprisPosition = timestamp;
                 mpris?.updatePosition(timestamp);
             },
             onPlayerRepeat: (properties) => {
@@ -213,6 +219,7 @@ export const useMPRIS = () => {
                 }
 
                 const timestamp = properties.timestamp;
+                lastMprisPosition = timestamp;
                 mpris?.updateSeek(timestamp);
             },
             onPlayerShuffle: (properties) => {

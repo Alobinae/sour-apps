@@ -19,6 +19,7 @@ import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { useWebAudio } from '/@/renderer/features/player/hooks/use-webaudio';
 import { heldVolume, usePlayingVolume } from '/@/renderer/features/sour/mobile/app-volume';
 import { takeReloadSeek } from '/@/renderer/features/sour/versions/versions';
+import { desktopInfo } from '/@/renderer/platform/desktop-info';
 import {
     useMpvSettings,
     usePlaybackSettings,
@@ -160,7 +161,11 @@ export function WebPlayer() {
             }
 
             if (repeat === PlayerRepeat.ONE) {
-                handleRepeatOne(1, e.playedSeconds, getDuration(playerRef.current.player1().ref));
+                handleRepeatOne(
+                    1,
+                    e.playedSeconds,
+                    getDuration(playerRef.current.player1().ref, player1),
+                );
                 return;
             }
 
@@ -172,7 +177,7 @@ export function WebPlayer() {
                         currentPlayer: playerRef.current.player1(),
                         currentPlayerNum: num,
                         currentTime: e.playedSeconds,
-                        duration: getDuration(playerRef.current.player1().ref),
+                        duration: getDuration(playerRef.current.player1().ref, player1),
                         hasNextSong: Boolean(player2),
                         isTransitioning,
                         nextPlayer: playerRef.current.player2(),
@@ -184,7 +189,7 @@ export function WebPlayer() {
                 case PlayerStyle.GAPLESS:
                     gaplessHandler({
                         currentTime: e.playedSeconds,
-                        duration: getDuration(playerRef.current.player1().ref),
+                        duration: getDuration(playerRef.current.player1().ref, player1),
                         hasNextSong: Boolean(player2),
                         isFlac: false,
                         isTransitioning,
@@ -200,6 +205,7 @@ export function WebPlayer() {
             handleRepeatOne,
             isTransitioning,
             num,
+            player1,
             player2,
             repeat,
             setTimestamp,
@@ -228,7 +234,11 @@ export function WebPlayer() {
             }
 
             if (repeat === PlayerRepeat.ONE) {
-                handleRepeatOne(2, e.playedSeconds, getDuration(playerRef.current.player2().ref));
+                handleRepeatOne(
+                    2,
+                    e.playedSeconds,
+                    getDuration(playerRef.current.player2().ref, player2),
+                );
                 return;
             }
 
@@ -240,7 +250,7 @@ export function WebPlayer() {
                         currentPlayer: playerRef.current.player2(),
                         currentPlayerNum: num,
                         currentTime: e.playedSeconds,
-                        duration: getDuration(playerRef.current.player2().ref),
+                        duration: getDuration(playerRef.current.player2().ref, player2),
                         hasNextSong: Boolean(player1),
                         isTransitioning,
                         nextPlayer: playerRef.current.player1(),
@@ -252,7 +262,7 @@ export function WebPlayer() {
                 case PlayerStyle.GAPLESS:
                     gaplessHandler({
                         currentTime: e.playedSeconds,
-                        duration: getDuration(playerRef.current.player2().ref),
+                        duration: getDuration(playerRef.current.player2().ref, player2),
                         hasNextSong: Boolean(player1),
                         isFlac: false,
                         isTransitioning,
@@ -269,6 +279,7 @@ export function WebPlayer() {
             isTransitioning,
             num,
             player1,
+            player2,
             repeat,
             setTimestamp,
             transitionType,
@@ -647,8 +658,7 @@ export function WebPlayer() {
             const internal = reactPlayer.getInternalPlayer() as HTMLMediaElement | undefined;
             if (internal) {
                 const { context, gains } = webAudio;
-                const source = context.createMediaElementSource(internal);
-                source.connect(gains[0]);
+                const source = connectSource(context, internal, gains[0]);
                 setPlayer1Source(source);
             }
         },
@@ -669,8 +679,7 @@ export function WebPlayer() {
             const internal = reactPlayer.getInternalPlayer() as HTMLMediaElement | undefined;
             if (internal) {
                 const { context, gains } = webAudio;
-                const source = context.createMediaElementSource(internal);
-                source.connect(gains[1]);
+                const source = connectSource(context, internal, gains[1]);
                 setPlayer2Source(source);
             }
         },
@@ -710,6 +719,24 @@ export function WebPlayer() {
             volume={volume}
         />
     );
+}
+
+// Linux (WebKitGTK): a player's volume never reaches the sound chain, so a gain copies it
+function connectSource(context: AudioContext, element: HTMLMediaElement, gain: AudioNode) {
+    const source = context.createMediaElementSource(element);
+    if (desktopInfo().platform !== 'linux') {
+        source.connect(gain);
+        return source;
+    }
+    const volume = context.createGain();
+    const sync = () => {
+        volume.gain.value = element.muted ? 0 : element.volume;
+    };
+    sync();
+    element.addEventListener('volumechange', sync);
+    source.connect(volume);
+    volume.connect(gain);
+    return source;
 }
 
 function crossfadeHandler(args: {
@@ -942,8 +969,12 @@ function getCrossfadeEasing(style: CrossfadeStyle): {
     }
 }
 
-function getDuration(ref: null | ReactPlayer | undefined) {
-    return ref?.getInternalPlayer()?.duration || 0;
+// Linux (WebKitGTK) reports a length that grows while a song loads, which made songs end early and skip
+// the next one: trust the server's length when the player's is clearly shorter
+function getDuration(ref: null | ReactPlayer | undefined, song?: null | QueueSong) {
+    const own = ref?.getInternalPlayer()?.duration || 0;
+    const known = (song?.duration || 0) / 1000;
+    return known > 0 && !(own >= known - 2) ? known : own;
 }
 
 function getDurationPadding(isFlac: boolean) {

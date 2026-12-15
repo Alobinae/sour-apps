@@ -195,7 +195,8 @@ export const vault = {
         username?: string,
     ): Promise<NdLoginResult | null | undefined> => {
         const bridge = tauriBridge();
-        if (!bridge?.ndLogin) return undefined;
+        // no password store (Linux without a keyring): the password is in memory here, sign in from it
+        if (!bridge?.ndLogin || (await backend()) === memoryBackend) return undefined;
         return bridge.ndLogin(serverKey, base, username);
     },
 
