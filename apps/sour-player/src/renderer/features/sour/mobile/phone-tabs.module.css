@@ -1,0 +1,1014 @@
+/* The phone tabs in the 0.11 look (after Substreamer): calm dark surfaces, rounded cards, one accent colour */
+.page {
+    --surface: color-mix(in srgb, var(--theme-colors-foreground) 6%, transparent);
+    --surface-strong: color-mix(in srgb, var(--theme-colors-foreground) 11%, transparent);
+    --accent: var(--theme-colors-primary, #3b82f6);
+
+    min-height: 100%;
+    padding: 0.25rem 1rem 6rem;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 0 0.5rem;
+}
+
+.header h1 {
+    margin: 0;
+    font-size: 1.9rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.icon-button {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    color: inherit;
+    background: var(--surface);
+    border: 0;
+    border-radius: 999px;
+}
+
+.search-bar {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    width: 100%;
+    padding: 0.75rem 1rem;
+    font-size: 0.95rem;
+    color: var(--theme-colors-foreground-muted);
+    text-align: left;
+    background: var(--surface, color-mix(in srgb, var(--theme-colors-foreground) 7%, transparent));
+    border: 0;
+    border-radius: 14px;
+}
+
+.home-top {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.chips {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.75rem 0 0.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.home-top .chips {
+    padding-top: 0;
+}
+
+.chip {
+    display: inline-flex;
+    flex: none;
+    gap: 0.35rem;
+    align-items: center;
+    padding: 0.45rem 0.85rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: inherit;
+    white-space: nowrap;
+    background: color-mix(in srgb, var(--theme-colors-foreground) 8%, transparent);
+    border: 0;
+    border-radius: 999px;
+}
+
+.segments {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    margin: 0.75rem 0 1rem;
+    background: var(--surface);
+    border-radius: 12px;
+}
+
+.segment,
+.segment-on {
+    padding: 0.55rem 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--theme-colors-foreground-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 9px;
+}
+
+.segment-on {
+    color: var(--theme-colors-foreground);
+    background: var(--surface-strong);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 1rem 0.85rem;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    min-width: 0;
+    padding: 0;
+    color: inherit;
+    text-align: left;
+    background: none;
+    border: 0;
+}
+
+.card-image,
+.card-round {
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 12px;
+}
+
+.card-round {
+    border-radius: 50%;
+}
+
+.card-text,
+/* a block (not a flex column), so a long name ends in "…" (a bare text line in a flex box can't) */
+.row-text {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.92rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.card-text small,
+.row-text small {
+    display: block;
+    padding-bottom: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.8rem;
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.song-row {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    min-width: 0;
+    padding: 0.4rem 0.25rem;
+    color: inherit;
+    text-align: left;
+    background: none;
+    border: 0;
+    border-radius: 10px;
+}
+
+.song-row:active,
+.card:active {
+    opacity: 0.7;
+}
+
+.row-image {
+    flex: none;
+    width: 52px;
+    height: 52px;
+    overflow: hidden;
+    border-radius: 8px;
+}
+
+.more {
+    padding: 1.5rem 0;
+    font-size: 0.85rem;
+    color: var(--theme-colors-foreground-muted);
+    text-align: center;
+}
+
+.section {
+    margin-top: 1.5rem;
+}
+
+.section h2 {
+    margin: 0 0 0.6rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.note {
+    margin: 0.25rem 0 0.75rem;
+    font-size: 0.88rem;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    padding: 1rem;
+    background: var(--surface);
+    border-radius: 14px;
+}
+
+.storage {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 1rem;
+    background: var(--surface);
+    border-radius: 14px;
+}
+
+.storage small {
+    color: var(--theme-colors-foreground-muted);
+}
+
+.storage-bar {
+    height: 8px;
+    overflow: hidden;
+    background: var(--surface-strong);
+    border-radius: 999px;
+}
+
+.storage-bar span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    border-radius: inherit;
+}
+
+.actions {
+    display: flex;
+    gap: 0.6rem;
+    margin-top: 0.85rem;
+}
+
+.primary,
+.secondary,
+.danger {
+    display: inline-flex;
+    flex: 1;
+    gap: 0.4rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0.75rem 1rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: inherit;
+    border: 0;
+    border-radius: 999px;
+}
+
+.primary {
+    color: var(--theme-colors-primary-contrast, #fff);
+    background: var(--accent);
+}
+
+.secondary {
+    background: var(--surface-strong);
+}
+
+.danger {
+    color: #f87171;
+    background: var(--surface);
+}
+
+.primary:disabled,
+.secondary:disabled {
+    opacity: 0.5;
+}
+
+.limit {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.9rem;
+}
+
+.limit select {
+    padding: 0.35rem 0.5rem;
+    color: inherit;
+    background: var(--surface-strong);
+    border: 0;
+    border-radius: 8px;
+}
+
+/* volume in the phone's full screen player */
+.volume {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    width: 100%;
+}
+
+.volume button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+    opacity: 0.8;
+}
+
+.volume input {
+    flex: 1;
+    height: 6px;
+    appearance: none;
+    accent-color: currentcolor;
+    background: linear-gradient(to right, currentcolor var(--level), color-mix(in srgb, currentcolor 25%, transparent) var(--level));
+    border-radius: 999px;
+}
+
+.volume input::-webkit-slider-thumb {
+    width: 18px;
+    height: 18px;
+    appearance: none;
+    background: currentcolor;
+    border-radius: 50%;
+}
+
+/* TV party: the Hermes Music party page fills the screen */
+.tv {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    display: flex;
+    flex-direction: column;
+    padding-top: env(safe-area-inset-top);
+    background: #0b0b0f;
+}
+
+.tv-bar {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.8rem;
+    color: rgb(255 255 255 / 70%);
+}
+
+.back {
+    display: inline-flex;
+    gap: 0.2rem;
+    align-items: center;
+    padding: 0.35rem 0.75rem 0.35rem 0.45rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #fff;
+    background: rgb(255 255 255 / 12%);
+    border: 0;
+    border-radius: 999px;
+}
+
+.tv-frame {
+    flex: 1;
+    width: 100%;
+    border: 0;
+}
+
+/* Downloads: the albums on the phone */
+.album-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.album-card {
+    position: relative;
+    min-width: 0;
+}
+
+.album-play {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    width: 100%;
+    padding: 0;
+    color: inherit;
+    text-align: left;
+    background: none;
+    border: 0;
+}
+
+.album-play:active {
+    opacity: 0.7;
+}
+
+.album-image {
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 12px;
+}
+
+.album-remove {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    color: inherit;
+    background: var(--surface);
+    border: 0;
+    border-radius: 50%;
+}
+
+.album-card .album-remove {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    background: rgb(0 0 0 / 55%);
+}
+
+.song-line {
+    display: flex;
+    gap: 0.25rem;
+    align-items: center;
+    min-width: 0;
+}
+
+.song-line .song-row {
+    flex: 1;
+}
+
+/* (0.16) Home: the Library as a part of Home (it was a tab of its own) */
+.library-section h2 {
+    margin: 0 0 0.6rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+
+.tile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 0.8rem 0.25rem 0.7rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: inherit;
+    background: var(--surface, color-mix(in srgb, var(--theme-colors-foreground) 7%, transparent));
+    border: 0;
+    border-radius: 14px;
+}
+
+.tile span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* (a class, not svg: the pixel drawings are masked spans that paint in their text colour) */
+.tile .icon {
+    color: var(--theme-colors-primary);
+}
+
+.tile:active {
+    background: var(--surface-strong, color-mix(in srgb, var(--theme-colors-foreground) 12%, transparent));
+}
+
+/* (0.16) Friends: Group Play at the top (it was a tab of its own) */
+.group-card,
+.group-card-on {
+    display: flex;
+    gap: 0.85rem;
+    align-items: center;
+    width: 100%;
+    padding: 0.8rem 0.9rem;
+    margin: 0.25rem 0 1rem;
+    color: inherit;
+    text-align: left;
+    background: var(--surface, color-mix(in srgb, var(--theme-colors-foreground) 7%, transparent));
+    border: 0;
+    border-radius: 16px;
+}
+
+.group-card-on {
+    background: color-mix(in srgb, var(--theme-colors-primary) 18%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-colors-primary) 45%, transparent);
+}
+
+.group-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    color: var(--theme-colors-primary);
+    background: color-mix(in srgb, var(--theme-colors-primary) 14%, transparent);
+    border-radius: 12px;
+}
+
+/* (0.16) the button next to a page's title (Friends > Hub): as wide as it needs, not the rest of the row */
+.header > .secondary,
+.header > .primary {
+    flex: none;
+}
+
+/* ---------- (0.17) the Sail look: Sail on a phone. The page (or Sail Home around the top of Home) brings the
+   --s-* tokens from home/sail/sail-tokens.module.css: Sail's big title, pills, soft surfaces with a thin line,
+   accent for what's on, covers rounded 24px, 44px targets, room at the bottom for the floating player and the
+   tab bar. ---------- */
+.sail.page {
+    padding: 4px 16px 24px;
+    color: var(--s-fg);
+}
+
+.sail .header {
+    gap: 12px;
+    min-height: 60px;
+    padding: 10px 0 8px;
+}
+
+.sail .header h1 {
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+}
+
+.sail .icon-button {
+    width: 44px;
+    height: 44px;
+    color: var(--s-fg);
+    background: var(--s-surface-2);
+}
+
+.sail .search-bar {
+    gap: 10px;
+    height: 48px;
+    padding: 0 18px;
+    font-size: 15px;
+    color: var(--s-muted);
+    background: var(--s-surface-2);
+    border: 1px solid var(--s-line);
+    border-radius: 999px;
+}
+
+.sail .search-bar .icon {
+    color: var(--s-fg);
+}
+
+.sail .chips {
+    gap: 8px;
+    padding: 12px 16px 4px;
+    margin: 0 -16px;
+}
+
+.sail.home-top .chips {
+    padding-top: 0;
+}
+
+.sail .chip {
+    gap: 6px;
+    height: 40px;
+    padding: 0 16px;
+    font-size: 14px;
+    color: var(--s-fg);
+    background: var(--s-surface-2);
+}
+
+.sail .chip .icon {
+    color: var(--s-accent);
+}
+
+.sail .segments {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    margin: 12px 0 18px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: 999px;
+}
+
+.sail .segment,
+.sail .segment-on {
+    flex: 1 1 0;
+    height: 40px;
+    padding: 0;
+    font-size: 14px;
+    color: var(--s-muted);
+    border-radius: 999px;
+    transition:
+        background-color 180ms var(--s-ease),
+        color 180ms var(--s-ease);
+}
+
+.sail .segment-on {
+    color: var(--s-on-accent);
+    background: var(--s-accent);
+}
+
+.sail .more,
+.sail .note {
+    color: var(--s-muted);
+}
+
+.sail .section {
+    margin-top: 28px;
+}
+
+.sail .section h2,
+.sail .library-section h2 {
+    margin-bottom: 12px;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.sail .card-list,
+.sail .storage {
+    gap: 12px;
+    padding: 16px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.sail .storage small {
+    color: var(--s-muted);
+}
+
+.sail .storage-bar {
+    height: 10px;
+    background: var(--s-surface-2);
+}
+
+.sail .storage-bar span {
+    background: var(--s-accent);
+}
+
+.sail .actions {
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.sail .primary,
+.sail .secondary,
+.sail .danger {
+    min-height: 48px;
+    padding: 0 20px;
+    font-size: 15px;
+}
+
+.sail .primary {
+    color: var(--s-on-accent);
+    background: var(--s-accent);
+}
+
+.sail .secondary {
+    color: var(--s-fg);
+    background: var(--s-surface-2);
+}
+
+.sail .danger {
+    background: color-mix(in srgb, #f87171 14%, transparent);
+}
+
+.sail .header > .secondary {
+    min-height: 44px;
+}
+
+.sail .limit select {
+    height: 40px;
+    padding: 0 12px;
+    color: var(--s-fg);
+    background: var(--s-surface-2);
+    border-radius: 999px;
+}
+
+.sail .album-grid {
+    gap: 18px 14px;
+}
+
+.sail .album-image {
+    border-radius: var(--s-r-l);
+}
+
+.sail .album-remove {
+    width: 44px;
+    height: 44px;
+    color: var(--s-muted);
+    background: transparent;
+}
+
+.sail .album-card .album-remove {
+    top: 8px;
+    right: 8px;
+    width: 40px;
+    height: 40px;
+    color: #fff;
+    background: rgb(0 0 0 / 50%);
+}
+
+.sail .list {
+    gap: 2px;
+}
+
+.sail .song-row {
+    gap: 12px;
+    min-height: 60px;
+    padding: 6px 8px;
+    border-radius: var(--s-r-m);
+}
+
+.sail .song-row:active,
+.sail .album-play:active {
+    background: var(--s-surface);
+    opacity: 1;
+}
+
+.sail .row-image {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+}
+
+.sail .row-text small,
+.sail .card-text small {
+    color: var(--s-muted);
+}
+
+/* Friends: Group Play */
+.sail .group-card,
+.sail .group-card-on {
+    padding: 14px 16px;
+    margin: 4px 0 18px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.sail .group-card-on {
+    background: color-mix(in srgb, var(--s-accent) 14%, transparent);
+    border-color: color-mix(in srgb, var(--s-accent) 40%, transparent);
+    box-shadow: none;
+}
+
+.sail .group-icon {
+    width: 44px;
+    height: 44px;
+    color: var(--s-accent);
+    background: color-mix(in srgb, var(--s-accent) 16%, transparent);
+    border-radius: 14px;
+}
+
+/* the top of Home: the search, the Library as tiles, then pills */
+.sail.home-top {
+    gap: 16px;
+}
+
+.sail .tiles {
+    gap: 8px;
+}
+
+.sail .tile {
+    gap: 8px;
+    min-height: 78px;
+    padding: 14px 4px 12px;
+    font-size: 12.5px;
+    color: var(--s-fg);
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-m);
+}
+
+.sail .tile .icon {
+    color: var(--s-accent);
+}
+
+.sail .tile:active {
+    background: var(--s-surface-2);
+}
+
+/* the narrowest phones (320px): "Downloads" fits its tile */
+@media (width < 360px) {
+    .tile,
+    .sail .tile {
+        padding-inline: 2px;
+        font-size: 11px;
+    }
+}
+
+/* the Library's covers and rows */
+.sail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(40vw, 168px), 1fr));
+    gap: 22px 14px;
+}
+
+.sail-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+.sail-art {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+}
+
+.sail-cover {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+    cursor: pointer;
+    background: var(--s-surface-2);
+    border: 0;
+    border-radius: var(--s-r-l);
+    box-shadow: 0 10px 26px -12px rgb(0 0 0 / 55%);
+}
+
+.sail-art-round,
+.sail-art-round .sail-cover {
+    border-radius: 50%;
+}
+
+.sail-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.sail-play {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    color: var(--s-on-accent);
+    cursor: pointer;
+    background: var(--s-accent);
+    border: 0;
+    border-radius: 50%;
+    box-shadow: 0 8px 20px -6px rgb(0 0 0 / 55%);
+}
+
+.sail-art-round .sail-play {
+    right: 4%;
+    bottom: 4%;
+}
+
+.sail-card-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: 0;
+}
+
+.sail-center {
+    align-items: center;
+    text-align: center;
+}
+
+.sail-card-title {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
+.sail-card-sub {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12.5px;
+    line-height: 18px;
+    color: var(--s-muted);
+    white-space: nowrap;
+}
+
+.sail-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.sail-row {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+    min-width: 0;
+    user-select: none;
+    border-radius: var(--s-r-m);
+    -webkit-touch-callout: none;
+}
+
+.sail-row:active {
+    background: var(--s-surface);
+}
+
+.sail-row-main {
+    display: flex;
+    flex: 1 1 auto;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+    min-height: 64px;
+    padding: 8px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: var(--s-r-m);
+}
+
+.sail-row-main:active {
+    transform: none;
+}
+
+.sail-row-image {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    overflow: hidden;
+    background: var(--s-surface-2);
+    border-radius: 12px;
+}
+
+.sail-row-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.sail-row-more {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: var(--s-muted);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 50%;
+}
+
+.sail-row-more:active {
+    background: var(--s-surface-2);
+}
+
+.sail-cover:focus-visible,
+.sail-play:focus-visible,
+.sail-row-main:focus-visible,
+.sail-row-more:focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: 2px;
+}

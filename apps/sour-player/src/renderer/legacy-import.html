@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <!-- The desktop app's first start after the Electron app (src-tauri/src/legacy.rs): this page brings
+             the old app's data over, then opens the app (platform/legacy-import.ts) -->
+        <title>Moving in</title>
+        <style>
+            html,
+            body {
+                height: 100%;
+                margin: 0;
+            }
+            body {
+                align-items: center;
+                background-color: #0b0b0f;
+                color: #c9c9d4;
+                cursor: default;
+                display: flex;
+                font: 15px system-ui, sans-serif;
+                justify-content: center;
+                user-select: none;
+            }
+        </style>
+    </head>
+
+    <body data-tauri-drag-region>
+        <p data-tauri-drag-region>Bringing your settings and sign-ins over from the old app...</p>
+        <script type="module" src="platform/legacy-import.ts"></script>
+    </body>
+</html>

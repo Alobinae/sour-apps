@@ -1,0 +1,449 @@
+/* stylelint-disable selector-class-pattern, no-descending-specificity */
+
+/*
+ * (0.17) Sail's app background: one layer behind the mast, the pages, the deck and the drawers.
+ *
+ * Everything is drawn with gradients and masks from the Sail tokens (no pictures, no blur filters), in
+ * percentages of its box, so the same drawing fills a 2560px window and a small tile in Sour Studio.
+ * Strength: tints of 4 to 22 percent over the page colour, at the edges and corners; the middle, where the
+ * lists are, stays (almost) the plain page colour.
+ * Motion: only in the window's own layer on computers (.live), transform only, at most three elements, on 55
+ * to 90 second loops. Phones, the tiles, calm mode and low-power mode get the still drawing.
+ */
+
+/* ---------- the layer ---------- */
+.backdrop {
+    z-index: 0;
+    contain: strict;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+/* computers: fills the Sail window, under everything in it (the page is z-index 1) */
+.live {
+    position: absolute;
+    inset: 0;
+}
+
+/* phones: a cell of the layout's grid, under the page that shares the cell (the window bar of a small desktop
+   window keeps its own row) */
+.phone {
+    position: relative;
+    grid-area: main-content;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* high contrast is a black window */
+:global(html.sour-contrast) .backdrop {
+    display: none;
+}
+
+/* ---------- one background, filling its box ---------- */
+.art {
+    position: absolute;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+    animation: bd-in 420ms ease both;
+}
+
+.art > i,
+.art > span {
+    position: absolute;
+    display: block;
+}
+
+@keyframes bd-in {
+    from {
+        opacity: 0;
+    }
+}
+
+/* ---------- Glow: three soft colour fields in the corners ---------- */
+.field {
+    transition: opacity 900ms ease;
+}
+
+/* top left, behind the mast: the accent */
+.field-a {
+    top: -40%;
+    left: -25%;
+    width: 80%;
+    height: 90%;
+    background: radial-gradient(
+        closest-side,
+        color-mix(in srgb, var(--sail-accent) 30%, transparent) 0%,
+        color-mix(in srgb, var(--sail-accent) 17%, transparent) 40%,
+        color-mix(in srgb, var(--sail-accent) 7%, transparent) 72%,
+        transparent 100%
+    );
+}
+
+/* bottom right, behind the deck: the accent pulled toward the text colour */
+.field-b {
+    right: -22%;
+    bottom: -48%;
+    width: 85%;
+    height: 95%;
+    background: radial-gradient(
+        closest-side,
+        color-mix(
+                in srgb,
+                color-mix(in srgb, var(--sail-accent) 62%, var(--sail-fg)) 26%,
+                transparent
+            )
+            0%,
+        color-mix(in srgb, color-mix(in srgb, var(--sail-accent) 62%, var(--sail-fg)) 15%, transparent)
+            40%,
+        color-mix(in srgb, color-mix(in srgb, var(--sail-accent) 62%, var(--sail-fg)) 5%, transparent)
+            72%,
+        transparent 100%
+    );
+}
+
+/* top right, smaller: the accent pulled toward the page colour */
+.field-c {
+    top: -32%;
+    right: -18%;
+    width: 55%;
+    height: 66%;
+    background: radial-gradient(
+        closest-side,
+        color-mix(
+                in srgb,
+                color-mix(in srgb, var(--sail-accent) 70%, var(--sail-bg)) 32%,
+                transparent
+            )
+            0%,
+        color-mix(in srgb, color-mix(in srgb, var(--sail-accent) 70%, var(--sail-bg)) 17%, transparent)
+            42%,
+        transparent 100%
+    );
+}
+
+.live .field,
+.live .cover-glow,
+.live .wave {
+    will-change: transform;
+}
+
+/* the drifts move about a pixel a second, so they step about 4 times a second instead of every frame: the
+   glass on top (deck, queue, sticky headers) is blurred again only when something really moved */
+.live .field-a {
+    animation: bd-drift-a 70s steps(280, jump-none) infinite alternate;
+}
+
+.live .field-b {
+    animation: bd-drift-b 88s steps(352, jump-none) infinite alternate;
+}
+
+.live .field-c {
+    animation: bd-drift-c 56s steps(224, jump-none) infinite alternate;
+}
+
+@keyframes bd-drift-a {
+    to {
+        transform: translate3d(7%, 6%, 0) scale(1.08);
+    }
+}
+
+@keyframes bd-drift-b {
+    to {
+        transform: translate3d(-8%, -5%, 0) scale(1.1);
+    }
+}
+
+@keyframes bd-drift-c {
+    to {
+        transform: translate3d(-6%, 9%, 0) scale(0.94);
+    }
+}
+
+/* ---------- Now playing: the cover's colours instead of the accent ---------- */
+
+/* the cover, a few pixels big and stretched (soft without a blur filter); it fades in once it has loaded */
+.cover {
+    inset: 0;
+    opacity: 0;
+    transition: opacity 900ms ease;
+}
+
+.cover[data-shown] {
+    opacity: 1;
+}
+
+.cover-glow {
+    position: absolute;
+    top: -12%;
+    left: -12%;
+    width: 124%;
+    height: 124%;
+    opacity: 0.4;
+}
+
+/* the middle of the window goes back toward the page colour, so lists stay easy to read */
+.cover::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: radial-gradient(
+        ellipse 64% 60% at 50% 52%,
+        color-mix(in srgb, var(--sail-bg) 72%, transparent) 0%,
+        color-mix(in srgb, var(--sail-bg) 50%, transparent) 50%,
+        transparent 100%
+    );
+}
+
+/* while the cover shows, the accent fields rest under it */
+.cover[data-shown] ~ .field {
+    opacity: 0;
+    animation-play-state: paused;
+}
+
+.live .cover[data-shown] .cover-glow {
+    animation: bd-drift-cover 80s steps(320, jump-none) infinite alternate;
+}
+
+@keyframes bd-drift-cover {
+    to {
+        transform: translate3d(4%, -3%, 0) scale(1.07);
+    }
+}
+
+/* ---------- Tide: three wave bands rising from the bottom edge ---------- */
+.wave {
+    bottom: 0;
+    left: 0;
+    width: 200%;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 100' preserveAspectRatio='none'%3E%3Cpath d='M0 30C200 0 400 0 600 30S1000 60 1200 30V100H0Z'/%3E%3C/svg%3E");
+    mask-repeat: repeat-x;
+    mask-size: 50% 100%;
+}
+
+.wave-a {
+    height: 46%;
+    background: linear-gradient(
+        to top,
+        color-mix(in srgb, var(--sail-accent) 17%, transparent),
+        color-mix(in srgb, var(--sail-accent) 9%, transparent)
+    );
+    mask-position: 0 0;
+}
+
+.wave-b {
+    height: 33%;
+    background: linear-gradient(
+        to top,
+        color-mix(in srgb, color-mix(in srgb, var(--sail-accent) 70%, var(--sail-fg)) 15%, transparent),
+        color-mix(in srgb, color-mix(in srgb, var(--sail-accent) 70%, var(--sail-fg)) 8%, transparent)
+    );
+    mask-position: 38% 0;
+}
+
+.wave-c {
+    height: 21%;
+    background: linear-gradient(
+        to top,
+        color-mix(in srgb, var(--sail-accent) 21%, transparent),
+        color-mix(in srgb, var(--sail-accent) 13%, transparent)
+    );
+    mask-position: 71% 0;
+}
+
+/* each band slides by exactly one wave, so the loop has no seam */
+.live .wave-a {
+    animation: bd-tide 90s steps(360, jump-none) infinite;
+}
+
+.live .wave-b {
+    animation: bd-tide 64s steps(256, jump-none) infinite reverse;
+}
+
+.live .wave-c {
+    animation: bd-tide 46s steps(184, jump-none) infinite;
+}
+
+@keyframes bd-tide {
+    to {
+        transform: translate3d(-50%, 0, 0);
+    }
+}
+
+/* ---------- Dots: a fine grid of square dots that thins out toward the middle ---------- */
+.dots {
+    inset: 0;
+    mask-image: radial-gradient(
+        ellipse at center,
+        transparent 0%,
+        rgb(0 0 0 / 28%) 45%,
+        #000 88%
+    );
+}
+
+.dots::before {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--sail-accent) 60%, var(--sail-fg)) 36%,
+        transparent
+    );
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='2' height='2'/%3E%3C/svg%3E");
+    mask-repeat: repeat;
+    mask-size: var(--bd-pitch, 16px) var(--bd-pitch, 16px);
+}
+
+/* ---------- Dusk: a diagonal wash from one corner, a light vignette ---------- */
+.dusk {
+    inset: 0;
+    background:
+        radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 10%) 100%),
+        linear-gradient(
+            135deg,
+            color-mix(in srgb, var(--sail-accent) 34%, transparent) 0%,
+            color-mix(in srgb, var(--sail-accent) 15%, transparent) 30%,
+            transparent 62%
+        ),
+        linear-gradient(
+            315deg,
+            color-mix(in srgb, color-mix(in srgb, var(--sail-accent) 50%, var(--sail-fg)) 14%, transparent)
+                0%,
+            transparent 36%
+        );
+}
+
+/* ---------- Your picture, with the page colour laid over it (--bd-dim, 0 to 1) ---------- */
+.picture {
+    inset: 0;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: cover;
+}
+
+.picture::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: var(--sail-bg);
+    opacity: var(--bd-dim, 0.75);
+}
+
+/* ---------- when nothing moves ---------- */
+
+/* the window is hidden or minimised */
+.live[data-paused] :is(.field, .wave, .cover-glow) {
+    animation-play-state: paused;
+}
+
+/* calm (reduced motion, simple mode) and low-power mode: the still drawing */
+:global(html.sour-calm) .live :is(.field, .wave, .cover-glow),
+:global(html.sour-lowpower) .live :is(.field, .wave, .cover-glow) {
+    animation: none;
+    will-change: auto;
+}
+
+/* ---------- the picker in Sour Studio > Customize ---------- */
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 12px 10px;
+    max-width: 860px;
+}
+
+.tile {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: stretch;
+    min-width: 0;
+    padding: 0;
+    font: inherit;
+    color: var(--sail-muted);
+    text-align: center;
+    cursor: pointer;
+    background: none;
+    border: 0;
+}
+
+.tile-art {
+    --bd-pitch: 7px;
+
+    position: relative;
+    display: block;
+    aspect-ratio: 16 / 10;
+    contain: paint;
+    overflow: hidden;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    background: var(--sail-bg);
+    border: 1px solid var(--sail-line);
+    border-radius: var(--sail-r-m);
+    transition:
+        outline-color 180ms var(--sail-ease),
+        border-color 180ms var(--sail-ease);
+}
+
+.tile:hover .tile-art {
+    border-color: color-mix(in srgb, var(--sail-fg) 28%, transparent);
+}
+
+.tile:focus-visible {
+    outline: none;
+}
+
+.tile:focus-visible .tile-art {
+    outline-color: color-mix(in srgb, var(--sail-fg) 60%, transparent);
+}
+
+/* the chosen one: the accent ring */
+.tile[aria-checked='true'] .tile-art {
+    outline-color: var(--sail-accent);
+}
+
+.tile[aria-checked='true'] {
+    color: var(--sail-fg);
+}
+
+.tile-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+/* "Your picture" before a picture was chosen */
+.tile-empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--sail-muted);
+}
+
+.picture-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+}
+
+.dim {
+    flex: 1 1 220px;
+    min-width: 0;
+    max-width: 420px;
+}
+
+/* while a page scrolls, the moving background holds still, so the glass over it isn't redrawn every frame.
+   (0.17.3) The parts that move are named one by one: a rule for everything in .backdrop made every start and
+   end of a scroll restyle the whole page. */
+:global(html[data-sour-scrolling]) .backdrop,
+:global(html[data-sour-scrolling]) .backdrop .art,
+:global(html[data-sour-scrolling]) .backdrop .field,
+:global(html[data-sour-scrolling]) .backdrop .wave,
+:global(html[data-sour-scrolling]) .backdrop .cover-glow {
+    animation-play-state: paused !important;
+}

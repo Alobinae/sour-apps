@@ -1,0 +1,53 @@
+/* stylelint-disable selector-class-pattern, no-descending-specificity */
+
+/*
+ * (0.17) Sail library list pages (Albums, Artists, Songs, Playlists, Folders): the shared list pieces as they
+ * sit inside a Sail list page (.sail-list-body, from features/shared/sail/sail-list.tsx). The pages
+ * themselves are CSS modules next to them; this only dresses the shared parts they reuse.
+ */
+
+/* the page buttons under a paged list: round pills, no line above them */
+html.sour-sail:not(.sour-phone, .sour-ios) .sail-list-body [class*='fs-item-list-pagination-module-container'] {
+    gap: 10px;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .sail-list-body
+    [class*='fs-item-list-pagination-module-pagination-container'] {
+    padding: 4px 0 2px;
+    border-top: 0;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .sail-list-body [class*='fs-pagination-module-control'] {
+    min-width: 34px;
+    height: 34px;
+    font-weight: 600;
+    color: var(--sail-fg);
+    background: var(--sail-surface-2);
+    border-radius: var(--sail-r-pill);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .sail-list-body [class*='fs-pagination-module-control']:hover {
+    background: color-mix(in srgb, var(--sail-fg) 16%, transparent);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .sail-list-body [class*='fs-pagination-module-control'][data-active] {
+    color: var(--sail-on-accent);
+    background: var(--sail-accent);
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .sail-list-body [class*='fs-pagination-module-control'][data-dots] {
+    background: transparent;
+}
+
+html.sour-sail:not(.sour-phone, .sour-ios) .sail-list-body [class*='fs-pagination-module-container'] .mantine-Text-root {
+    font-size: 13px;
+    color: var(--sail-muted);
+}
+
+/* the old Filters column never opens here (the Filters pill has a drawer instead) */
+html.sour-sail:not(.sour-phone, .sour-ios)
+    .sail-list-body
+    [class*='fs-list-with-sidebar-container-module-sidebar-container'] {
+    display: none;
+}
