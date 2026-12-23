@@ -204,6 +204,12 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
         }
     };
 
+    // A line in the log for every song end: which player ended, which one was playing, window hidden or not
+    const ended = (slot: 1 | 2, next: () => void) => {
+        logger.info('Song ended', { hidden: document.hidden, playing: playerNum, slot });
+        next();
+    };
+
     const handleOnError = (
         playerRef: React.RefObject<null | ReactPlayer>,
         onEnded: () => void,
@@ -355,7 +361,7 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
                 id="web-player-1"
                 loop={loopPlayer1}
                 muted={isMuted}
-                onEnded={src1 && !loopPlayer1 ? () => onEndedPlayer1() : undefined}
+                onEnded={src1 && !loopPlayer1 ? () => ended(1, onEndedPlayer1) : undefined}
                 onError={handleOnError(
                     player1Ref,
                     () => onEndedPlayer1(),
@@ -382,7 +388,7 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
                 id="web-player-2"
                 loop={loopPlayer2}
                 muted={isMuted}
-                onEnded={src2 && !loopPlayer2 ? () => onEndedPlayer2() : undefined}
+                onEnded={src2 && !loopPlayer2 ? () => ended(2, onEndedPlayer2) : undefined}
                 onError={handleOnError(
                     player2Ref,
                     () => onEndedPlayer2(),

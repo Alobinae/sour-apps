@@ -61,6 +61,11 @@ const formatLogLine = (level: LogSeverity, message: string, count = 1): string =
 const forwardToElectronLog = (level: LogSeverity, message: string, meta?: any, count = 1) => {
     const electronLog = getElectronLog();
     if (!electronLog) {
+        // Tauri app: warnings, errors and player notes go to the app's log file
+        if (level !== 'debug' && '__TAURI_INTERNALS__' in window) {
+            const text = `${message}${count > 1 ? ` (x${count})` : ''}${meta !== undefined ? ` ${JSON.stringify(meta)}` : ''}`;
+            import('@tauri-apps/plugin-log').then((log) => log[level](text)).catch(() => {});
+        }
         return;
     }
 
