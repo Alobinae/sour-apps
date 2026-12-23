@@ -15,6 +15,7 @@ import {
     LOUDNESS_HELP,
     useLoudnessNote,
 } from '/@/renderer/features/sour/loudness/loudness-settings';
+import { desktopInfo } from '/@/renderer/platform/desktop-info';
 import { useCurrentServer, useMpvInitialized, usePlayerStatus } from '/@/renderer/store';
 import {
     usePlaybackSettings,
@@ -35,6 +36,8 @@ const ipc = isElectron() ? window.api.ipc : null;
 const mpvPlayer = isElectron() ? window.api.mpvPlayer : null;
 
 const getAudioDevices = async () => {
+    // Linux (WebKitGTK): asking for the list makes the desktop ask for the camera, and it never has outputs in it
+    if (desktopInfo().platform === 'linux') return [];
     const devices = await navigator.mediaDevices.enumerateDevices();
     return (devices || []).filter((dev: MediaDeviceInfo) => dev.kind === 'audiooutput');
 };

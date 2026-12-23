@@ -65,10 +65,11 @@ fn link_from_args(app: &AppHandle, args: &[String]) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // NVIDIA and some Wayland set-ups show a blank window with WebKitGTK's DMA-BUF renderer
+    // Wayland has no "always on top" (the mini player) and no global shortcuts: run through X11 (XWayland), as
+    // the Electron app did, wherever there is one
     #[cfg(target_os = "linux")]
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
-        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    if std::env::var_os("GDK_BACKEND").is_none() {
+        std::env::set_var("GDK_BACKEND", "x11,*");
     }
 
     let app = tauri::Builder::default()
@@ -103,6 +104,8 @@ pub fn run() {
             app.manage(legacy::Legacy::default());
             // the first start after the Electron app: its data comes over (before the window is made)
             legacy::prepare(&handle, fresh);
+            #[cfg(target_os = "linux")]
+            window::pick_renderer(&handle);
             app.manage(window::WinState::default());
             app.manage(updater::Updates::default());
             app.manage(discord::Discord::default());
@@ -149,6 +152,8 @@ pub fn run() {
         })
         .on_page_load(|webview, payload| {
             if webview.label() == window::MAIN && matches!(payload.event(), PageLoadEvent::Finished) {
+                #[cfg(target_os = "linux")]
+                window::page_loaded(webview.app_handle());
                 window::first_show(webview.app_handle());
             }
         })
@@ -238,8 +243,12 @@ pub fn run() {
 
     app.run(|handle, event| match event {
         RunEvent::ExitRequested { .. } => window::save_state(handle),
-        // mpv goes with the app
-        RunEvent::Exit => mpv::kill_now(handle),
+        // mpv goes with the app, and so does the page
+        RunEvent::Exit => {
+            mpv::kill_now(handle);
+            #[cfg(target_os = "linux")]
+            window::end_page();
+        }
         _ => {}
     });
 }

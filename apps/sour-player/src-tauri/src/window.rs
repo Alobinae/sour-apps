@@ -157,6 +157,57 @@ fn init_script(app: &AppHandle, settings: &Settings) -> String {
     format!("window.__SOUR_DESKTOP__ = {payload};")
 }
 
+/// How WebKitGTK draws the page (read when the window is made). Its normal way, sharing the graphics card's
+/// memory (DMA-BUF), shows a blank window on NVIDIA and some Wayland set-ups. With that off it draws everything
+/// on the processor, in the page's own thread, which can freeze the app; so the graphics card draws and the
+/// picture is handed over through plain memory, except with NVIDIA's driver or "Graphics acceleration" off.
+#[cfg(target_os = "linux")]
+pub fn pick_renderer(app: &AppHandle) {
+    const OFF: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
+    const PLAIN: &str = "WEBKIT_DMABUF_RENDERER_FORCE_SHM";
+    // set by hand: kept. (Both set: this app's own, from before it restarted itself)
+    if std::env::var_os(OFF).is_some() && std::env::var_os(PLAIN).is_none() {
+        return;
+    }
+    let settings = app.state::<Settings>();
+    // two starts in a row whose page never came up (the graphics driver ends it): off by itself
+    let starts = settings.get(GPU_STARTS).and_then(|v| v.as_u64()).unwrap_or(0);
+    if starts >= 2 {
+        log::warn!("The page did not load twice: graphics acceleration is turned off");
+        settings.set("disable_gpu", Some(Value::Bool(true)));
+        settings.set(GPU_STARTS, None);
+    }
+    let processor = settings.bool("disable_gpu")
+        || std::path::Path::new("/proc/driver/nvidia/version").exists();
+    if !processor {
+        settings.set(GPU_STARTS, Some(json!(starts + 1)));
+    }
+    std::env::set_var(OFF, if processor { "1" } else { "0" });
+    std::env::set_var(PLAIN, "1");
+}
+
+/// starts with the graphics card since the page last loaded (pick_renderer)
+#[cfg(target_os = "linux")]
+const GPU_STARTS: &str = "gpu_starts";
+
+#[cfg(target_os = "linux")]
+pub fn page_loaded(app: &AppHandle) {
+    let settings = app.state::<Settings>();
+    if settings.get(GPU_STARTS).is_some() {
+        settings.set(GPU_STARTS, None);
+    }
+}
+
+/// WebKitGTK's page process only ends by itself when it isn't busy: a frozen page kept playing its song after
+/// the app was closed
+#[cfg(target_os = "linux")]
+pub fn end_page() {
+    let mut command = std::process::Command::new("pkill");
+    // (process names are cut to 15 letters)
+    command.args(["-KILL", "-P", &std::process::id().to_string(), "WebKitWebProces"]);
+    let _ = crate::appimage::without_appimage_env(&mut command).status();
+}
+
 pub fn create_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let settings = app.state::<Settings>();
     let config = app

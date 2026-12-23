@@ -222,10 +222,12 @@ export const useVideoFile = (videoId?: string) => {
 const SyncedVideo = ({
     offsetRef,
     onFail,
+    poster,
     src,
 }: {
     offsetRef: RefObject<number>;
     onFail: () => void;
+    poster?: string;
     src: string;
 }) => {
     const ref = useRef<HTMLVideoElement>(null);
@@ -240,8 +242,15 @@ const SyncedVideo = ({
             raw = state.timestamp;
             at = performance.now();
         });
+        // Linux (WebKitGTK): every seek and every speed change empties the video's pipeline (the picture stops or
+        // goes black), and the video comes out of a seek late, which asked for the next one, without end
+        const linux = desktopInfo().platform === 'linux';
+        let lead = 0;
+        let settled = 0;
+        let measure = false;
         const tick = () => {
             if (!v.duration || Number.isNaN(v.duration)) return;
+            if (linux && v.seeking) return;
             const { speed, status } = usePlayerStoreBase.getState().player;
             const rate = speed > 0 ? speed : 1;
             const playing = status === PlayerStatus.PLAYING;
@@ -256,7 +265,21 @@ const SyncedVideo = ({
                 if (Math.abs(drift) > 0.15) v.currentTime = want;
                 return;
             }
-            if (Math.abs(drift) > 0.6) {
+            if (linux) {
+                // no small speed changes, and a seek aims ahead by as much as the last one came out late
+                if (v.playbackRate !== rate) v.playbackRate = rate;
+                const now = performance.now();
+                if (now > settled) {
+                    // (a bigger gap is a skip in the song, not lateness)
+                    if (measure && Math.abs(drift) < 3)
+                        lead = Math.min(1.5, Math.max(0, lead - drift));
+                    measure = Math.abs(drift) > 0.35;
+                    if (measure) {
+                        v.currentTime = Math.min(want + lead, v.duration - 0.05);
+                        settled = now + 1500;
+                    }
+                }
+            } else if (Math.abs(drift) > 0.6) {
                 v.currentTime = want;
                 v.playbackRate = rate;
             } else {
@@ -273,7 +296,17 @@ const SyncedVideo = ({
             unsubscribe();
         };
     }, [offsetRef, src]);
-    return <video muted onError={onFail} playsInline preload="auto" ref={ref} src={src} />;
+    return (
+        <video
+            muted
+            onError={onFail}
+            playsInline
+            poster={poster}
+            preload="auto"
+            ref={ref}
+            src={src}
+        />
+    );
 };
 
 // YouTube's player, kept in step by the sync engine (while Hermes Music makes its copy, or if it can't)
@@ -320,18 +353,20 @@ export const VideoSurface = ({
     const url = useHermesUrl();
     const file = useVideoFile(videoId).data;
     const [broken, setBroken] = useState(false);
+    const linux = desktopInfo().platform === 'linux';
     if (file?.status === 'ready' && !broken) {
         return (
             <SyncedVideo
                 offsetRef={offsetRef}
                 onFail={() => setBroken(true)}
+                poster={linux ? thumb(videoId) : undefined}
                 src={`${url}/api/videos/file?id=${videoId}`}
             />
         );
     }
     // Linux (WebKitGTK): YouTube refuses its player there, so show the video's picture until Hermes
     // Music has its own copy (a video element so it is placed like one)
-    if (desktopInfo().platform === 'linux') {
+    if (linux) {
         return <video muted playsInline poster={thumb(videoId)} title={title} />;
     }
     return <YouTubeFrame key={videoId} offsetRef={offsetRef} title={title} videoId={videoId} />;
