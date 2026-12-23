@@ -342,7 +342,7 @@ const QUICK = [
 // ---------- friends as big cards ----------
 export const FriendCards = () => {
     const me = useSourStore((s) => s.me);
-    const profiles = (useSourProfiles().data ?? []).filter((p) => p.id !== me?.id).slice(0, 8);
+    const profiles = (useSourProfiles(8000).data ?? []).filter((p) => p.id !== me?.id).slice(0, 8);
     if (!profiles.length) return null;
     return (
         <section className={styles.section}>

@@ -22,7 +22,7 @@ import { Text } from '/@/shared/components/text/text';
 export const SidebarFriends = () => {
     const url = useHermesUrl();
     const me = useSourStore((state) => state.me);
-    const profiles = useSourProfiles();
+    const profiles = useSourProfiles(8000);
     const [showOffline, setShowOffline] = useState(false);
     const close = useSourStore((state) => state.closeFriends ?? []);
 

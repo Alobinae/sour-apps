@@ -336,14 +336,14 @@ export const isBlockedSong = (song: Song) => {
     );
 };
 
-// everyone with a Sour Player profile, refreshed every 15 seconds
-export const useSourProfiles = () => {
+// everyone with a Sour Player profile, refreshed every 15 seconds (8 where it shows what friends play)
+export const useSourProfiles = (refreshMs = 15000) => {
     const url = useHermesUrl();
     return useQuery({
         enabled: !!url,
         queryFn: () => sourApi.list(url),
         queryKey: ['sour-profiles', url],
-        refetchInterval: 15000,
+        refetchInterval: refreshMs,
         // many parts of the app read this; one fetch serves them all
         staleTime: 10000,
     });

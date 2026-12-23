@@ -6,6 +6,7 @@ import { generatePath, useNavigate, useSearchParams } from 'react-router';
 import styles from './phone-tabs.module.css';
 
 import { api } from '/@/renderer/api';
+import { queryKeys } from '/@/renderer/api/query-keys';
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { useGroupPlayStore } from '/@/renderer/features/group-play/store/group-play.store';
@@ -13,6 +14,7 @@ import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-vid
 import tokens from '/@/renderer/features/home/sail/sail-tokens.module.css';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { playlistsQueries } from '/@/renderer/features/playlists/api/playlists-api';
+import { openCreatePlaylistModal } from '/@/renderer/features/playlists/components/create-playlist-form';
 import { useIsSailPhone } from '/@/renderer/features/shared/sail/use-sail-desktop';
 import { PeoplePanel } from '/@/renderer/features/sour/components/people';
 import { isNativeApp, onSourMedia, sourMedia } from '/@/renderer/features/sour/mobile/android';
@@ -564,8 +566,12 @@ const useLibraryItems = (kind: Kind, serverId?: string) =>
             }
             return { items, next: pageParam + PAGE };
         },
-        queryKey: ['sour-phone-library', serverId, kind],
-        staleTime: 5 * 60 * 1000,
+        // (playlists sit with the other playlist lists, so making, renaming or deleting one refreshes them)
+        queryKey:
+            kind === 'playlists'
+                ? [...queryKeys.playlists.root(serverId || ''), 'sour-phone-library']
+                : ['sour-phone-library', serverId, kind],
+        staleTime: kind === 'playlists' ? 0 : 5 * 60 * 1000,
     });
 
 // (0.17) Sail: cover cards (round for artists) with their play button always there, or rows with a "…"; a
@@ -768,6 +774,17 @@ export const PhoneLibraryTab = () => {
                     </button>
                 ))}
             </div>
+            {kind === 'playlists' && (
+                <div className={styles.chips}>
+                    <button
+                        className={styles.chip}
+                        onClick={(e) => openCreatePlaylistModal(server, e)}
+                        type="button"
+                    >
+                        <Icon className={styles.icon} icon="plus" size="sm" /> New playlist
+                    </button>
+                </div>
+            )}
             {sail ? (
                 <SailLibraryItems grid={grid} items={items} itemType={itemType} />
             ) : (

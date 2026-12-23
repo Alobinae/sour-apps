@@ -24,7 +24,7 @@ export const useUpdatePlaylist = (args: MutationHookArgs) => {
             if (!serverId) return;
 
             queryClient.invalidateQueries({
-                queryKey: queryKeys.playlists.list(serverId),
+                queryKey: queryKeys.playlists.root(serverId),
             });
 
             if (query?.id) {

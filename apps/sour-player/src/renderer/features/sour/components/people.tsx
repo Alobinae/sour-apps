@@ -60,7 +60,7 @@ const ProfileScreen = ({
 export const PeoplePanel = () => {
     const url = useHermesUrl();
     const me = useSourStore((state) => state.me);
-    const profiles = useSourProfiles();
+    const profiles = useSourProfiles(8000);
     const [viewing, setViewing] = useState<null | string>(null);
 
     if (!url) {

@@ -23,7 +23,11 @@ import {
 } from '/@/renderer/features/sour/versions/versions';
 import { useCurrentServer } from '/@/renderer/store';
 import { useAuthStore } from '/@/renderer/store/auth.store';
-import { usePlayerStoreBase } from '/@/renderer/store/player.store';
+import {
+    subscribeCurrentTrack,
+    subscribePlayerStatus,
+    usePlayerStoreBase,
+} from '/@/renderer/store/player.store';
 import { useTimestampStoreBase } from '/@/renderer/store/timestamp.store';
 import { toast } from '/@/shared/components/toast/toast';
 import { ServerType } from '/@/shared/types/domain-types';
@@ -239,10 +243,22 @@ export const SourPresence = () => {
         };
         beat();
         const timer = setInterval(beat, 15000);
+        // friends see a new song (or a pause) right away, not at the next beat. After 2 s, so songs you skip
+        // past don't count as played
+        let soon: ReturnType<typeof setTimeout> | undefined;
+        const beatSoon = () => {
+            clearTimeout(soon);
+            soon = setTimeout(beat, 2000);
+        };
+        const offTrack = subscribeCurrentTrack(beatSoon);
+        const offStatus = subscribePlayerStatus(beatSoon);
         const hiddenTimer = setInterval(refreshHidden, 120000);
         const recentTimer = setInterval(publishRecent, 10 * 60000);
         return () => {
             clearInterval(timer);
+            clearTimeout(soon);
+            offTrack();
+            offStatus();
             clearInterval(hiddenTimer);
             clearInterval(recentTimer);
         };
