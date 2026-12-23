@@ -72,12 +72,6 @@ pub fn run() {
         std::env::set_var("GDK_BACKEND", "x11,*");
     }
 
-    // NVIDIA and some Wayland set-ups show a blank window with WebKitGTK's DMA-BUF renderer
-    #[cfg(target_os = "linux")]
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
-        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
-    }
-
     let app = tauri::Builder::default()
         // first: a second start of the app shows this one (and hands over its link)
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
@@ -107,6 +101,8 @@ pub fn run() {
             let settings_file = config_dir.join("settings.json");
             let fresh = !settings_file.exists();
             app.manage(settings::Settings::load(settings_file));
+            #[cfg(target_os = "linux")]
+            window::pick_renderer(&handle);
             app.manage(legacy::Legacy::default());
             // the first start after the Electron app: its data comes over (before the window is made)
             legacy::prepare(&handle, fresh);
@@ -245,8 +241,12 @@ pub fn run() {
 
     app.run(|handle, event| match event {
         RunEvent::ExitRequested { .. } => window::save_state(handle),
-        // mpv goes with the app
-        RunEvent::Exit => mpv::kill_now(handle),
+        // mpv goes with the app, and so does the page
+        RunEvent::Exit => {
+            mpv::kill_now(handle);
+            #[cfg(target_os = "linux")]
+            window::end_page();
+        }
         _ => {}
     });
 }
