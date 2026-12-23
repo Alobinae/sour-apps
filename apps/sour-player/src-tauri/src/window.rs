@@ -169,10 +169,33 @@ pub fn pick_renderer(app: &AppHandle) {
     if std::env::var_os(OFF).is_some() && std::env::var_os(PLAIN).is_none() {
         return;
     }
-    let processor = app.state::<Settings>().bool("disable_gpu")
+    let settings = app.state::<Settings>();
+    // two starts in a row whose page never came up (the graphics driver ends it): off by itself
+    let starts = settings.get(GPU_STARTS).and_then(|v| v.as_u64()).unwrap_or(0);
+    if starts >= 2 {
+        log::warn!("The page did not load twice: graphics acceleration is turned off");
+        settings.set("disable_gpu", Some(Value::Bool(true)));
+        settings.set(GPU_STARTS, None);
+    }
+    let processor = settings.bool("disable_gpu")
         || std::path::Path::new("/proc/driver/nvidia/version").exists();
+    if !processor {
+        settings.set(GPU_STARTS, Some(json!(starts + 1)));
+    }
     std::env::set_var(OFF, if processor { "1" } else { "0" });
     std::env::set_var(PLAIN, "1");
+}
+
+/// starts with the graphics card since the page last loaded (pick_renderer)
+#[cfg(target_os = "linux")]
+const GPU_STARTS: &str = "gpu_starts";
+
+#[cfg(target_os = "linux")]
+pub fn page_loaded(app: &AppHandle) {
+    let settings = app.state::<Settings>();
+    if settings.get(GPU_STARTS).is_some() {
+        settings.set(GPU_STARTS, None);
+    }
 }
 
 /// WebKitGTK's page process only ends by itself when it isn't busy: a frozen page kept playing its song after

@@ -101,11 +101,11 @@ pub fn run() {
             let settings_file = config_dir.join("settings.json");
             let fresh = !settings_file.exists();
             app.manage(settings::Settings::load(settings_file));
-            #[cfg(target_os = "linux")]
-            window::pick_renderer(&handle);
             app.manage(legacy::Legacy::default());
             // the first start after the Electron app: its data comes over (before the window is made)
             legacy::prepare(&handle, fresh);
+            #[cfg(target_os = "linux")]
+            window::pick_renderer(&handle);
             app.manage(window::WinState::default());
             app.manage(updater::Updates::default());
             app.manage(discord::Discord::default());
@@ -152,6 +152,8 @@ pub fn run() {
         })
         .on_page_load(|webview, payload| {
             if webview.label() == window::MAIN && matches!(payload.event(), PageLoadEvent::Finished) {
+                #[cfg(target_os = "linux")]
+                window::page_loaded(webview.app_handle());
                 window::first_show(webview.app_handle());
             }
         })
