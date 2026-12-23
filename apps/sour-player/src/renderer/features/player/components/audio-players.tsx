@@ -222,12 +222,15 @@ const AudioPlayersContent = ({
     }, []);
 
     useEffect(() => {
-        // Linux (WebKitGTK): songs sent through Web Audio start late and can crash the page, so play them directly
+        // Linux (WebKitGTK): songs sent through Web Audio start late and can crash the page, so play them directly.
+        // iPhone and iPad play directly too: web-offline.tsx turns Web Audio off there, but only in the phone layout,
+        // and an iPad gets the computer one
         if (
             playbackType !== PlayerType.WEB ||
             !webAudio ||
             !('AudioContext' in window) ||
-            desktopInfo().platform === 'linux'
+            desktopInfo().platform === 'linux' ||
+            isIphone()
         ) {
             return;
         }
