@@ -109,6 +109,16 @@
     background: #000;
 }
 
+/* ...and what opens from the deck ("more") comes over the Stage (190): the layout stops being a layer of its own,
+   so the deck can sit above it (still under dialogs, 200) */
+:global(.sour-stage-open) .layout {
+    isolation: auto;
+}
+
+:global(.sour-stage-open #sail-deck) {
+    z-index: 191;
+}
+
 /* the Sour Stage ends above the deck */
 :global(html.sour-sail) {
     --stage-bottom: calc(76px + 14px * 2);
