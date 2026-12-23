@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, PresenceContext } from 'motion/react';
 import { useEffect, useRef } from 'react';
 
 import styles from './sail-shelf.module.css';
@@ -73,7 +73,11 @@ export const SailShelf = ({ onClose, open }: { onClose: () => void; open: boolea
                         </button>
                     </header>
                     <div className={styles.scroll}>
-                        <ShelfSections />
+                        {/* the playlist rows animate too, and the closing shelf waited for theirs to finish: a row
+                            that changed just then never did, and the shelf stayed there, invisible */}
+                        <PresenceContext.Provider value={null}>
+                            <ShelfSections />
+                        </PresenceContext.Provider>
                     </div>
                 </motion.aside>
             )}
