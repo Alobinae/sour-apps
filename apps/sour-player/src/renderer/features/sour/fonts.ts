@@ -18,8 +18,17 @@ export const SOUR_FONTS: SourFont[] = [
     { family: 'inherit', id: 'default', label: 'Default' },
     { family: 'Georgia, "Times New Roman", serif', id: 'serif', label: 'Serif' },
     { family: 'ui-monospace, Consolas, monospace', id: 'mono', label: 'Mono' },
-    { family: '"Trebuchet MS", "Comic Sans MS", sans-serif', id: 'rounded', label: 'Rounded' },
-    { family: '"Brush Script MT", "Segoe Script", cursive', id: 'script', label: 'Script' },
+    // Linux has none of these two's system fonts: a bundled one stands in
+    {
+        family: '"Trebuchet MS", "Comic Sans MS", "Sour Fredoka", sans-serif',
+        id: 'rounded',
+        label: 'Rounded',
+    },
+    {
+        family: '"Brush Script MT", "Segoe Script", "Sour Dancing Script", cursive',
+        id: 'script',
+        label: 'Script',
+    },
     bundled('pacifico', 'Pacifico', 'cursive'),
     bundled('lobster', 'Lobster', 'cursive'),
     bundled('satisfy', 'Satisfy', 'cursive'),
