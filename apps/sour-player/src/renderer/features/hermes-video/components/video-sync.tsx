@@ -270,7 +270,9 @@ const SyncedVideo = ({
                 if (v.playbackRate !== rate) v.playbackRate = rate;
                 const now = performance.now();
                 if (now > settled) {
-                    if (measure) lead = Math.min(1.5, Math.max(0, lead - drift));
+                    // (a bigger gap is a skip in the song, not lateness)
+                    if (measure && Math.abs(drift) < 3)
+                        lead = Math.min(1.5, Math.max(0, lead - drift));
                     measure = Math.abs(drift) > 0.35;
                     if (measure) {
                         v.currentTime = Math.min(want + lead, v.duration - 0.05);
