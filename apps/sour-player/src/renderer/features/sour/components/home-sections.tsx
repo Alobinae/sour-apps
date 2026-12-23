@@ -176,7 +176,7 @@ export const RadioCard = () => {
 const FriendsPlaying = () => {
     const me = useSourStore((state) => state.me);
     const join = useJoin();
-    const friends = (useSourProfiles().data ?? []).filter((p) => p.online && p.id !== me?.id);
+    const friends = (useSourProfiles(8000).data ?? []).filter((p) => p.online && p.id !== me?.id);
     return (
         <Box title="Friends are playing">
             {!friends.length && (
