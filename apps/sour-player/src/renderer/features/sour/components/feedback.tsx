@@ -5,6 +5,7 @@ import { useState } from 'react';
 import packageJson from '../../../../../package.json';
 import styles from './feedback.module.css';
 
+import { repickHermes } from '/@/renderer/auth/address-picker';
 import { useHermesUrl } from '/@/renderer/features/hermes-video/store/hermes-video.store';
 import { timeAgo } from '/@/renderer/features/sour/api/sour-api';
 import { useMyProfile, useSourStore } from '/@/renderer/features/sour/store/sour.store';
@@ -51,17 +52,24 @@ const FeedbackForm = ({ onDone }: { onDone: () => void }) => {
         if (!me) return;
         setBusy(true);
         try {
-            const res = await fetch(`${url}/api/feedback`, {
-                body: JSON.stringify({
-                    key: me.key,
-                    kind,
-                    platform: platform(),
-                    profile: me.id,
-                    text,
-                    version: packageJson.version,
-                }),
-                headers: { 'content-type': 'application/json' },
-                method: 'POST',
+            const post = (base: string) =>
+                fetch(`${base}/api/feedback`, {
+                    body: JSON.stringify({
+                        key: me.key,
+                        kind,
+                        platform: platform(),
+                        profile: me.id,
+                        text,
+                        version: packageJson.version,
+                    }),
+                    headers: { 'content-type': 'application/json' },
+                    method: 'POST',
+                });
+            const res = await post(url).catch(async () => {
+                // this address doesn't answer (away from home, Tailscale just on or off): try the others
+                const other = await repickHermes(true);
+                if (!other) throw new Error("Can't reach Hermes Music. Is Tailscale on?");
+                return post(other);
             });
             const json = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(json.error || `Hermes Music returned ${res.status}`);
@@ -75,8 +83,21 @@ const FeedbackForm = ({ onDone }: { onDone: () => void }) => {
             setBusy(false);
         }
     };
-    if (!url || !me) {
-        return <Text isMuted>Reports go through Hermes Music: set its address first.</Text>;
+    if (!url) {
+        return (
+            <Text isMuted>
+                Reports go through Hermes Music: set its address first (Settings &gt; General &gt;
+                Music videos).
+            </Text>
+        );
+    }
+    if (!me) {
+        return (
+            <Text isMuted>
+                Sour Player isn&#39;t signed in to Hermes Music yet. It keeps trying by itself; if
+                this stays, sign out of your music server and in again.
+            </Text>
+        );
     }
     return (
         <Stack gap="sm">
