@@ -65,6 +65,13 @@ fn link_from_args(app: &AppHandle, args: &[String]) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Wayland has no "always on top" (the mini player) and no global shortcuts: run through X11 (XWayland), as
+    // the Electron app did, wherever there is one
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("GDK_BACKEND").is_none() {
+        std::env::set_var("GDK_BACKEND", "x11,*");
+    }
+
     // NVIDIA and some Wayland set-ups show a blank window with WebKitGTK's DMA-BUF renderer
     #[cfg(target_os = "linux")]
     if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
