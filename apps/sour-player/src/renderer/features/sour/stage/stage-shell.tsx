@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
 
 import styles from './sour-stage.module.css';
 
@@ -202,6 +203,20 @@ const useEscapeCloses = () => {
     }, []);
 };
 
+// Computers: going to a page (the artist or album in the deck, "Go to artist"...) closes the Stage, which covers it.
+// Not when the page underneath only changed its own filters.
+const useLeavesWithPage = (enabled: boolean) => {
+    const location = useLocation();
+    const last = useRef(location);
+    useEffect(() => {
+        const before = last.current;
+        last.current = location;
+        if (!enabled || before.key === location.key) return;
+        if (before.pathname === location.pathname && before.search !== location.search) return;
+        toggleStage(false);
+    }, [enabled, location]);
+};
+
 // The covers give a little bump on every beat (anything marked data-beat), and phones can feel it (Settings >
 // Phone)
 const useBeat = (root: { current: HTMLDivElement | null }) => {
@@ -314,6 +329,7 @@ export const StageView = () => {
     const lyrics = useStageLyrics(song);
 
     useEscapeCloses();
+    useLeavesWithPage(!phone);
     useBeat(root);
     const idle = useIdle(!phone && playing);
 
