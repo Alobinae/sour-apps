@@ -295,15 +295,32 @@ export const favoritesThemeId = () => {
     return me ? `fav-${me.id}` : null;
 };
 
+export const useFavoritesTheme = () => {
+    const me = useSourStore((state) => state.me);
+    return usePlaylistTheme(me ? `fav-${me.id}` : '').data;
+};
+
 export const FavoritesThemed = ({ children }: { children: ReactNode }) => {
     const me = useSourStore((state) => state.me);
     if (!me) return <>{children}</>;
     return <PlaylistThemed playlistId={`fav-${me.id}`}>{children}</PlaylistThemed>;
 };
 
-export const FavoritesThemeButton = () => {
+// (className: Sail draws it as one of its own buttons)
+export const FavoritesThemeButton = ({ className }: { className?: string }) => {
     const me = useSourStore((state) => state.me);
     if (!me) return null;
+    if (className) {
+        return (
+            <button
+                className={className}
+                onClick={() => openPlaylistTheme(`fav-${me.id}`, 'Favorites theme')}
+                type="button"
+            >
+                Theme
+            </button>
+        );
+    }
     return (
         <Button
             onClick={() => openPlaylistTheme(`fav-${me.id}`, 'Favorites theme')}

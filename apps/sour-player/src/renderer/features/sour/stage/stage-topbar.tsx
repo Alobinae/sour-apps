@@ -382,6 +382,7 @@ export const StageTopBar = ({
 }) => {
     const { style } = useStageVisualizer();
     const soulPlay = useSoulPlay((s) => s.on);
+    const behind = useStageLook((s) => s.behind) && mode !== 'video';
     // the visualizer is on screen in Cover mode, and under the lyrics on computers
     const vizShown = mode === 'cover' || (mode === 'lyrics' && !phone);
     return (
@@ -403,6 +404,24 @@ export const StageTopBar = ({
             </div>
             <ModeSwitch hasVideo={hasVideo} mode={mode} />
             <div className={bar.end}>
+                {/* the old "Behind" switch, one click away again (from Video it brings the lyrics back) */}
+                {!phone && hasVideo && (
+                    <RoundButton
+                        icon="musicVideo"
+                        label={
+                            behind
+                                ? 'Stop playing the video behind'
+                                : 'Play the music video behind the lyrics'
+                        }
+                        on={behind}
+                        onClick={() =>
+                            useStageLook.setState({
+                                behind: !behind,
+                                mode: mode === 'video' ? 'lyrics' : mode,
+                            })
+                        }
+                    />
+                )}
                 {style === 'soul' && vizShown && (
                     <RoundButton
                         icon="favorite"

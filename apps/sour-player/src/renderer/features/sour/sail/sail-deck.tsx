@@ -12,6 +12,7 @@ import {
     type WheelEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { generatePath, Link } from 'react-router';
 
 import styles from './sail-deck.module.css';
 
@@ -80,6 +81,7 @@ import { useSourStore } from '/@/renderer/features/sour/store/sour.store';
 import { VersionPill } from '/@/renderer/features/sour/versions/version-picker';
 import { PlayerBarVisualizer } from '/@/renderer/features/sour/visualizer/sour-visualizer';
 import { useHotkeys } from '/@/renderer/hooks/use-hotkeys';
+import { AppRoute } from '/@/renderer/router/routes';
 import {
     useAppStoreActions,
     useHotkeySettings,
@@ -101,6 +103,7 @@ import {
 import { Icon } from '/@/shared/components/icon/icon';
 import { Popover } from '/@/shared/components/popover/popover';
 import { Select } from '/@/shared/components/select/select';
+import { Text } from '/@/shared/components/text/text';
 import { Tooltip } from '/@/shared/components/tooltip/tooltip';
 import { PlaybackSelectors } from '/@/shared/constants/playback-selectors';
 import { useThrottledCallback } from '/@/shared/hooks/use-throttled-callback';
@@ -392,16 +395,35 @@ const Details = () => {
                 </div>
                 <div className={clsx(styles.artist, PlaybackSelectors.songArtist)}>
                     {song ? (
-                        <JoinedArtists
-                            artistName={song.artistName || ''}
-                            artists={song.artists || []}
-                            linkProps={{ ...JOINED_ARTISTS_MUTED_PROPS.linkProps, size: 'sm' }}
-                            rootTextProps={{
-                                ...JOINED_ARTISTS_MUTED_PROPS.rootTextProps,
-                                className: styles.artistText,
-                                size: 'sm',
-                            }}
-                        />
+                        <>
+                            <JoinedArtists
+                                artistName={song.artistName || ''}
+                                artists={song.artists || []}
+                                linkProps={{ ...JOINED_ARTISTS_MUTED_PROPS.linkProps, size: 'sm' }}
+                                rootTextProps={{
+                                    ...JOINED_ARTISTS_MUTED_PROPS.rootTextProps,
+                                    className: styles.artistText,
+                                    size: 'sm',
+                                }}
+                            />
+                            {/* (podcasts have no album page) */}
+                            {song.album && song.albumId && (
+                                <>
+                                    {song.artistName && ' · '}
+                                    <Text
+                                        component={Link}
+                                        isLink
+                                        to={generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, {
+                                            albumId: song.albumId,
+                                        })}
+                                        {...JOINED_ARTISTS_MUTED_PROPS.linkProps}
+                                        size="sm"
+                                    >
+                                        {song.album}
+                                    </Text>
+                                </>
+                            )}
+                        </>
                     ) : (
                         <span>Pick something to play</span>
                     )}
