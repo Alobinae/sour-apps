@@ -23,6 +23,98 @@ pub(crate) fn without_appimage_env(command: &mut Command) -> &mut Command {
     command
 }
 
+/// What the second start carries (start_on_system_libraries): the AppImage mount it runs from. "0", set by
+/// hand, keeps the AppImage's own libraries.
+#[cfg(target_os = "linux")]
+const SYSTEM_LIBS: &str = "SOUR_SYSTEM_LIBS";
+
+/// Is this the start that runs on the computer's own libraries?
+#[cfg(target_os = "linux")]
+pub(crate) fn on_system_libraries() -> bool {
+    match (std::env::var(SYSTEM_LIBS), std::env::var("APPDIR")) {
+        (Ok(mark), Ok(appdir)) => mark == appdir,
+        _ => false,
+    }
+}
+
+/// The AppImage's own WebKitGTK, GTK and graphics libraries come from an older system and don't match the
+/// computer's graphics driver: pages stutter and freeze. Where the computer has WebKitGTK and GStreamer's
+/// plugins itself, the app starts once more on those and this start only waits for it. (The app's file looks
+/// for libraries inside the AppImage; only LD_LIBRARY_PATH comes before that.) A start that fails right away
+/// goes on with the AppImage's own, as before.
+#[cfg(target_os = "linux")]
+pub(crate) fn start_on_system_libraries() {
+    let (Some(_), Ok(appdir)) = (std::env::var_os("APPIMAGE"), std::env::var("APPDIR")) else {
+        return;
+    };
+    if on_system_libraries() || std::env::var(SYSTEM_LIBS).is_ok_and(|v| v == "0") {
+        return;
+    }
+    let (Some(dir), Ok(exe)) = (system_libraries(), std::env::current_exe()) else {
+        return;
+    };
+    let mut command = Command::new(exe);
+    command.args(std::env::args_os().skip(1));
+    let vars = std::env::vars_os()
+        .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)));
+    apply(&mut command, without_appdir(vars, &appdir));
+    let mut path = vec![dir.to_string()];
+    if let Ok(old) = std::env::var("LD_LIBRARY_PATH") {
+        let mount = appdir.trim_end_matches('/');
+        path.extend(
+            old.split(':')
+                .filter(|e| !e.is_empty() && *e != dir && !e.starts_with(mount))
+                .map(String::from),
+        );
+    }
+    command
+        .env("LD_LIBRARY_PATH", path.join(":"))
+        // (Tauri finds the app's own files through it)
+        .env("APPDIR", &appdir)
+        .env(SYSTEM_LIBS, &appdir);
+    // NVIDIA's driver: without this the page stops being drawn after a while
+    if std::env::var_os("__NV_DISABLE_EXPLICIT_SYNC").is_none() {
+        command.env("__NV_DISABLE_EXPLICIT_SYNC", "1");
+    }
+    let started = std::time::Instant::now();
+    match command.status() {
+        Ok(status) if status.success() || started.elapsed().as_secs() >= 10 => {
+            std::process::exit(status.code().unwrap_or(1))
+        }
+        Ok(status) => eprintln!("Sour Player did not start on the system's libraries ({status}): using its own"),
+        Err(e) => eprintln!("Sour Player could not start on the system's libraries ({e}): using its own"),
+    }
+}
+
+/// The folder of the computer's libraries, when it has all the app needs to draw the page and play a song.
+/// Not Ubuntu 22.04's, the system the AppImage's own come from: nothing to gain, and its PulseAudio library
+/// lacks the fix the AppImage's copy has.
+#[cfg(target_os = "linux")]
+fn system_libraries() -> Option<&'static str> {
+    const NEEDED: [&str; 4] = [
+        "gstreamer-1.0/libgstplayback.so",
+        "gstreamer-1.0/libgstautodetect.so",
+        "gstreamer-1.0/libgstlibav.so",
+        // (fakevideosink: WebKitGTK's videos)
+        "gstreamer-1.0/libgstdebugutilsbad.so",
+    ];
+    ["/usr/lib/x86_64-linux-gnu", "/usr/lib64", "/usr/lib"].into_iter().find(|dir| {
+        let dir = std::path::Path::new(dir);
+        if !dir.join("libwebkit2gtk-4.1.so.0").exists()
+            || dir.join("pulseaudio/libpulsecommon-15.99.so").exists()
+        {
+            return false;
+        }
+        NEEDED.iter().all(|file| {
+            let has = dir.join(file).exists();
+            if !has {
+                eprintln!("Sour Player uses its own libraries: the system has no {file} (GStreamer plugins: base, good, bad and libav)");
+            }
+            has
+        })
+    })
+}
+
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn apply(command: &mut Command, changes: Vec<(String, Option<String>)>) {
     for (name, value) in changes {

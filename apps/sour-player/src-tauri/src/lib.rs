@@ -65,6 +65,10 @@ fn link_from_args(app: &AppHandle, args: &[String]) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // the AppImage: on the computer's own libraries where it has them (this start then only waits)
+    #[cfg(target_os = "linux")]
+    appimage::start_on_system_libraries();
+
     // Wayland has no "always on top" (the mini player) and no global shortcuts: run through X11 (XWayland), as
     // the Electron app did, wherever there is one
     #[cfg(target_os = "linux")]

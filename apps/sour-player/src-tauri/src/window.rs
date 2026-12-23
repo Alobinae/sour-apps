@@ -161,14 +161,21 @@ fn init_script(app: &AppHandle, settings: &Settings) -> String {
 /// memory (DMA-BUF), shows a blank window on NVIDIA and some Wayland set-ups. With that off it draws everything
 /// on the processor, in the page's own thread, which can freeze the app; so the graphics card draws and the
 /// picture is handed over through plain memory, except with NVIDIA's driver or "Graphics acceleration" off.
+/// On the computer's own libraries (appimage.rs) those match its driver: the normal way, NVIDIA too.
 #[cfg(target_os = "linux")]
 pub fn pick_renderer(app: &AppHandle) {
     const OFF: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
     const PLAIN: &str = "WEBKIT_DMABUF_RENDERER_FORCE_SHM";
-    // set by hand: kept. (Both set: this app's own, from before it restarted itself)
-    if std::env::var_os(OFF).is_some() && std::env::var_os(PLAIN).is_none() {
+    // this app's own choice, from before it restarted itself (0.17.6 and older marked it by setting both)
+    const OURS: &str = "SOUR_PICKED_RENDERER";
+    // set by hand: kept
+    if std::env::var_os(OFF).is_some()
+        && std::env::var_os(OURS).is_none()
+        && std::env::var_os(PLAIN).is_none()
+    {
         return;
     }
+    let system = crate::appimage::on_system_libraries();
     let settings = app.state::<Settings>();
     // two starts in a row whose page never came up (the graphics driver ends it): off by itself
     let starts = settings.get(GPU_STARTS).and_then(|v| v.as_u64()).unwrap_or(0);
@@ -178,12 +185,17 @@ pub fn pick_renderer(app: &AppHandle) {
         settings.set(GPU_STARTS, None);
     }
     let processor = settings.bool("disable_gpu")
-        || std::path::Path::new("/proc/driver/nvidia/version").exists();
+        || (!system && std::path::Path::new("/proc/driver/nvidia/version").exists());
     if !processor {
         settings.set(GPU_STARTS, Some(json!(starts + 1)));
     }
     std::env::set_var(OFF, if processor { "1" } else { "0" });
-    std::env::set_var(PLAIN, "1");
+    std::env::set_var(OURS, "1");
+    if system {
+        std::env::remove_var(PLAIN);
+    } else {
+        std::env::set_var(PLAIN, "1");
+    }
 }
 
 /// starts with the graphics card since the page last loaded (pick_renderer)
