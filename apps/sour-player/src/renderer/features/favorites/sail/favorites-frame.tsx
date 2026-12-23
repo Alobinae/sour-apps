@@ -6,6 +6,10 @@ import styles from './favorites-frame.module.css';
 
 import { ItemImage } from '/@/renderer/components/item-image/item-image';
 import tokens from '/@/renderer/features/home/sail/sail-tokens.module.css';
+import {
+    FavoritesThemeButton,
+    useFavoritesTheme,
+} from '/@/renderer/features/sour/components/playlist-theme';
 import { DropdownMenu } from '/@/shared/components/dropdown-menu/dropdown-menu';
 import { Icon } from '/@/shared/components/icon/icon';
 import { LibraryItem } from '/@/shared/types/domain-types';
@@ -142,12 +146,15 @@ export const FavoritesFrame = ({
     stats: string;
 }) => {
     const navigate = useNavigate();
+    // your own Favorites theme (its picture or colour, behind the whole page) takes the place of the blurred covers
+    const theme = useFavoritesTheme();
+    const themed = !!theme?.image || !!theme?.color;
     const round = itemType === LibraryItem.ALBUM_ARTIST;
     const sortLabel = sortOptions.find((o) => o.value === sort)?.label ?? sortOptions[0]?.label;
     return (
         <>
             <header className={styles.hero}>
-                <Backdrop covers={covers} itemType={itemType} serverId={serverId} />
+                {!themed && <Backdrop covers={covers} itemType={itemType} serverId={serverId} />}
                 <div aria-hidden className={styles.veil} />
                 <Stack covers={covers} itemType={itemType} round={round} serverId={serverId} />
                 <div className={styles.heroText}>
@@ -157,7 +164,10 @@ export const FavoritesFrame = ({
                     </span>
                     <h1 className={styles.title}>Favorites</h1>
                     <span className={styles.stats}>{stats}</span>
-                    {actions && <div className={styles.actions}>{actions}</div>}
+                    <div className={styles.actions}>
+                        {actions}
+                        <FavoritesThemeButton className={tokens.pill} />
+                    </div>
                 </div>
             </header>
             <div className={styles.toolbar}>
@@ -233,7 +243,7 @@ export const FavoritesFrame = ({
             </div>
             {/* the songs sit in a soft bubble of their own, tinted with the same covers as the top */}
             <div className={styles.bed}>
-                <Backdrop covers={covers} itemType={itemType} serverId={serverId} />
+                {!themed && <Backdrop covers={covers} itemType={itemType} serverId={serverId} />}
                 <div aria-hidden className={styles.bedVeil} />
                 {children}
             </div>

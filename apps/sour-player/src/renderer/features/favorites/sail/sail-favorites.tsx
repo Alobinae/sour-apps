@@ -25,6 +25,7 @@ import tokens from '/@/renderer/features/home/sail/sail-tokens.module.css';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { AnimatedPage } from '/@/renderer/features/shared/components/animated-page';
 import { useSetFavorite } from '/@/renderer/features/shared/hooks/use-set-favorite';
+import { FavoritesThemed } from '/@/renderer/features/sour/components/playlist-theme';
 import { useShownCount } from '/@/renderer/features/sour/library/library-page';
 import {
     heartVersion,
@@ -637,19 +638,21 @@ export const SailFavorites = () => {
     const type = (params.get('type') as LibraryItem) || LibraryItem.SONG;
     return (
         <AnimatedPage>
-            <NativeScrollArea>
-                <div className={clsx(tokens.tokens, tokens.page)}>
-                    <section className={styles.section}>
-                        {type === LibraryItem.ALBUM ? (
-                            <FavoriteAlbums key="albums" />
-                        ) : type === LibraryItem.ALBUM_ARTIST ? (
-                            <FavoriteArtists key="artists" />
-                        ) : (
-                            <FavoriteSongs key="songs" />
-                        )}
-                    </section>
-                </div>
-            </NativeScrollArea>
+            <FavoritesThemed>
+                <NativeScrollArea>
+                    <div className={clsx(tokens.tokens, tokens.page)}>
+                        <section className={styles.section}>
+                            {type === LibraryItem.ALBUM ? (
+                                <FavoriteAlbums key="albums" />
+                            ) : type === LibraryItem.ALBUM_ARTIST ? (
+                                <FavoriteArtists key="artists" />
+                            ) : (
+                                <FavoriteSongs key="songs" />
+                            )}
+                        </section>
+                    </div>
+                </NativeScrollArea>
+            </FavoritesThemed>
         </AnimatedPage>
     );
 };
