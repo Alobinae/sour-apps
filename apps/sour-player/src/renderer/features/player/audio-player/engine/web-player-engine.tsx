@@ -51,6 +51,15 @@ const normalizeVolume = (volume: number) => {
     return Math.min(1, Math.max(0, volume / 100 || 0));
 };
 
+// Linux (WebKitGTK): reading `seekable` while a song is still loading makes the web view keep 0 as its length, which
+// then only grows with the time played: seeking past that went to the wrong place or the start, and a speed change
+// ended the song. react-player reads it on every progress tick (it only needs it for endless streams).
+const hideSeekable = (element: unknown) => {
+    if (desktopInfo().platform === 'linux' && element instanceof HTMLMediaElement) {
+        Object.defineProperty(element, 'seekable', { configurable: true, value: { length: 0 } });
+    }
+};
+
 // Credits: https://gist.github.com/novwhisky/8a1a0168b94f3b6abfaa?permalink_comment_id=1551393#gistcomment-1551393
 // This is used so that the player will always have an <audio> element. This means that
 // player1Source and player2Source are connected BEFORE the user presses play for
@@ -310,6 +319,7 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
     const handleOnReadyPlayer1 = useCallback(
         (player: ReactPlayer) => {
             const internal = player.getInternalPlayer();
+            hideSeekable(internal);
             if (internal && internal instanceof HTMLAudioElement) {
                 internal.preservesPitch = preservesPitch;
             }
@@ -321,6 +331,7 @@ export const WebPlayerEngine = (props: WebPlayerEngineProps) => {
     const handleOnReadyPlayer2 = useCallback(
         (player: ReactPlayer) => {
             const internal = player.getInternalPlayer();
+            hideSeekable(internal);
             if (internal && internal instanceof HTMLAudioElement) {
                 internal.preservesPitch = preservesPitch;
             }
