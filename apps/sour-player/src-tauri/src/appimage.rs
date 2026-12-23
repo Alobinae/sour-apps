@@ -24,7 +24,7 @@ pub(crate) fn without_appimage_env(command: &mut Command) -> &mut Command {
 }
 
 /// What the second start carries (start_on_system_libraries): the AppImage mount it runs from. "0", set by
-/// hand, keeps the AppImage's own libraries.
+/// hand, keeps the AppImage's own libraries; "1" uses the system's whatever its PulseAudio library.
 #[cfg(target_os = "linux")]
 const SYSTEM_LIBS: &str = "SOUR_SYSTEM_LIBS";
 
@@ -47,10 +47,22 @@ pub(crate) fn start_on_system_libraries() {
     let (Some(_), Ok(appdir)) = (std::env::var_os("APPIMAGE"), std::env::var("APPDIR")) else {
         return;
     };
-    if on_system_libraries() || std::env::var(SYSTEM_LIBS).is_ok_and(|v| v == "0") {
+    if on_system_libraries() {
+        // the programs the app starts (mpv, ffmpeg, the browser) get the user's own search path back: this
+        // start has read it already
+        let rest = std::env::var("LD_LIBRARY_PATH").unwrap_or_default();
+        match rest.split_once(':') {
+            Some((_, rest)) => std::env::set_var("LD_LIBRARY_PATH", rest),
+            None => std::env::remove_var("LD_LIBRARY_PATH"),
+        }
         return;
     }
-    let (Some(dir), Ok(exe)) = (system_libraries(), std::env::current_exe()) else {
+    let asked = std::env::var(SYSTEM_LIBS).ok();
+    if asked.as_deref() == Some("0") {
+        return;
+    }
+    let force = asked.as_deref() == Some("1");
+    let (Some(dir), Ok(exe)) = (system_libraries(force), std::env::current_exe()) else {
         return;
     };
     let mut command = Command::new(exe);
@@ -81,16 +93,23 @@ pub(crate) fn start_on_system_libraries() {
         Ok(status) if status.success() || started.elapsed().as_secs() >= 10 => {
             std::process::exit(status.code().unwrap_or(1))
         }
-        Ok(status) => eprintln!("Sour Player did not start on the system's libraries ({status}): using its own"),
+        Ok(status) => {
+            // ended from outside (closed by force, logging out): not a start that failed
+            use std::os::unix::process::ExitStatusExt;
+            if let Some(signal @ (libc::SIGHUP | libc::SIGINT | libc::SIGKILL | libc::SIGTERM)) = status.signal() {
+                std::process::exit(128 + signal);
+            }
+            eprintln!("Sour Player did not start on the system's libraries ({status}): using its own")
+        }
         Err(e) => eprintln!("Sour Player could not start on the system's libraries ({e}): using its own"),
     }
 }
 
 /// The folder of the computer's libraries, when it has all the app needs to draw the page and play a song.
-/// Not Ubuntu 22.04's, the system the AppImage's own come from: nothing to gain, and its PulseAudio library
-/// lacks the fix the AppImage's copy has.
+/// Not with a PulseAudio library older than 17 (Ubuntu 22.04 and 24.04, Debian 12): it lacks the fix the
+/// AppImage's copy has (the next songs stay silent after one that waited paused), unless `force`.
 #[cfg(target_os = "linux")]
-fn system_libraries() -> Option<&'static str> {
+fn system_libraries(force: bool) -> Option<&'static str> {
     const NEEDED: [&str; 4] = [
         "gstreamer-1.0/libgstplayback.so",
         "gstreamer-1.0/libgstautodetect.so",
@@ -100,9 +119,20 @@ fn system_libraries() -> Option<&'static str> {
     ];
     ["/usr/lib/x86_64-linux-gnu", "/usr/lib64", "/usr/lib"].into_iter().find(|dir| {
         let dir = std::path::Path::new(dir);
-        if !dir.join("libwebkit2gtk-4.1.so.0").exists()
-            || dir.join("pulseaudio/libpulsecommon-15.99.so").exists()
-        {
+        if !dir.join("libwebkit2gtk-4.1.so.0").exists() {
+            return false;
+        }
+        // pulseaudio/libpulsecommon-<version>.so
+        let old_pulse = std::fs::read_dir(dir.join("pulseaudio")).is_ok_and(|files| {
+            files.flatten().any(|file| {
+                let name = file.file_name();
+                let version = name.to_str().and_then(|n| n.strip_prefix("libpulsecommon-"));
+                let major = version.and_then(|v| v.split('.').next()?.parse::<u32>().ok());
+                major.is_some_and(|major| major < 17)
+            })
+        });
+        if old_pulse && !force {
+            eprintln!("Sour Player uses its own libraries: the system's PulseAudio library is older than 17");
             return false;
         }
         NEEDED.iter().all(|file| {
