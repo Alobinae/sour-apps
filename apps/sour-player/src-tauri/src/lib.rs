@@ -73,7 +73,12 @@ pub fn run() {
     // the Electron app did, wherever there is one
     #[cfg(target_os = "linux")]
     if std::env::var_os("GDK_BACKEND").is_none() {
-        std::env::set_var("GDK_BACKEND", "x11,*");
+        // (on the computer's own WebKitGTK, NVIDIA through XWayland cannot make its buffers and the window stays
+        // black: there the app is a Wayland window)
+        let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some()
+            || std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t == "wayland");
+        let backend = if wayland && appimage::on_system_libraries() { "wayland,x11" } else { "x11,*" };
+        std::env::set_var("GDK_BACKEND", backend);
     }
 
     let app = tauri::Builder::default()
