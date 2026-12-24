@@ -189,11 +189,18 @@ pub fn pick_renderer(app: &AppHandle) {
     if !processor {
         settings.set(GPU_STARTS, Some(json!(starts + 1)));
     }
-    std::env::set_var(OFF, if processor { "1" } else { "0" });
     std::env::set_var(OURS, "1");
     if system {
-        std::env::remove_var(PLAIN);
+        // the computer's own WebKitGTK keeps its own renderer: with it switched off the window stayed black
+        // (NVIDIA on Wayland, 0.17.7). "Graphics card off" only makes it draw into plain memory.
+        std::env::set_var(OFF, "0");
+        if processor {
+            std::env::set_var(PLAIN, "1");
+        } else {
+            std::env::remove_var(PLAIN);
+        }
     } else {
+        std::env::set_var(OFF, if processor { "1" } else { "0" });
         std::env::set_var(PLAIN, "1");
     }
 }
