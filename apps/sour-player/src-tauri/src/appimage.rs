@@ -58,10 +58,11 @@ pub(crate) fn start_on_system_libraries() {
         return;
     }
     let asked = std::env::var(SYSTEM_LIBS).ok();
-    if asked.as_deref() == Some("0") {
+    // only when asked for (SOUR_SYSTEM_LIBS=1): by itself it left the window black on some computers (0.17.7)
+    if asked.as_deref() != Some("1") {
         return;
     }
-    let force = asked.as_deref() == Some("1");
+    let force = true;
     let (Some(dir), Ok(exe)) = (system_libraries(force), std::env::current_exe()) else {
         return;
     };
