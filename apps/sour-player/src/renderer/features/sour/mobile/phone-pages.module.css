@@ -1,0 +1,475 @@
+.page {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 8px 16px 28px;
+}
+
+.header {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 56px;
+}
+
+.header h1 {
+    margin: 0;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.me-button {
+    padding: 0;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 50%;
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--theme-colors-foreground) 5%, transparent);
+    border-radius: 16px;
+}
+
+.row {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    min-height: 54px;
+    padding: 8px 14px;
+    font: inherit;
+    color: var(--theme-colors-foreground);
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--theme-colors-foreground) 7%, transparent);
+}
+
+.row:last-child {
+    border-bottom: 0;
+}
+
+.row > svg:last-child {
+    flex-shrink: 0;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.row-icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    color: var(--theme-colors-primary);
+    background: color-mix(in srgb, var(--theme-colors-primary) 16%, transparent);
+    border-radius: 10px;
+}
+
+.row-image {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+.row-label {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 16px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.row-label small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.badge {
+    min-width: 20px;
+    padding: 0 6px;
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 20px;
+    color: #151515;
+    text-align: center;
+    background: #f4d03f;
+    border-radius: 999px;
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.section h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+}
+
+.section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.link {
+    padding: 4px 0;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--theme-colors-primary);
+    cursor: pointer;
+    background: none;
+    border: 0;
+}
+
+.shelf {
+    display: flex;
+    gap: 12px;
+    padding: 0 16px 4px;
+    margin: 0 -16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+}
+
+.tile {
+    display: flex;
+    flex: 0 0 132px;
+    flex-direction: column;
+    gap: 3px;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 132px;
+    min-width: 0;
+    max-width: 132px;
+    padding: 0;
+    overflow: hidden;
+    font: inherit;
+    color: var(--theme-colors-foreground);
+    text-align: left;
+    cursor: pointer;
+    scroll-snap-align: start;
+    background: none;
+    border: 0;
+}
+
+.tile-image {
+    width: 132px;
+    height: 132px;
+    object-fit: cover;
+    border-radius: 12px;
+}
+
+.tile > div:first-child {
+    flex: 0 0 132px;
+    width: 132px;
+    height: 132px;
+}
+
+.tile-title,
+.tile-sub {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tile-title {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.tile-sub {
+    font-size: 12.5px;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.search-box {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    height: 48px;
+    padding: 0 14px;
+    color: #151515;
+    background: #f2f2f2;
+    border-radius: 12px;
+}
+
+.search-box input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    color: #151515;
+    outline: none;
+    background: none;
+    border: 0;
+}
+
+.search-box input::placeholder {
+    color: #6b6b6b;
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.chip {
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--theme-colors-foreground);
+    cursor: pointer;
+    background: color-mix(in srgb, var(--theme-colors-foreground) 8%, transparent);
+    border: 0;
+    border-radius: 999px;
+}
+
+.card {
+    padding: 14px;
+    background: color-mix(in srgb, var(--theme-colors-foreground) 5%, transparent);
+    border-radius: 16px;
+}
+
+.wide {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+    min-height: 50px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    color: #151515;
+    cursor: pointer;
+    background: var(--theme-colors-primary);
+    border: 0;
+    border-radius: 999px;
+}
+
+.profile {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    padding: 14px;
+    font: inherit;
+    color: var(--theme-colors-foreground);
+    text-align: left;
+    cursor: pointer;
+    background: color-mix(in srgb, var(--theme-colors-primary) 14%, transparent);
+    border: 0;
+    border-radius: 18px;
+}
+
+.profile > svg:last-child {
+    flex-shrink: 0;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.profile-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.profile-text strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 20px;
+    white-space: nowrap;
+}
+
+.profile-text small {
+    font-size: 13px;
+    color: var(--theme-colors-foreground-muted);
+}
+
+.footer {
+    margin: 0;
+    font-size: 12px;
+    color: var(--theme-colors-foreground-muted);
+    text-align: center;
+}
+
+/* ---------- (0.17) the Sail look: Sail on a phone. The page brings the --s-* tokens (home/sail/
+   sail-tokens.module.css): Sail's big title, groups of rows on a soft surface with a thin line, accent icon
+   chips, pills, 44px targets, room at the bottom for the floating player and the tab bar. ---------- */
+.sail.page {
+    gap: 20px;
+    padding: 4px 16px 24px;
+    color: var(--s-fg);
+}
+
+.sail .header {
+    min-height: 60px;
+}
+
+.sail .header h1 {
+    font-size: 30px;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+}
+
+.sail .list {
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.sail .row {
+    position: relative;
+    min-height: 60px;
+    padding: 8px 14px 8px 12px;
+    color: var(--s-fg);
+    border-bottom: 0;
+}
+
+/* a quiet line between two rows, starting after the icon */
+.sail .row + .row::before {
+    position: absolute;
+    top: 0;
+    right: 14px;
+    left: 62px;
+    height: 1px;
+    content: '';
+    background: var(--s-line);
+}
+
+.sail .row:active {
+    background: var(--s-surface);
+}
+
+.sail .row > svg:last-child {
+    color: var(--s-muted);
+}
+
+.sail .row-icon {
+    width: 36px;
+    height: 36px;
+    color: var(--s-accent);
+    background: color-mix(in srgb, var(--s-accent) 16%, transparent);
+    border-radius: 12px;
+}
+
+.sail .row-label small {
+    color: var(--s-muted);
+}
+
+/* how many messages wait: the accent, like everything that's on in Sail */
+.sail .badge {
+    color: var(--s-on-accent);
+    background: var(--s-accent);
+}
+
+.sail .section h2 {
+    font-size: 20px;
+    letter-spacing: -0.02em;
+}
+
+.sail .link {
+    min-height: 40px;
+    padding: 0 4px;
+    color: var(--s-accent);
+}
+
+.sail .search-box {
+    /* stays solid so the results don't show through while it sticks (top: 0 already lands under the floating top
+       bar: sticky offsets count from inside <main>'s padding, which is the bar's space) */
+    height: 52px;
+    padding: 0 18px;
+    color: var(--s-muted);
+    background: linear-gradient(var(--s-surface-2), var(--s-surface-2)), var(--s-bg);
+    border: 1px solid var(--s-line);
+    border-radius: 999px;
+    transition: border-color 160ms var(--s-ease);
+}
+
+.sail .search-box:focus-within {
+    color: var(--s-fg);
+    border-color: var(--s-accent);
+}
+
+.sail .search-box input {
+    font-weight: 500;
+    color: var(--s-fg);
+}
+
+.sail .search-box input::placeholder {
+    color: var(--s-muted);
+}
+
+.sail .chip {
+    min-height: 40px;
+    padding: 0 16px;
+    color: var(--s-fg);
+    background: var(--s-surface-2);
+}
+
+.sail .card {
+    padding: 16px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.sail .wide {
+    min-height: 52px;
+    color: var(--s-on-accent);
+    background: var(--s-accent);
+}
+
+/* your profile: a card of its own, the accent soft behind it */
+.sail .profile {
+    gap: 16px;
+    padding: 16px;
+    color: var(--s-fg);
+    background:
+        radial-gradient(
+            120% 140% at 0% 0%,
+            color-mix(in srgb, var(--s-accent) 22%, transparent),
+            transparent 70%
+        ),
+        var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.sail .profile-text strong {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.sail .profile-text small {
+    color: var(--s-muted);
+}
+
+.sail .footer {
+    color: var(--s-muted);
+}

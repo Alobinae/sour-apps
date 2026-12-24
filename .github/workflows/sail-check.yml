@@ -1,0 +1,99 @@
+# Sour Player (apps/sour-player): types, code and style checks and a web build, for the 0.17 work on the
+# sail and main branches and for pull requests. Never builds installers and never makes a release.
+# Artifacts: check-reports (the full reports and autofix.patch.txt: formatting and sort order, apply it with
+# `git apply` at the repo root), web-build (to click through locally) and sour-web (sour-web.tar.gz, the web
+# app Hermes Music serves; sour-tools/release.sh takes it from the run of the commit it releases).
+# The checks all run and report before the run is marked as failed.
+name: Sour Player checks
+
+on:
+    push:
+        branches:
+            - sail
+            - main
+        paths:
+            - 'apps/sour-player/**'
+            - '.github/workflows/sail-check.yml'
+    pull_request:
+        paths:
+            - 'apps/sour-player/**'
+            - '.github/workflows/sail-check.yml'
+    workflow_dispatch:
+
+concurrency:
+    group: sail-check-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: apps/sour-player
+        env:
+            NODE_OPTIONS: --max-old-space-size=4096
+        steps:
+            - name: Checkout git repo
+              uses: actions/checkout@v6
+
+            - name: Install Node and PNPM
+              uses: pnpm/action-setup@v4
+              with:
+                  package_json_file: apps/sour-player/package.json
+
+            - name: Install dependencies
+              run: pnpm install
+
+            - name: Check and report
+              shell: bash
+              run: |
+                  : > failed-checks.txt
+                  for check in typecheck lint-code lint-styles; do
+                      pnpm run "$check" > "$check.txt" 2>&1 || echo "$check" >> failed-checks.txt
+                      echo "::notice title=$check::$(tail -n 1 "$check.txt")"
+                      { grep -E "error|warning|TS[0-9]{4}|\.tsx?[:(]|\.css|^ +[0-9]+:[0-9]+|^/" "$check.txt" || true; } | grep -v "^>" | head -300 | while IFS= read -r line; do
+                          echo "::warning title=$check::$line"
+                      done || true
+                  done
+
+            - name: Make an auto-fix patch (formatting and sort order)
+              shell: bash
+              run: |
+                  pnpm exec eslint --fix src > /dev/null 2>&1 || true
+                  pnpm exec stylelint 'src/**/*.{css,scss}' --fix > /dev/null 2>&1 || true
+                  git diff > autofix.patch.txt
+
+            - name: Keep the full reports
+              uses: actions/upload-artifact@v7
+              with:
+                  name: check-reports
+                  path: apps/sour-player/*.txt
+
+            # A web build of the current code, so it can be clicked through locally before a release, and the
+            # same build packed the way Hermes Music unpacks it
+            - name: Web build
+              shell: bash
+              run: |
+                  git checkout -- . && pnpm run build:web > build-web.log 2>&1 || { tail -n 60 build-web.log; exit 1; }
+                  rm -f out/web/assets/*.map
+                  tar -czf sour-web.tar.gz -C out/web .
+
+            - name: Keep the web build
+              uses: actions/upload-artifact@v7
+              with:
+                  name: web-build
+                  path: apps/sour-player/out/web
+
+            - name: Keep sour-web.tar.gz
+              uses: actions/upload-artifact@v7
+              with:
+                  name: sour-web
+                  path: apps/sour-player/sour-web.tar.gz
+
+            - name: Fail when a check failed
+              shell: bash
+              run: |
+                  if [ -s failed-checks.txt ]; then
+                      echo "::error::Failed: $(tr '\n' ' ' < failed-checks.txt)(see check-reports)"
+                      exit 1
+                  fi

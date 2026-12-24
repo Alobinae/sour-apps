@@ -1,0 +1,661 @@
+/* Sail Home (0.17). Colours, radii and motion come from sail-tokens.module.css (the --s-* names). */
+
+.greeting {
+    margin: 0;
+    font-size: 34px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+}
+
+.greeting-note {
+    margin-top: 6px;
+    font-size: 14px;
+    color: var(--s-muted);
+}
+
+/* the first row: Newly added (and Continue under it) on the left, the leaderboard top-right */
+.top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 16vw, 420px);
+    gap: 32px;
+    align-items: start;
+}
+
+.top-single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.top-left {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    min-width: 0;
+}
+
+/* the right column: as tall as the left one, never taller (the playlist list scrolls inside it) */
+.side {
+    position: relative;
+    align-self: stretch;
+    min-width: 0;
+}
+
+.side-inner {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* mid-size windows (a 1280px window at App size Auto on a big screen is ~950px): the leaderboard stays top-right,
+   a little narrower */
+@media (width < 1200px) {
+    .top {
+        grid-template-columns: minmax(0, 1fr) 260px;
+        gap: 24px;
+    }
+}
+
+/* below 860px the leaderboard and playlists move under Newly added, which then gets the whole width */
+@media (width < 860px) {
+    .top {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .side-inner {
+        position: static;
+    }
+
+    .lists {
+        max-height: 420px;
+    }
+}
+
+/* ---- Newly added: the newest big, the rest in two rows ---- */
+
+/* (covers grow on big windows: 132px up to ~1900px wide, 220px at most) */
+.fresh {
+    --c: clamp(132px, 6.9vw, 220px);
+    --t: 66px;
+    --g: 16px;
+
+    display: grid;
+    grid-template-rows: repeat(2, calc(var(--c) + var(--t)));
+    grid-auto-columns: var(--c);
+    grid-auto-flow: column;
+    gap: var(--g);
+    padding: 6px 6px 10px;
+    margin: -6px -6px 0;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+}
+
+@media (width <= 700px) {
+    .fresh {
+        --c: 104px;
+        --t: 60px;
+        --g: 12px;
+    }
+}
+
+.tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    scroll-snap-align: start;
+    transition: transform 200ms var(--s-ease);
+}
+
+.tile:hover {
+    transform: translateY(-4px);
+}
+
+.hero {
+    grid-row: span 2;
+    grid-column: span 2;
+}
+
+.cover-wrap {
+    position: relative;
+    flex: none;
+    width: 100%;
+    aspect-ratio: 1;
+}
+
+.cover {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--s-surface-2);
+    border-radius: var(--s-r-m);
+    box-shadow: 0 8px 22px rgb(0 0 0 / 22%);
+}
+
+.hero .cover {
+    border-radius: var(--s-r-l);
+}
+
+.cover:focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: 3px;
+}
+
+.cover-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* the round accent play button in the cover's bottom-right corner, shown on hover */
+.play {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    color: var(--s-on-accent);
+    cursor: pointer;
+    background: var(--s-accent);
+    border: 0;
+    border-radius: 50%;
+    box-shadow: 0 6px 18px rgb(0 0 0 / 35%);
+    opacity: 0;
+    transform: translateY(6px);
+    transition:
+        opacity 180ms var(--s-ease),
+        transform 180ms var(--s-ease);
+}
+
+.tile:hover .play,
+.card:hover .play,
+.play:focus-visible {
+    opacity: 1;
+    transform: none;
+}
+
+.play:focus-visible {
+    outline: 2px solid var(--s-fg);
+    outline-offset: 2px;
+}
+
+.hero .play {
+    right: 16px;
+    bottom: 16px;
+    width: 56px;
+    height: 56px;
+}
+
+.text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    font-weight: 600;
+    color: inherit;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.title:hover {
+    text-decoration: underline;
+}
+
+.sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    color: var(--s-muted);
+    white-space: nowrap;
+}
+
+.meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--s-accent);
+    white-space: nowrap;
+}
+
+.eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--s-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.hero .text {
+    gap: 3px;
+}
+
+.hero .title {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+.hero .sub {
+    font-size: 13px;
+}
+
+.placeholder {
+    background: var(--s-surface);
+    border-radius: var(--s-r-m);
+}
+
+.hero.placeholder {
+    border-radius: var(--s-r-l);
+}
+
+/* ---- Continue where you left off ---- */
+.continue {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    min-width: 0;
+    padding: 14px 16px 14px 14px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.continue-cover {
+    flex: none;
+    width: 72px;
+    height: 72px;
+    overflow: hidden;
+    background: var(--s-surface-2);
+    border-radius: var(--s-r-m);
+}
+
+.continue-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.continue-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 18px;
+    font-weight: 800;
+    color: inherit;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.continue-title:hover {
+    text-decoration: underline;
+}
+
+@media (width <= 700px) {
+    .continue {
+        gap: 12px;
+        padding: 10px;
+    }
+
+    .continue-cover {
+        width: 56px;
+        height: 56px;
+    }
+
+    .continue-title {
+        font-size: 16px;
+    }
+}
+
+/* ---- the leaderboard, top-right ---- */
+.board {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px 16px 14px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.board-head {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px;
+}
+
+.board-title {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.board-note {
+    padding: 0 4px;
+    margin-top: -8px;
+    font-size: 12px;
+    color: var(--s-muted);
+}
+
+.board-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.board-row {
+    display: grid;
+    grid-template-columns: 18px 28px minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+    padding: 6px;
+    border-radius: var(--s-r-s);
+    transition: background-color 180ms var(--s-ease);
+}
+
+.board-row:hover {
+    background: var(--s-surface);
+}
+
+.rank {
+    font-size: 13px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--s-muted);
+    text-align: center;
+}
+
+.first .rank {
+    color: var(--s-accent);
+}
+
+.board-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.hours {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--s-muted);
+}
+
+/* ---- every playlist, under the leaderboard ---- */
+.lists {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    padding: 18px 10px 10px 16px;
+    background: var(--s-surface);
+    border: 1px solid var(--s-line);
+    border-radius: var(--s-r-l);
+}
+
+.lists .board-head {
+    padding-right: 6px;
+}
+
+.lists-count {
+    padding: 1px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--s-muted);
+    letter-spacing: 0;
+    background: var(--s-surface-2);
+    border-radius: 999px;
+}
+
+.lists-note {
+    padding: 4px;
+    font-size: 13px;
+    color: var(--s-muted);
+}
+
+.lists-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 0;
+    padding: 0 6px 0 0;
+    margin: 0;
+    overflow-y: auto;
+    list-style: none;
+    scrollbar-width: thin;
+}
+
+.list-row {
+    display: flex;
+    flex-shrink: 0;
+    gap: 6px;
+    align-items: center;
+    padding-right: 6px;
+    border-radius: var(--s-r-s);
+    transition: background-color 180ms var(--s-ease);
+}
+
+.list-row:hover,
+.list-row:focus-within {
+    background: var(--s-surface);
+}
+
+.list-link {
+    display: flex;
+    flex: 1;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+    padding: 6px;
+    color: inherit;
+    text-decoration: none;
+    border-radius: var(--s-r-s);
+}
+
+.list-link:focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: -2px;
+}
+
+.list-cover {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    background: var(--s-surface-2);
+    border-radius: 8px;
+}
+
+.list-cover-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.list-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.list-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.list-sub {
+    font-size: 12px;
+    color: var(--s-muted);
+}
+
+.list-play {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: var(--s-on-accent);
+    cursor: pointer;
+    background: var(--s-accent);
+    border: 0;
+    border-radius: 50%;
+    opacity: 0;
+    transform: scale(0.85);
+    transition:
+        opacity 160ms var(--s-ease),
+        transform 160ms var(--s-ease);
+}
+
+.list-row:hover .list-play,
+.list-play:focus-visible {
+    opacity: 1;
+    transform: none;
+}
+
+/* ---- shelves further down (Explore, Recently played) ---- */
+.shelf {
+    display: grid;
+    grid-auto-columns: var(--sail-card, 180px);
+    grid-auto-flow: column;
+    gap: 24px;
+    padding: 6px 6px 10px;
+    margin: -6px -6px 0;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+}
+
+@media (width <= 700px) {
+    .shelf {
+        grid-auto-columns: 136px;
+        gap: 16px;
+    }
+}
+
+.card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    scroll-snap-align: start;
+    transition: transform 200ms var(--s-ease);
+}
+
+.card:hover {
+    transform: translateY(-4px);
+}
+
+.card .cover {
+    border-radius: var(--s-r-l);
+}
+
+.sections {
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+}
+
+/* (0.17.3) one Home shelf further down: while it's off screen the browser skips its styles and layout (Home
+   froze for a moment opening with every shelf drawn at once). The 16px of room all round keeps card shadows,
+   hover lifts and focus rings that reach past a shelf from being cut off, and the negative margin puts it
+   back exactly where it was. A shelf with nothing to show still takes no room. */
+.later {
+    contain-intrinsic-size: auto 320px;
+    padding: 16px;
+    margin: -16px;
+    content-visibility: auto;
+}
+
+.later:empty {
+    display: none;
+}
+
+/* reduced motion or simple mode: fades only, nothing moves */
+:global(html.sour-calm) .tile,
+:global(html.sour-calm) .card {
+    transition: none;
+}
+
+:global(html.sour-calm) .tile:hover,
+:global(html.sour-calm) .card:hover,
+:global(html.sour-calm) .play {
+    transform: none;
+}
+
+:global(html.sour-calm) .play {
+    transition: opacity 180ms linear;
+}
+
+/* ---- phones: no hover, so the play buttons stay on the covers (a little smaller on the small tiles), nothing
+   lifts, and the playlists' play buttons show too ---- */
+:global(html.sour-phone) .tile:hover,
+:global(html.sour-phone) .card:hover {
+    transform: none;
+}
+
+:global(html.sour-phone) .play {
+    right: 6px;
+    bottom: 6px;
+    width: 36px;
+    height: 36px;
+    opacity: 1;
+    transform: none;
+}
+
+:global(html.sour-phone) .hero .play {
+    right: 12px;
+    bottom: 12px;
+    width: 52px;
+    height: 52px;
+}
+
+:global(html.sour-phone) .card .play {
+    right: 8px;
+    bottom: 8px;
+    width: 40px;
+    height: 40px;
+}
+
+:global(html.sour-phone) .list-play {
+    opacity: 1;
+}
+
+:global(html.sour-phone) .greeting {
+    font-size: 28px;
+}

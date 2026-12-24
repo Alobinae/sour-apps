@@ -1,0 +1,384 @@
+/* The Sour Stage's top bar, its Look and Sound sheets, and its dock (0.17) */
+
+/* ---------- top bar ---------- */
+.top {
+    position: relative;
+    z-index: 4;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    padding: 16px clamp(16px, 2.6vw, 36px) 10px;
+    -webkit-app-region: drag;
+    transition: opacity 0.5s var(--stage-ease);
+}
+
+.top button,
+.top [role='group'] {
+    -webkit-app-region: no-drag;
+}
+
+.start,
+.end {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+}
+
+.start {
+    justify-self: start;
+}
+
+.end {
+    justify-self: end;
+}
+
+.mark {
+    font-size: 11px;
+    font-weight: 800;
+    color: rgb(255 255 255 / 42%);
+    text-transform: uppercase;
+    letter-spacing: 0.24em;
+    white-space: nowrap;
+    user-select: none;
+}
+
+.round {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    color: #fff;
+    cursor: pointer;
+    background: rgb(255 255 255 / 8%);
+    border: 1px solid rgb(255 255 255 / 10%);
+    border-radius: 999px;
+    backdrop-filter: blur(14px);
+    transition:
+        background 0.18s var(--stage-ease),
+        color 0.18s var(--stage-ease);
+}
+
+.round:hover,
+.round[aria-expanded='true'] {
+    background: rgb(255 255 255 / 18%);
+}
+
+.round[data-on] {
+    color: var(--stage-on-accent);
+    background: var(--stage-accent);
+    border-color: transparent;
+}
+
+.round:focus-visible,
+.mode:focus-visible,
+.chip:focus-visible,
+.friend:focus-visible {
+    outline: 2px solid var(--stage-accent);
+    outline-offset: 2px;
+}
+
+/* Lyrics | Video | Cover: a glass pill with a white thumb that slides to the mode */
+.modes {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 4px;
+    background: rgb(0 0 0 / 26%);
+    border: 1px solid rgb(255 255 255 / 10%);
+    border-radius: 999px;
+    backdrop-filter: blur(18px) saturate(1.3);
+}
+
+.thumb {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / 3);
+    background: #fff;
+    border-radius: 999px;
+    box-shadow: 0 4px 18px rgb(0 0 0 / 30%);
+    transform: translateX(calc(var(--at, 0) * 100%));
+    transition: transform 0.28s var(--stage-ease);
+}
+
+[data-calm] .thumb {
+    transition: none;
+}
+
+.mode {
+    position: relative;
+    z-index: 1;
+    min-width: 96px;
+    padding: 9px 22px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    color: rgb(255 255 255 / 72%);
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 999px;
+    transition: color 0.2s var(--stage-ease);
+}
+
+.mode:hover:not(:disabled) {
+    color: #fff;
+}
+
+.mode[aria-pressed='true'] {
+    color: #101012;
+}
+
+.mode:disabled {
+    cursor: default;
+    opacity: 0.35;
+}
+
+/* phones: everything a little smaller, so it fits in one row */
+.top-phone {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 8px 10px 6px;
+}
+
+.top-phone .modes {
+    justify-self: center;
+}
+
+.top-phone .mode {
+    min-width: 0;
+    padding: 7px 12px;
+    font-size: 13px;
+}
+
+.top-phone .round {
+    width: 36px;
+    height: 36px;
+}
+
+@media (width < 380px) {
+    .top-phone .mode {
+        padding: 7px 9px;
+        font-size: 12px;
+    }
+}
+
+/* ---------- the Look and Sound sheets ---------- */
+.sheet {
+    --stage-accent: var(--sail-accent, var(--theme-colors-primary, #f4d03f));
+    --stage-on-accent: var(--sail-on-accent, #141414);
+
+    max-height: min(72vh, 620px);
+    padding: 18px 18px 16px;
+    overflow-y: auto;
+    color: #fff;
+    scrollbar-width: thin;
+    background: rgb(18 18 22 / 88%);
+    border: 1px solid rgb(255 255 255 / 10%);
+    border-radius: 22px;
+    box-shadow: 0 24px 64px rgb(0 0 0 / 50%);
+    backdrop-filter: blur(28px) saturate(1.4);
+}
+
+.section + .section {
+    padding-top: 14px;
+    margin-top: 14px;
+    border-top: 1px solid rgb(255 255 255 / 7%);
+}
+
+.section-title {
+    margin: 0 0 9px;
+    font-size: 11px;
+    font-weight: 800;
+    color: rgb(255 255 255 / 48%);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+}
+
+.note {
+    margin: 8px 0 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: rgb(255 255 255 / 52%);
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.chips-scroll {
+    max-height: 142px;
+    padding-right: 4px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+.chip {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    padding: 7px 13px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: rgb(255 255 255 / 84%);
+    cursor: pointer;
+    background: rgb(255 255 255 / 7%);
+    border: 1px solid transparent;
+    border-radius: 999px;
+    transition:
+        background 0.16s ease,
+        color 0.16s ease;
+}
+
+.chip:hover:not(:disabled) {
+    color: #fff;
+    background: rgb(255 255 255 / 14%);
+}
+
+.chip[aria-pressed='true'],
+.chip[aria-pressed='true']:hover {
+    color: var(--stage-on-accent);
+    background: var(--stage-accent);
+}
+
+.chip:disabled {
+    cursor: default;
+    opacity: 0.4;
+}
+
+.dot {
+    width: 8px;
+    height: 8px;
+    background: rgb(255 255 255 / 35%);
+    border-radius: 50%;
+}
+
+.toggle[aria-pressed='true'] .dot {
+    background: currentcolor;
+}
+
+.stepper {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.stepper > span {
+    min-width: 3em;
+    color: rgb(255 255 255 / 70%);
+    text-align: center;
+}
+
+/* ---------- dock ---------- */
+.dock {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0 var(--stage-pad, 40px) 16px;
+}
+
+.dock-phone {
+    gap: 2px;
+    padding: 0 14px 6px;
+}
+
+.viz {
+    position: relative;
+}
+
+.dock-viz {
+    height: 72px;
+    mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+
+/* the Soul's battle box and the bottle need more room than a strip */
+.dock-viz[data-viz='soul'],
+.dock-viz[data-viz='lightning'] {
+    height: min(190px, 24vh);
+    mask-image: none;
+}
+
+.info {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 34px;
+    transition: opacity 0.5s var(--stage-ease);
+}
+
+.friends {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.friend {
+    padding: 0;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 50%;
+    transition: transform 0.18s var(--stage-ease);
+}
+
+.friend:hover {
+    transform: translateY(-2px);
+}
+
+[data-calm] .friend:hover {
+    transform: none;
+}
+
+.muted {
+    font-size: 13px;
+    color: rgb(255 255 255 / 62%);
+}
+
+.countdown {
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: rgb(255 255 255 / 82%);
+    background: rgb(0 0 0 / 28%);
+    border: 1px solid rgb(255 255 255 / 10%);
+    border-radius: 999px;
+    backdrop-filter: blur(14px);
+    animation: bar-fade 0.5s ease both;
+}
+
+.countdown b {
+    color: #fff;
+}
+
+.phone-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+}
+
+@keyframes bar-fade {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}

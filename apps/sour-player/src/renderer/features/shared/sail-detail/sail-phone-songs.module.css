@@ -1,0 +1,283 @@
+/*
+ * (0.17) The Sail song list on phones (sail-phone-songs.tsx): rounded rows sized for a thumb, no lines, the song
+ * playing now in an accent tint. Colours, radii and motion: the --s-* names from home/sail/sail-tokens.module.css
+ * (the page puts tokens.tokens on an ancestor).
+ */
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+/* finding a song, the sort */
+.bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+}
+
+.find {
+    display: flex;
+    flex: 1 1 auto;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    height: 44px;
+    padding: 0 4px 0 14px;
+    color: var(--s-muted);
+    cursor: text;
+    background: var(--s-surface-2);
+    border: 1px solid transparent;
+    border-radius: 999px;
+    transition: border-color 160ms var(--s-ease);
+}
+
+.find:focus-within {
+    color: var(--s-fg);
+    border-color: var(--s-accent);
+}
+
+.find input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+
+    /* 16px: an iPhone doesn't zoom into the box */
+    font: inherit;
+    font-size: 16px;
+    color: var(--s-fg);
+    outline: 0;
+    background: transparent;
+    border: 0;
+}
+
+.find input::placeholder {
+    color: var(--s-muted);
+}
+
+.find-clear {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--s-muted);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+}
+
+.bar-pill {
+    max-width: 40%;
+    height: 44px;
+    padding: 0 14px;
+    font-size: 14px;
+}
+
+.bar-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bar-round {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+}
+
+.none {
+    padding: 32px 16px;
+    margin: 0;
+    color: var(--s-muted);
+    text-align: center;
+    background: var(--s-surface);
+    border-radius: var(--s-r-l);
+}
+
+/* a disc's heading */
+.group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.disc {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    min-width: 0;
+    padding: 12px 10px 6px;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+.disc-icon {
+    flex: none;
+    align-self: center;
+    color: var(--s-accent);
+}
+
+.disc-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--s-muted);
+    white-space: nowrap;
+}
+
+/* ---- the rows ---- */
+.rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.row {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+    min-width: 0;
+    min-height: 60px;
+    padding-right: 2px;
+    user-select: none;
+    border-radius: var(--s-r-m);
+    transition: background-color 140ms var(--s-ease);
+    -webkit-touch-callout: none;
+}
+
+.row:active {
+    background: var(--s-surface);
+}
+
+.playing,
+.playing:active {
+    background: color-mix(in srgb, var(--s-accent) 14%, transparent);
+}
+
+.main {
+    display: flex;
+    flex: 1 1 auto;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+    min-height: 60px;
+    padding: 8px 4px 8px 8px;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: var(--s-r-m);
+}
+
+.main:focus-visible,
+.icon:focus-visible {
+    outline: 2px solid var(--s-accent);
+    outline-offset: -2px;
+}
+
+/* (the phone look shrinks pressed buttons a little: not a whole row) */
+.main:active {
+    transform: none;
+}
+
+.number {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    color: var(--s-muted);
+}
+
+.cover {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    overflow: hidden;
+    background: var(--s-surface-2);
+    border-radius: 12px;
+}
+
+.cover .cover-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 0;
+}
+
+.text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 15.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.playing .title {
+    color: var(--s-accent);
+}
+
+.sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 13px;
+    line-height: 1.3;
+    color: var(--s-muted);
+    white-space: nowrap;
+}
+
+/* the heart and the "…": round, a finger's size */
+.icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: var(--s-muted);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+}
+
+.icon:active {
+    background: var(--s-surface-2);
+}
+
+.on {
+    color: var(--s-accent);
+}
+
+/* the narrowest phones (320px): a little less room between the number and the words */
+@media (width <= 360px) {
+    .main {
+        gap: 10px;
+        padding-left: 4px;
+    }
+}

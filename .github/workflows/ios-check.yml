@@ -1,0 +1,99 @@
+# Sour Player (apps/sour-player) on a simulated iPhone: builds the app (it carries its own Sour Player since
+# 0.17), then mobile/ios-check/run.sh connects it to a stand-in Hermes Music, signs in to a mock music server
+# and takes screenshots upright and sideways.
+#   new:      a fresh install of this app, then Hermes Music gone
+#   upgrade:  the app friends have now (0.16.2, built from Alobinae/feishin's v0.16.2 tag with that release's
+#             web build), Hermes Music then serving this web build, then this app installed over it
+# Runs on a push to the ios-check branch, or by hand. Screenshots: the run's ios-check-* artifacts.
+# (0.17: moved here from Alobinae/sour-player-builds.)
+name: iPhone simulator check
+
+on:
+    workflow_dispatch:
+    push:
+        branches: [ios-check]
+
+jobs:
+    check:
+        runs-on: macos-15
+        timeout-minutes: 75
+        strategy:
+            fail-fast: false
+            matrix:
+                variant: [new, upgrade]
+        defaults:
+            run:
+                working-directory: apps/sour-player
+        env:
+            NODE_OPTIONS: --max-old-space-size=4096
+            OLD_TAG: v0.16.2
+        steps:
+            - name: Checkout git repo
+              uses: actions/checkout@v6
+
+            - name: Install Node and PNPM
+              uses: pnpm/action-setup@v4
+              with:
+                  package_json_file: apps/sour-player/package.json
+
+            - name: Install dependencies
+              run: pnpm install
+
+            - name: Build the web app
+              run: SOUR_MOBILE=1 pnpm run build:web && rm -f out/web/assets/*.map
+
+            - name: Make the Xcode project
+              working-directory: apps/sour-player/mobile
+              run: |
+                  npm install --no-audit --no-fund
+                  npm install --no-audit --no-fund @capacitor/ios@7.4.3
+                  npx cap add ios
+                  node setup-ios.mjs
+                  npx cap sync ios
+                  /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity" ios/App/App/Info.plist
+                  test -f ios/App/App/public/index.html
+
+            - name: Build for the simulator
+              working-directory: apps/sour-player/mobile/ios/App
+              run: |
+                  if [ -d App.xcworkspace ]; then T="-workspace App.xcworkspace"; else T="-project App.xcodeproj"; fi
+                  set -o pipefail
+                  xcodebuild $T -scheme App -configuration Release -sdk iphonesimulator \
+                      -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+                      CODE_SIGNING_ALLOWED=NO MARKETING_VERSION=0.17.0 CURRENT_PROJECT_VERSION=8 build | tail -15
+
+            - name: Build the app friends have now (0.16.2)
+              if: matrix.variant == 'upgrade'
+              working-directory: apps/sour-player/mobile
+              run: |
+                  OLD="$RUNNER_TEMP/oldapp"
+                  mkdir -p "$OLD/native-ios" "$RUNNER_TEMP/oldweb"
+                  curl -sfL -o "$RUNNER_TEMP/oldweb.tgz" "https://github.com/Alobinae/feishin/releases/download/$OLD_TAG/sour-web.tar.gz"
+                  tar -xzf "$RUNNER_TEMP/oldweb.tgz" -C "$RUNNER_TEMP/oldweb"
+                  curl -sfL -o "$OLD/native-ios/SourMedia.swift" "https://raw.githubusercontent.com/Alobinae/feishin/$OLD_TAG/mobile/native-ios/SourMedia.swift"
+                  curl -sfL -o "$OLD/setup-ios.mjs" "https://raw.githubusercontent.com/Alobinae/feishin/$OLD_TAG/mobile/setup-ios.mjs"
+                  cp package.json package-lock.json "$OLD/"
+                  node -e "const c = require('./capacitor.config.json'); c.webDir = process.argv[1]; require('fs').writeFileSync(process.argv[2], JSON.stringify(c, null, 4))" "$RUNNER_TEMP/oldweb" "$OLD/capacitor.config.json"
+                  cd "$OLD"
+                  npm install --no-audit --no-fund
+                  npm install --no-audit --no-fund @capacitor/ios@7.4.3
+                  npx cap add ios
+                  node setup-ios.mjs
+                  npx cap sync ios
+                  node setup-ios.mjs --after-sync
+                  cd ios/App
+                  if [ -d App.xcworkspace ]; then T="-workspace App.xcworkspace"; else T="-project App.xcodeproj"; fi
+                  set -o pipefail
+                  xcodebuild $T -scheme App -configuration Release -sdk iphonesimulator \
+                      -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd-old" \
+                      CODE_SIGNING_ALLOWED=NO MARKETING_VERSION=0.16.2 CURRENT_PROJECT_VERSION=7 build | tail -15
+
+            - name: Run the check
+              run: bash mobile/ios-check/run.sh ${{ matrix.variant }}
+
+            - name: Keep the screenshots
+              if: always()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: ios-check-${{ matrix.variant }}
+                  path: ${{ runner.temp }}/shots

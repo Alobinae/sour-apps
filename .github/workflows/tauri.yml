@@ -1,0 +1,354 @@
+# Desktop builds of the Tauri app (apps/sour-player/src-tauri): Sour Player and Citrus Player for Windows,
+# Linux and Mac (one app for Apple and Intel Macs), kept as build artifacts (this never makes a release). On Windows the built app is also started
+# once with SOUR_SMOKE=1: it must draw the page and report back (smoke.json, plus a screenshot) or the run fails.
+# Then twice more as the first start after the Electron app (with a good and a damaged handoff file).
+name: Desktop app (Tauri)
+
+on:
+    push:
+        branches:
+            - sail
+            - main
+    workflow_dispatch:
+
+concurrency:
+    group: tauri-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    build:
+        name: ${{ matrix.name }}
+        # the Mac build is new and nobody here has a Mac: when it breaks, Windows and Linux can still be released
+        # (the release script says loudly that the Mac files are missing)
+        continue-on-error: ${{ matrix.name == 'Mac' }}
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - name: Windows
+                      os: windows-latest
+                      bundles: nsis
+                    - name: Linux
+                      os: ubuntu-22.04
+                      bundles: appimage,deb
+                    # (no Mac build: the owner dropped Mac on 2026-12-14; the Mac steps below are skipped)
+        runs-on: ${{ matrix.os }}
+        timeout-minutes: 90
+        defaults:
+            run:
+                working-directory: apps/sour-player
+        env:
+            CARGO_TERM_COLOR: always
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v6
+
+            - name: Linux packages for the window and web view
+              if: runner.os == 'Linux'
+              working-directory: .
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y --no-install-recommends \
+                      libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev \
+                      libssl-dev libdbus-1-dev patchelf file \
+                      gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
+                      gstreamer1.0-libav
+
+            # The AppImage carries Ubuntu 22.04's PulseAudio client library, whose clock is wrong for a song that
+            # loaded and waited paused (PulseAudio bug fixed upstream in 8fe50bbc, PulseAudio 17): every next song
+            # then stayed silent for about as long as it had waited. Rebuild that one library with the fix so the
+            # AppImage bundles the fixed copy (the .deb uses the system library), and stop if it would miss anything the original has.
+            - name: PulseAudio library with the paused-start fix (Linux)
+              if: runner.os == 'Linux'
+              working-directory: .
+              run: |
+                  set -euo pipefail
+                  sudo sed -i -E '/^#\s*deb-src /s/^#\s*//' /etc/apt/sources.list
+                  sudo apt-get update
+                  # the runner's LLVM brings libunwind-14-dev, which blocks libunwind-dev (needed by the build deps)
+                  sudo apt-get install -y libunwind-dev
+                  sudo apt-get build-dep -y pulseaudio
+                  mkdir -p "$RUNNER_TEMP/pa" && cd "$RUNNER_TEMP/pa"
+                  apt-get source pulseaudio
+                  cd pulseaudio-*/
+                  f=src/pulsecore/time-smoother_2.c
+                  sed -i 's/if (time_stamp >= s->resume_time)$/if (time_stamp >= s->resume_time \&\& !s->paused)/' "$f"
+                  grep -q 'time_stamp >= s->resume_time && !s->paused' "$f"
+                  meson setup build --buildtype=release -Dtests=false -Ddoxygen=false -Dman=false
+                  lib=$(dpkg -L libpulse0 | grep '/libpulsecommon-[0-9.]*\.so$')
+                  ninja -C build "src/$(basename "$lib")"
+                  built="build/src/$(basename "$lib")"
+                  nm -D --defined-only "$lib" | awk '{print $3}' | sort -u > old.txt
+                  nm -D --defined-only "$built" | awk '{print $3}' | sort -u > new.txt
+                  if comm -23 old.txt new.txt | grep .; then echo "the rebuilt library misses the symbols above"; exit 1; fi
+                  strip --strip-unneeded "$built"
+                  sudo install -m 644 "$built" "$lib"
+                  echo "fixed $lib"
+
+            - name: Install Node
+              uses: actions/setup-node@v6
+              with:
+                  node-version: 24
+
+            - name: Install PNPM
+              uses: pnpm/action-setup@v4
+              with:
+                  package_json_file: apps/sour-player/package.json
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile --ignore-scripts
+
+            - name: Install Rust
+              uses: dtolnay/rust-toolchain@stable
+              with:
+                  targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+            - name: Rust cache
+              uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: apps/sour-player/src-tauri -> target
+                  cache-on-failure: true
+
+            - name: Build Sour Player
+              shell: bash
+              env:
+                  APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && '-' || '' }}
+              run: pnpm tauri build --bundles ${{ matrix.bundles }} ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
+
+            - name: Keep the Sour Player installers
+              shell: bash
+              run: |
+                  mkdir -p ../../desktop-builds
+                  find src-tauri/target -maxdepth 5 -path '*/release/bundle/*' -type f \
+                      \( -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.dmg' \) \
+                      -exec mv {} ../../desktop-builds/ \;
+                  # the Mac app packed for the updater (it takes a .tar.gz of the .app, signed at release time)
+                  if [ "$RUNNER_OS" = macOS ]; then
+                      app=$(find src-tauri/target -maxdepth 5 -path '*/release/bundle/macos/*' -name 'Sour*.app' -type d | head -1)
+                      [ -n "$app" ] || { echo "no .app was built"; exit 1; }
+                      # without the Mac's own extras ("._" files): the updater cannot unpack an archive that has them
+                      COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf ../../desktop-builds/Sour-Player-mac-universal.app.tar.gz -C "$(dirname "$app")" "$(basename "$app")"
+                      if tar -tzf ../../desktop-builds/Sour-Player-mac-universal.app.tar.gz | grep -E '(^|/)\._'; then echo "Mac extras in the update archive"; exit 1; fi
+                      tar -tzf ../../desktop-builds/Sour-Player-mac-universal.app.tar.gz | head -1 | grep -q '\.app/$' || { echo "the update archive does not start with the .app"; exit 1; }
+                  fi
+                  ls -la ../../desktop-builds
+
+            # The Rust unit tests (casting: SSDP / DIDL / SOAP / Sonos groups; the tag editor on generated song
+            # files), after the build so the page the app embeds is there
+            - name: Rust unit tests
+              shell: bash
+              run: cargo test --manifest-path src-tauri/Cargo.toml --lib
+
+            # Start the built app once: it must draw the page and say so within 90 seconds
+            - name: Start-up check (Windows)
+              if: runner.os == 'Windows'
+              shell: pwsh
+              run: |
+                  $out = Join-Path (Resolve-Path '../..') 'smoke'
+                  New-Item -ItemType Directory -Force $out | Out-Null
+                  $env:SOUR_SMOKE = '1'
+                  $env:SOUR_SMOKE_OUT = Join-Path $out 'smoke.json'
+                  $exe = (Resolve-Path 'src-tauri/target/release/sour-player.exe').Path
+                  $p = Start-Process -FilePath $exe -PassThru
+                  $null = $p.Handle
+                  $deadline = (Get-Date).AddSeconds(85)
+                  while (-not (Test-Path $env:SOUR_SMOKE_OUT) -and -not $p.HasExited -and (Get-Date) -lt $deadline) {
+                      Start-Sleep -Seconds 1
+                  }
+                  Start-Sleep -Seconds 3
+                  try {
+                      Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+                      $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+                      $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+                      $g = [System.Drawing.Graphics]::FromImage($bmp)
+                      $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+                      $bmp.Save((Join-Path $out 'screenshot.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+                  } catch {
+                      Write-Warning "No screenshot: $_"
+                  }
+                  if (-not $p.WaitForExit(60000)) {
+                      Stop-Process -Id $p.Id -Force
+                      throw 'The app did not close by itself'
+                  }
+                  if (Test-Path $env:SOUR_SMOKE_OUT) { Get-Content $env:SOUR_SMOKE_OUT } else { Write-Warning 'No smoke.json' }
+                  if ($p.ExitCode -ne 0) { throw "The start-up check failed (exit code $($p.ExitCode))" }
+
+            # The same on a Mac: the built app is started once and must draw the page. For now a failure here
+            # only shows as a warning on the run (nobody has seen the app on a Mac yet; the runner's screen
+            # session may also be what fails)
+            - name: Start-up check (Mac)
+              if: runner.os == 'macOS'
+              continue-on-error: true
+              shell: bash
+              run: |
+                  out="$GITHUB_WORKSPACE/smoke"
+                  mkdir -p "$out"
+                  app=$(find src-tauri/target -maxdepth 5 -path '*/release/bundle/macos/*' -name 'Sour*.app' -type d | head -1)
+                  bin=$(find "$app/Contents/MacOS" -type f -perm -u+x | head -1)
+                  echo "starting $bin"
+                  SOUR_SMOKE=1 SOUR_SMOKE_OUT="$out/smoke.json" "$bin" > "$out/app.log" 2>&1 &
+                  pid=$!
+                  for i in $(seq 1 120); do
+                      kill -0 $pid 2> /dev/null || break
+                      sleep 1
+                  done
+                  screencapture -x "$out/screenshot.png" || true
+                  if kill -0 $pid 2> /dev/null; then kill $pid; echo "::warning::The Mac app did not close by itself"; fi
+                  code=0; wait $pid || code=$?
+                  tail -40 "$out/app.log" || true
+                  if [ -f "$out/smoke.json" ]; then cat "$out/smoke.json"; else echo "::warning::The Mac app wrote no smoke.json"; code=1; fi
+                  [ "$code" = 0 ] || { echo "::warning::The Mac start-up check failed (exit code $code)"; exit 1; }
+
+            # Moving in from the Electron app (src-tauri/src/legacy.rs): a first start that finds a 0.16.3 handoff
+            # file brings its localStorage and IndexedDB over exactly; a damaged one must not stop the app starting
+            - name: Start-up check with the old app's data (Windows)
+              if: runner.os == 'Windows'
+              shell: pwsh
+              run: |
+                  $out = Join-Path (Resolve-Path '../..') 'smoke'
+                  New-Item -ItemType Directory -Force $out | Out-Null
+                  $exe = (Resolve-Path 'src-tauri/target/release/sour-player.exe').Path
+                  $id = 'com.urmomnumber1.sourplayer'
+                  $handoffDir = Join-Path $env:APPDATA 'sour-apps-handoff'
+                  $handoff = Join-Path $handoffDir 'sour-player.json'
+                  New-Item -ItemType Directory -Force $handoffDir | Out-Null
+                  function Start-First([string]$name, [string]$content) {
+                      # a first start: none of this app's own data yet, only the old app's handoff file
+                      # (the web view's own processes can take a moment to let go of their files)
+                      foreach ($dir in @((Join-Path $env:APPDATA $id), (Join-Path $env:LOCALAPPDATA $id))) {
+                          for ($i = 0; (Test-Path -LiteralPath $dir) -and $i -lt 20; $i++) {
+                              Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+                              if (Test-Path -LiteralPath $dir) { Start-Sleep -Seconds 1 }
+                          }
+                          if (Test-Path -LiteralPath $dir) { throw "${name}: could not clear $dir" }
+                      }
+                      [System.IO.File]::WriteAllText($handoff, $content)
+                      $env:SOUR_SMOKE = '1'
+                      $env:SOUR_SMOKE_OUT = Join-Path $out "$name.json"
+                      $p = Start-Process -FilePath $exe -PassThru
+                      $null = $p.Handle
+                      if (-not $p.WaitForExit(150000)) {
+                          Stop-Process -Id $p.Id -Force
+                          throw "${name}: the app did not close by itself"
+                      }
+                      if (-not (Test-Path $env:SOUR_SMOKE_OUT)) { throw "${name}: no smoke.json" }
+                      Get-Content $env:SOUR_SMOKE_OUT | Write-Host
+                      if ($p.ExitCode -ne 0) { throw "${name}: the start-up check failed (exit code $($p.ExitCode))" }
+                      return (Get-Content $env:SOUR_SMOKE_OUT -Raw | ConvertFrom-Json)
+                  }
+
+                  # a saved server password the way Electron 0.16 kept it: safeStorage (Chromium's OSCrypt) in the old
+                  # app's config.json, "v10" + nonce + AES-256-GCM, its key in the old Local State protected by DPAPI
+                  Add-Type -TypeDefinition @'
+                  using System;
+                  using System.Runtime.InteropServices;
+                  public static class SourDpapi {
+                      [StructLayout(LayoutKind.Sequential)] struct Blob { public int Size; public IntPtr Data; }
+                      [DllImport("crypt32.dll", SetLastError = true)]
+                      static extern bool CryptProtectData(ref Blob input, string description, IntPtr entropy, IntPtr reserved, IntPtr prompt, int flags, out Blob output);
+                      [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr memory);
+                      public static byte[] Protect(byte[] data) {
+                          var input = new Blob { Size = data.Length, Data = Marshal.AllocHGlobal(data.Length) };
+                          Marshal.Copy(data, 0, input.Data, data.Length);
+                          try {
+                              Blob output;
+                              if (!CryptProtectData(ref input, null, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 1, out output)) throw new InvalidOperationException("CryptProtectData failed: " + Marshal.GetLastWin32Error());
+                              var result = new byte[output.Size];
+                              Marshal.Copy(output.Data, result, 0, output.Size);
+                              LocalFree(output.Data);
+                              return result;
+                          } finally { Marshal.FreeHGlobal(input.Data); }
+                      }
+                  }
+                  '@
+                  $oldDir = Join-Path $env:APPDATA 'Sour Player'
+                  New-Item -ItemType Directory -Force $oldDir | Out-Null
+                  $key = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
+                  $wrapped = [byte[]]([System.Text.Encoding]::ASCII.GetBytes('DPAPI') + [SourDpapi]::Protect($key))
+                  $state = @{ os_crypt = @{ encrypted_key = [Convert]::ToBase64String($wrapped) } } | ConvertTo-Json -Compress
+                  [System.IO.File]::WriteAllText((Join-Path $oldDir 'Local State'), $state)
+                  $ciPassword = 'ci-' + [guid]::NewGuid().ToString('N')
+                  $plain = [System.Text.Encoding]::UTF8.GetBytes($ciPassword)
+                  $nonce = [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(12)
+                  $sealed = [byte[]]::new($plain.Length)
+                  $tag = [byte[]]::new(16)
+                  $gcm = [System.Security.Cryptography.AesGcm]::new($key, 16)
+                  $gcm.Encrypt($nonce, $plain, $sealed, $tag, [byte[]]::new(0))
+                  $blob = [byte[]]([System.Text.Encoding]::ASCII.GetBytes('v10') + $nonce + $sealed + $tag)
+                  $config = @{ server = @{ 'ci-server' = [Convert]::ToHexString($blob).ToLowerInvariant() } } | ConvertTo-Json -Compress
+                  [System.IO.File]::WriteAllText((Join-Path $oldDir 'config.json'), $config)
+
+                  $old = @{
+                      format = 'sour-handoff'; v = 1; at = '2026-12-01T00:00:00.000Z'; appVersion = '0.16.3'
+                      localStorage = @{ sour_ci_probe = 'came over'; sour_ci_password = $ciPassword }
+                      indexedDB = @{
+                          'sour-player/kv' = @{
+                              'ci-picture' = @{ __sourBlob = 'aGVsbG8='; type = 'text/plain'; name = 'probe.txt' }
+                              'ci-date' = @{ __sourDate = '2026-01-02T03:04:05.000Z' }
+                          }
+                          'keyval-store/keyval' = @{ 'ci-bytes' = @{ __sourBytes = 'AQID' } }
+                      }
+                  } | ConvertTo-Json -Depth 10 -Compress
+                  $r = (Start-First 'smoke-handoff' $old).page.legacy
+                  if ($r.marker.state -ne 'imported') { throw "handoff: state $($r.marker.state), not imported" }
+                  if ($r.localStorage -ne 'came over') { throw "handoff: localStorage came over as '$($r.localStorage)'" }
+                  if ($r.picture.name -ne 'probe.txt' -or $r.picture.text -ne 'hello' -or $r.picture.type -ne 'text/plain') {
+                      throw "handoff: the picture came over as $($r.picture | ConvertTo-Json -Compress)"
+                  }
+                  if ($r.date -ne '2026-01-02T03:04:05.000Z') { throw "handoff: the date came over as '$($r.date)'" }
+                  if (($r.bytes -join ',') -ne '1,2,3') { throw "handoff: the bytes came over as '$($r.bytes)'" }
+                  if ($r.password -ne $true -or $r.marker.report.passwords -ne 1) {
+                      throw "handoff: the saved password did not come over ($($r.password), $($r.marker.report.passwords) moved)"
+                  }
+
+                  $b = (Start-First 'smoke-bad-handoff' '{"format":"sour-handoff","localStorage":{').page.legacy
+                  if ($b.marker.state -ne 'bad') { throw "damaged handoff: state $($b.marker.state), not bad" }
+                  Remove-Item -LiteralPath $handoff -Force
+
+            - name: Keep the start-up check
+              if: always() && (runner.os == 'Windows' || runner.os == 'macOS')
+              uses: actions/upload-artifact@v7
+              with:
+                  name: smoke-${{ runner.os == 'Windows' && 'windows' || 'mac' }}
+                  path: smoke
+                  if-no-files-found: ignore
+
+            - name: Build Citrus Player
+              shell: bash
+              env:
+                  SOUR_CITRUS: '1'
+                  APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && '-' || '' }}
+              run: pnpm tauri build --bundles ${{ matrix.bundles }} ${{ matrix.target && format('--target {0}', matrix.target) || '' }} --config src-tauri/tauri.citrus.conf.json
+
+            - name: Keep the Citrus Player installers
+              shell: bash
+              run: |
+                  find src-tauri/target -maxdepth 5 -path '*/release/bundle/*' -type f \
+                      \( -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.dmg' \) \
+                      -exec mv {} ../../desktop-builds/ \;
+                  # the Mac app packed for the updater (it takes a .tar.gz of the .app, signed at release time)
+                  if [ "$RUNNER_OS" = macOS ]; then
+                      app=$(find src-tauri/target -maxdepth 5 -path '*/release/bundle/macos/*' -name 'Citrus*.app' -type d | head -1)
+                      [ -n "$app" ] || { echo "no .app was built"; exit 1; }
+                      # without the Mac's own extras ("._" files): the updater cannot unpack an archive that has them
+                      COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf ../../desktop-builds/Citrus-Player-mac-universal.app.tar.gz -C "$(dirname "$app")" "$(basename "$app")"
+                      if tar -tzf ../../desktop-builds/Citrus-Player-mac-universal.app.tar.gz | grep -E '(^|/)\._'; then echo "Mac extras in the update archive"; exit 1; fi
+                      tar -tzf ../../desktop-builds/Citrus-Player-mac-universal.app.tar.gz | head -1 | grep -q '\.app/$' || { echo "the update archive does not start with the .app"; exit 1; }
+                  fi
+                  ls -la ../../desktop-builds
+
+            - name: Upload the installers
+              uses: actions/upload-artifact@v7
+              with:
+                  name: desktop-${{ runner.os }}
+                  path: desktop-builds
+                  if-no-files-found: error
+
+            # the lock file Cargo made, to commit (there is no Rust toolchain on the owner's PC yet)
+            - name: Upload Cargo.lock
+              if: always() && runner.os == 'Windows'
+              uses: actions/upload-artifact@v7
+              with:
+                  name: cargo-lock
+                  path: apps/sour-player/src-tauri/Cargo.lock
+                  if-no-files-found: ignore

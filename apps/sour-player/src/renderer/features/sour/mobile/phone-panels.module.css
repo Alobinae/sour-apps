@@ -1,0 +1,164 @@
+/* driving mode: big targets, readable at a glance */
+.driving {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+    justify-content: center;
+    padding: env(safe-area-inset-top, 0) 24px env(safe-area-inset-bottom, 0);
+    color: #fff;
+    background: #0d0710;
+}
+
+.driving-top {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 12px);
+    right: 16px;
+    left: 16px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.driving-close,
+.driving-remember,
+.driving-buttons button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    background: none;
+    border: none;
+}
+
+.driving-remember {
+    padding: 8px 14px;
+    font-size: 0.85rem;
+    background: rgb(255 255 255 / 12%);
+    border-radius: 999px;
+}
+
+.driving-cover {
+    width: min(60vw, 34vh);
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 16px;
+}
+
+.driving-title {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 2rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.driving-artist {
+    font-size: 1.3rem;
+    color: rgb(255 255 255 / 70%);
+}
+
+.driving-buttons {
+    display: flex;
+    gap: 6vw;
+    align-items: center;
+    margin-top: 4vh;
+}
+
+.driving-play {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 9rem;
+    height: 9rem;
+    background: rgb(255 255 255 / 14%) !important;
+    border-radius: 50%;
+}
+
+.qr {
+    width: min(70vw, 300px);
+    border-radius: 12px;
+}
+
+/* ---------- (0.17) Sail: the theme's own colours, round glass buttons and the accent play button ---------- */
+:global(html.sour-sail) .driving {
+    color: var(--sail-fg, var(--theme-colors-foreground));
+    background:
+        radial-gradient(
+            120% 60% at 50% 0%,
+            color-mix(in srgb, var(--sail-accent, var(--theme-colors-primary)) 18%, transparent),
+            transparent 70%
+        ),
+        var(--sail-bg, var(--theme-colors-background));
+}
+
+:global(html.sour-sail) .driving-close {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    background: var(--sail-surface-2, rgb(255 255 255 / 10%));
+    border: 1px solid var(--sail-line, rgb(255 255 255 / 12%));
+    border-radius: 50%;
+}
+
+:global(html.sour-sail) .driving-remember {
+    min-height: 40px;
+    font-weight: 600;
+    background: var(--sail-surface-2, rgb(255 255 255 / 10%));
+}
+
+:global(html.sour-sail) .driving-cover {
+    border-radius: var(--sail-r-l, 24px);
+    box-shadow: 0 30px 60px -24px rgb(0 0 0 / 75%);
+}
+
+:global(html.sour-sail) .driving-title {
+    letter-spacing: -0.02em;
+}
+
+:global(html.sour-sail) .driving-artist {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--sail-muted, rgb(255 255 255 / 70%));
+    white-space: nowrap;
+}
+
+:global(html.sour-sail) .driving-play {
+    color: var(--sail-on-accent, #fff);
+    background: var(--sail-accent, var(--theme-colors-primary)) !important;
+    box-shadow: 0 18px 40px -14px
+        color-mix(in srgb, var(--sail-accent, var(--theme-colors-primary)) 75%, transparent);
+    fill: var(--sail-on-accent, #fff);
+}
+
+:global(html.sour-sail) .qr {
+    display: block;
+    margin: 0 auto;
+    border-radius: var(--sail-r-m, 16px);
+}
+
+/* a phone on its side: the cover smaller, the buttons closer */
+@media (orientation: landscape) and (height <= 540px) {
+    :global(html.sour-sail) .driving-cover {
+        width: min(30vw, 30vh);
+    }
+
+    :global(html.sour-sail) .driving-title {
+        font-size: 1.5rem;
+    }
+
+    :global(html.sour-sail) .driving-buttons {
+        margin-top: 1vh;
+    }
+
+    :global(html.sour-sail) .driving-play {
+        width: 6.5rem;
+        height: 6.5rem;
+    }
+}
