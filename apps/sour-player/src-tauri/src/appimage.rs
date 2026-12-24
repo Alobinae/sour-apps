@@ -48,6 +48,7 @@ pub(crate) fn wayland_session() -> bool {
         || std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t == "wayland")
 }
 
+#[cfg(target_os = "linux")]
 pub(crate) fn start_on_system_libraries() {
     let (Some(_), Ok(appdir)) = (std::env::var_os("APPIMAGE"), std::env::var("APPDIR")) else {
         return;
