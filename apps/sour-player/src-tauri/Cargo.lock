@@ -4957,7 +4957,7 @@ dependencies = [
 
 [[package]]
 name = "sour-player"
-version = "0.17.8"
+version = "0.17.9"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",

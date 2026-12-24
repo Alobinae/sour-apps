@@ -1,6 +1,6 @@
 {
     "name": "sour-player",
-    "version": "0.17.8",
+    "version": "0.17.9",
     "description": "Sour Player, the music player of Sour Apps (for Navidrome and Hermes Music). Started as a fork of Feishin.",
     "keywords": [
         "subsonic",

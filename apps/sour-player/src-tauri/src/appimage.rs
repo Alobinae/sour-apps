@@ -43,6 +43,11 @@ pub(crate) fn on_system_libraries() -> bool {
 /// for libraries inside the AppImage; only LD_LIBRARY_PATH comes before that.) A start that fails right away
 /// goes on with the AppImage's own, as before.
 #[cfg(target_os = "linux")]
+pub(crate) fn wayland_session() -> bool {
+    std::env::var_os("WAYLAND_DISPLAY").is_some()
+        || std::env::var("XDG_SESSION_TYPE").is_ok_and(|t| t == "wayland")
+}
+
 pub(crate) fn start_on_system_libraries() {
     let (Some(_), Ok(appdir)) = (std::env::var_os("APPIMAGE"), std::env::var("APPDIR")) else {
         return;
@@ -58,11 +63,15 @@ pub(crate) fn start_on_system_libraries() {
         return;
     }
     let asked = std::env::var(SYSTEM_LIBS).ok();
-    // only when asked for (SOUR_SYSTEM_LIBS=1): by itself it left the window black on some computers (0.17.7)
-    if asked.as_deref() != Some("1") {
+    if asked.as_deref() == Some("0") {
         return;
     }
-    let force = true;
+    let force = asked.as_deref() == Some("1");
+    // by itself only in a Wayland session, where the AppImage's own WebKitGTK draws slowly: the app is then a
+    // Wayland window (lib.rs). Through X11 the computer's WebKitGTK left the window black on NVIDIA (0.17.7).
+    if !force && !wayland_session() {
+        return;
+    }
     let (Some(dir), Ok(exe)) = (system_libraries(force), std::env::current_exe()) else {
         return;
     };
