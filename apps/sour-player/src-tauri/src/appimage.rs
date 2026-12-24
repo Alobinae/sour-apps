@@ -23,6 +23,128 @@ pub(crate) fn without_appimage_env(command: &mut Command) -> &mut Command {
     command
 }
 
+/// What the second start carries (start_on_system_libraries): the AppImage mount it runs from. "0", set by
+/// hand, keeps the AppImage's own libraries; "1" uses the system's whatever its PulseAudio library.
+#[cfg(target_os = "linux")]
+const SYSTEM_LIBS: &str = "SOUR_SYSTEM_LIBS";
+
+/// Is this the start that runs on the computer's own libraries?
+#[cfg(target_os = "linux")]
+pub(crate) fn on_system_libraries() -> bool {
+    match (std::env::var(SYSTEM_LIBS), std::env::var("APPDIR")) {
+        (Ok(mark), Ok(appdir)) => mark == appdir,
+        _ => false,
+    }
+}
+
+/// The AppImage's own WebKitGTK, GTK and graphics libraries come from an older system and don't match the
+/// computer's graphics driver: pages stutter and freeze. Where the computer has WebKitGTK and GStreamer's
+/// plugins itself, the app starts once more on those and this start only waits for it. (The app's file looks
+/// for libraries inside the AppImage; only LD_LIBRARY_PATH comes before that.) A start that fails right away
+/// goes on with the AppImage's own, as before.
+#[cfg(target_os = "linux")]
+pub(crate) fn start_on_system_libraries() {
+    let (Some(_), Ok(appdir)) = (std::env::var_os("APPIMAGE"), std::env::var("APPDIR")) else {
+        return;
+    };
+    if on_system_libraries() {
+        // the programs the app starts (mpv, ffmpeg, the browser) get the user's own search path back: this
+        // start has read it already
+        let rest = std::env::var("LD_LIBRARY_PATH").unwrap_or_default();
+        match rest.split_once(':') {
+            Some((_, rest)) => std::env::set_var("LD_LIBRARY_PATH", rest),
+            None => std::env::remove_var("LD_LIBRARY_PATH"),
+        }
+        return;
+    }
+    let asked = std::env::var(SYSTEM_LIBS).ok();
+    if asked.as_deref() == Some("0") {
+        return;
+    }
+    let force = asked.as_deref() == Some("1");
+    let (Some(dir), Ok(exe)) = (system_libraries(force), std::env::current_exe()) else {
+        return;
+    };
+    let mut command = Command::new(exe);
+    command.args(std::env::args_os().skip(1));
+    let vars = std::env::vars_os()
+        .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)));
+    apply(&mut command, without_appdir(vars, &appdir));
+    let mut path = vec![dir.to_string()];
+    if let Ok(old) = std::env::var("LD_LIBRARY_PATH") {
+        let mount = appdir.trim_end_matches('/');
+        path.extend(
+            old.split(':')
+                .filter(|e| !e.is_empty() && *e != dir && !e.starts_with(mount))
+                .map(String::from),
+        );
+    }
+    command
+        .env("LD_LIBRARY_PATH", path.join(":"))
+        // (Tauri finds the app's own files through it)
+        .env("APPDIR", &appdir)
+        .env(SYSTEM_LIBS, &appdir);
+    // NVIDIA's driver: without this the page stops being drawn after a while
+    if std::env::var_os("__NV_DISABLE_EXPLICIT_SYNC").is_none() {
+        command.env("__NV_DISABLE_EXPLICIT_SYNC", "1");
+    }
+    let started = std::time::Instant::now();
+    match command.status() {
+        Ok(status) if status.success() || started.elapsed().as_secs() >= 10 => {
+            std::process::exit(status.code().unwrap_or(1))
+        }
+        Ok(status) => {
+            // ended from outside (closed by force, logging out): not a start that failed
+            use std::os::unix::process::ExitStatusExt;
+            if let Some(signal @ (libc::SIGHUP | libc::SIGINT | libc::SIGKILL | libc::SIGTERM)) = status.signal() {
+                std::process::exit(128 + signal);
+            }
+            eprintln!("Sour Player did not start on the system's libraries ({status}): using its own")
+        }
+        Err(e) => eprintln!("Sour Player could not start on the system's libraries ({e}): using its own"),
+    }
+}
+
+/// The folder of the computer's libraries, when it has all the app needs to draw the page and play a song.
+/// Not with a PulseAudio library older than 17 (Ubuntu 22.04 and 24.04, Debian 12): it lacks the fix the
+/// AppImage's copy has (the next songs stay silent after one that waited paused), unless `force`.
+#[cfg(target_os = "linux")]
+fn system_libraries(force: bool) -> Option<&'static str> {
+    const NEEDED: [&str; 4] = [
+        "gstreamer-1.0/libgstplayback.so",
+        "gstreamer-1.0/libgstautodetect.so",
+        "gstreamer-1.0/libgstlibav.so",
+        // (fakevideosink: WebKitGTK's videos)
+        "gstreamer-1.0/libgstdebugutilsbad.so",
+    ];
+    ["/usr/lib/x86_64-linux-gnu", "/usr/lib64", "/usr/lib"].into_iter().find(|dir| {
+        let dir = std::path::Path::new(dir);
+        if !dir.join("libwebkit2gtk-4.1.so.0").exists() {
+            return false;
+        }
+        // pulseaudio/libpulsecommon-<version>.so
+        let old_pulse = std::fs::read_dir(dir.join("pulseaudio")).is_ok_and(|files| {
+            files.flatten().any(|file| {
+                let name = file.file_name();
+                let version = name.to_str().and_then(|n| n.strip_prefix("libpulsecommon-"));
+                let major = version.and_then(|v| v.split('.').next()?.parse::<u32>().ok());
+                major.is_some_and(|major| major < 17)
+            })
+        });
+        if old_pulse && !force {
+            eprintln!("Sour Player uses its own libraries: the system's PulseAudio library is older than 17");
+            return false;
+        }
+        NEEDED.iter().all(|file| {
+            let has = dir.join(file).exists();
+            if !has {
+                eprintln!("Sour Player uses its own libraries: the system has no {file} (GStreamer plugins: base, good, bad and libav)");
+            }
+            has
+        })
+    })
+}
+
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn apply(command: &mut Command, changes: Vec<(String, Option<String>)>) {
     for (name, value) in changes {
